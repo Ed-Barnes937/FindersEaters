@@ -84,8 +84,7 @@ describe('sign-in rate limit', () => {
 // address, so a test-only setting raises the limit (../config.ts). The default
 // above is what every other server gets. The limit here sits one above the
 // default, so the sixth attempt (refused by default) proves it is raised and
-// the seventh proves it still applies. Each attempt costs a password hash, so
-// few attempts keep the test fast on a slow runner.
+// the seventh proves it still applies.
 const relaxedTest = serverTest.extend({ auth: { ...testAuthConfig, signInLimitPerMinute: 6 } })
 
 describe('test-only relaxed sign-in rate limit', () => {

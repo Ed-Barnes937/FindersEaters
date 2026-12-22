@@ -12,6 +12,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
 
 import { buildServer } from './app.ts'
 import type { AuthConfig } from './auth/auth.ts'
+import { testOnlyPasswordHasher } from './auth/test-only-hasher.ts'
 import { runCli } from './cli/run.ts'
 
 export const INDEX_HTML = '<!doctype html><title>Finders Eaters</title><div id="root"></div>'
@@ -19,6 +20,8 @@ export const INDEX_HTML = '<!doctype html><title>Finders Eaters</title><div id="
 export const testAuthConfig: AuthConfig = {
   secret: 'test-only-secret-that-is-long-enough-for-better-auth',
   baseURL: 'http://localhost:4173',
+  // Cheap hashing keeps sign-in tests fast; production hashing is untouched.
+  passwordHasher: testOnlyPasswordHasher,
 }
 
 export interface CliResult {
