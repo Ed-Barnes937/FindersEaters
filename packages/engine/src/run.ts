@@ -18,10 +18,37 @@ import {
   type Flag,
   type Line,
   type Part,
+  type Quantity,
+  type Size,
+  type TextField,
+  type Unit,
+  type UnitSystem,
 } from './output.ts'
 import { indexPins, type LinePins, type Pin } from './pins.ts'
 import type { SourceDocument } from './source.ts'
 import { kindByRule } from './stages/classify.ts'
+import { canonicalOf } from './stages/canonical.ts'
+import { measureByRule, type Reading } from './stages/extract.ts'
+import {
+  quantityFromLabels,
+  sizeFromLabels,
+  spanQuestion,
+  textFromLabels,
+  TokenLabel,
+  tokenQuestion,
+  unitFromLabels,
+  wordTokens,
+  type FromLabels,
+  type LineToken,
+} from './stages/extract-labels.ts'
+import { wordsByRule, type Words } from './stages/extract-text.ts'
+import {
+  firstAmbiguousLine,
+  systemOfDomain,
+  systemOfOption,
+  unitSystemOptions,
+  type UnitSystemOption,
+} from './stages/unit-system.ts'
 import { normalise, type Normalised } from './stages/normalise.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
 
@@ -45,18 +72,43 @@ interface Draft {
   role: Settled<Role> | null
   split: Settled<Split> | null
   kind: Settled<LineKind> | null
+  /** Quantity and unit as the rules read them, and their size proposal, or null to leave them to Clef. */
+  measure: Reading | null
+  /** The optional mark as the rules read it, and their ingredient, prep and note proposals, or null. */
+  words: Words | null
   /** Clef question ids this line still needs, in request order. */
   ask: LineQuestion[]
 }
 
-/** A line's Clef questions, by their v2 framing ids. */
-type LineQuestion = 'role' | 'compound' | 'kind'
+/** A line's Clef questions, by their v2 framing ids; `extract` is one question per word token. */
+type LineQuestion = 'role' | 'compound' | 'kind' | 'extract'
+
+/** Clef's token labels for one line, in token order. */
+interface TokenAnswers {
+  tokens: LineToken[]
+  decisions: ModelDecision<TokenLabel>[]
+  /** The ingredient span pick: a span of the line, or `none`. */
+  span: ModelDecision<string>
+}
+
+/** Clef's unit system answer, with its top option's probability for the assumed-UK flag. */
+interface SystemAnswer {
+  decided: ModelDecision<UnitSystemOption>
+  probability: number
+}
+
+/** Every Clef answer to one run: per line, and the recipe-level unit system. */
+interface ClefAnswers {
+  lines: LineAnswers[]
+  unitSystem?: SystemAnswer
+}
 
 /** Clef's decisions for one line, by question. */
 type LineAnswers = Partial<{
   role: ModelDecision<Role>
   compound: ModelDecision<Split>
   kind: ModelDecision<LineKind>
+  extract: TokenAnswers
 }>
 
 /**
@@ -73,10 +125,21 @@ export async function run(
   const drafts = input.ingredientLines.map((line, index) =>
     draftLine(line, index, pinned.lines[index]!, config),
   )
-  const answers = await askClef(drafts, deps.clef, config)
+  // Stage 6's recipe-level question needs only the lines as written, so it goes with the rest.
+  const systemByRule = systemOfDomain(input.sourceDomain, config.rules.unitSystem)
+  const ambiguousLine = systemByRule
+    ? null
+    : firstAmbiguousLine(
+        input.ingredientLines.map((l) => l.text),
+        config.rules.extract,
+      )
+  const recipeAsk =
+    ambiguousLine === null ? null : { line: ambiguousLine, site: input.sourceDomain }
+  const answers = await askClef(drafts, recipeAsk, deps.clef, config)
   const flags: Flag[] = []
+  const unitSystem = decideUnitSystem(systemByRule, answers?.unitSystem, config, flags)
   const lines = drafts.map((draft) => {
-    const decided = decideLine(draft, answers?.[draft.index] ?? {})
+    const decided = decideLine(draft, answers?.lines[draft.index] ?? {}, unitSystem.value)
     if (answers) flags.push(...decided.flags)
     return decided.line
   })
@@ -91,13 +154,17 @@ export async function run(
       title: unknownDecision,
       yield: unknownDecision,
       totalTime: unknownDecision,
-      unitSystem: unknownDecision,
+      unitSystem,
       tags: unknownDecision,
     },
     flags,
   }
 
-  function decideLine(draft: Draft, clef: LineAnswers): { line: Line; flags: Flag[] } {
+  function decideLine(
+    draft: Draft,
+    clef: LineAnswers,
+    system: UnitSystem | null,
+  ): { line: Line; flags: Flag[] } {
     const lineFlags: Flag[] = []
     const target = (field: string) =>
       ({ scope: 'line', lineIndex: draft.index, partIndex: 0, field }) as const
@@ -120,6 +187,9 @@ export async function run(
     const kind = isIngredientLine
       ? (draft.kind ?? fromClef(clef.kind, 'classifyKind', 'kind'))
       : null
+    const measure = kind ? extractMeasure(draft, clef.extract) : null
+    // Unquantified and not-an-ingredient lines skip stage 7, and so its plausibility check.
+    const skipsCanonical = kind?.value === 'unquantified' || kind?.value === 'not_ingredient'
     return {
       line: {
         index: draft.index,
@@ -127,11 +197,256 @@ export async function run(
         offsets: draft.normalised.offsets,
         role,
         split,
-        parts: kind ? [partOf(0, kind)] : [],
+        parts:
+          kind && measure
+            ? [partOf(0, kind, measure, skipsCanonical ? unknownDecision : canonicalFor(measure))]
+            : [],
       },
       flags: lineFlags,
     }
+
+    /**
+     * Stage 7 and its plausibility check (stage 9): the canonical amount when
+     * unit facts give one, flagged when it is over the limits or zero.
+     */
+    function canonicalFor(measure: PartMeasure): Part['canonical'] {
+      const quantity = measure.quantity.value
+      const value = canonicalOf(quantity, measure.unit.value, measure.size.value, system)
+      const { maxGrams, maxMillilitres, flagZero } = config.plausibility
+      const tooMuch = value && value.max > (value.unit === 'g' ? maxGrams : maxMillilitres)
+      const zero = flagZero && quantity !== null && quantity.max === 0
+      if (tooMuch || zero) {
+        lineFlags.push({
+          target: target('quantity'),
+          code: 'implausible_amount',
+          severity: 'check',
+          answer: value ?? quantity,
+          alternatives: [],
+        })
+      }
+      return value ? { source: 'derived', value } : unknownDecision
+    }
+
+    /**
+     * Every Extract field. The rules settle the numbers (quantity, unit) and
+     * the optional mark. Size, ingredient, prep and note come from Clef's token
+     * labels: where the rules proposed a reading, the labels confirm it, and it
+     * is applied under the gate like any Clef decision (flagged when the labels
+     * disagree). Without labels (Clef not asked or down) those four are unknown.
+     */
+    function extractMeasure(draft: Draft, labels: TokenAnswers | undefined): PartMeasure {
+      const read = labels && fromLabels(labels)
+      // In field order, so the flags are too.
+      let quantity: Decided<Quantity | null> = unknownDecision
+      let unit: Decided<Unit | null> = unknownDecision
+      if (draft.measure) {
+        quantity = { source: 'rule', value: draft.measure.quantity }
+        unit = { source: 'rule', value: draft.measure.unit }
+        if (draft.measure.quantity?.arithmetic) {
+          lineFlags.push({
+            target: target('quantity'),
+            code: 'arithmetic_quantity',
+            severity: 'info',
+            answer: draft.measure.quantity,
+            alternatives: [],
+          })
+        }
+      } else if (read) {
+        quantity = read.decide(read.quantity, 'quantity')
+        unit = read.decide(read.unit, 'unit')
+      }
+      if (!read) {
+        return {
+          quantity,
+          unit,
+          size: unknownDecision,
+          ingredient: unknownDecision,
+          prep: unknownDecision,
+          note: unknownDecision,
+          optional: draft.words ? { source: 'rule', value: draft.words.optional } : unknownDecision,
+        }
+      }
+      const { words } = draft
+      const size = draft.measure
+        ? read.confirm(draft.measure.size, read.size, 'size')
+        : read.decide(read.size, 'size')
+      const text = (field: 'ingredient' | 'prep' | 'note') =>
+        words ? read.confirm(words[field], read[field], field) : read.decide(read[field], field)
+      const ingredient = text('ingredient')
+      // The span pick cross-checks the ingredient labels: a disagreement flags.
+      const pick = labels.span.answer === 'none' ? null : labels.span.answer
+      if (pick !== (read.ingredient.value?.text ?? null)) {
+        lineFlags.push({
+          target: target('ingredient'),
+          code: 'extract_disagreement',
+          severity: 'check',
+          answer: labels.span.answer,
+          alternatives: labels.span.alternatives.filter((a) => a.probability > 0),
+        })
+      }
+      const prep = text('prep')
+      const note = text('note')
+      const optionalWords = config.rules.extract.optionalWords
+      return {
+        quantity,
+        unit,
+        size,
+        ingredient,
+        prep,
+        note,
+        // A note matching "optional" sets the mark: the rules', else from Clef's note label.
+        optional: words
+          ? { source: 'rule', value: words.optional }
+          : {
+              source: 'derived',
+              value: (note.value?.text.toLowerCase().split(/[^\p{L}]+/u) ?? []).some((w) =>
+                optionalWords.includes(w),
+              ),
+            },
+      }
+    }
+
+    /**
+     * Clef's token labels read as each Extract field, gated on the lowest token
+     * confidence on the line. `decide` applies a field read from the labels;
+     * `confirm` applies the rules' proposal, which the labels must agree with.
+     */
+    function fromLabels(labels: TokenAnswers) {
+      const confidence = Math.min(...labels.decisions.map((d) => d.confidence))
+      const values = labels.decisions.map((d) => d.value)
+      const { tokens } = labels
+      const line = draft.original
+      const rules = config.rules.extract
+      const decide = <T>(read: FromLabels<T>, field: string): Decided<T | null> => {
+        const value = 'failed' in read ? null : read.value
+        const decided: ModelDecision<T | null> = {
+          source: 'model',
+          value,
+          answer: value,
+          confidence,
+          alternatives: [],
+        }
+        if ('failed' in read) {
+          // A failed label check: the label is kept as the flag's answer, the value unknown.
+          lineFlags.push({
+            target: target(field),
+            code: 'extract_disagreement',
+            severity: 'check',
+            answer: read.failed,
+            alternatives: [],
+          })
+          return decided
+        }
+        const flag = reviewFlag(decided, config.questions.extract, target(field))
+        if (flag) lineFlags.push(flag)
+        return decided
+      }
+      const confirm = <T extends TextField>(
+        proposal: T | null,
+        read: { value: T | null },
+        field: string,
+      ): Decided<T | null> => {
+        const decided: ModelDecision<T | null> = {
+          source: 'model',
+          value: proposal,
+          answer: read.value,
+          confidence,
+          alternatives: [],
+        }
+        // The labels disagree: the rules' reading stays, flagged with Clef's.
+        if (!sameWords(proposal, read.value)) {
+          lineFlags.push({
+            target: target(field),
+            code: 'extract_disagreement',
+            severity: 'check',
+            answer: read.value,
+            alternatives: [],
+          })
+          return decided
+        }
+        const flag = reviewFlag(decided, config.questions.extract, target(field))
+        if (flag) lineFlags.push(flag)
+        return decided
+      }
+      return {
+        decide,
+        confirm,
+        quantity: quantityFromLabels(line, tokens, values, rules),
+        unit: unitFromLabels(line, tokens, values, rules),
+        size: { value: sizeFromLabels(line, tokens, values, rules) },
+        ingredient: { value: textFromLabels(line, tokens, values, 'ingredient') },
+        prep: { value: textFromLabels(line, tokens, values, 'prep') },
+        note: { value: textFromLabels(line, tokens, values, 'note') },
+      }
+    }
   }
+}
+
+/** Two readings of a field name the same words, case, spaces and punctuation aside ("(240ml)" and "240ml"). */
+function sameWords(a: TextField | null, b: TextField | null): boolean {
+  const words = (field: TextField | null) =>
+    field && field.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  return words(a) === words(b)
+}
+
+interface PartWords {
+  ingredient: Decided<TextField | null>
+  prep: Decided<TextField | null>
+  note: Decided<TextField | null>
+  optional: Decided<boolean>
+}
+
+interface PartMeasure extends PartWords {
+  quantity: Decided<Quantity | null>
+  unit: Decided<Unit | null>
+  size: Decided<Size | null>
+}
+
+/**
+ * Stage 6's decision: the source-domain table, else Clef's answer for a
+ * recipe that needs one. Below the gate, or when Clef says no system applies,
+ * UK (the household default) is applied and flagged `unit_system_assumed`
+ * with Clef's answers as the alternatives. Unknown when nothing needs it.
+ */
+function decideUnitSystem(
+  byRule: UnitSystem | null,
+  answer: SystemAnswer | undefined,
+  config: EngineConfig,
+  flags: Flag[],
+): Decided<UnitSystem> {
+  if (byRule) return { source: 'rule', value: byRule }
+  if (!answer) return unknownDecision
+  const { decided, probability } = answer
+  const { mode, gate } = config.questions.unitSystem
+  const top = systemOfOption[decided.answer]
+  const alternatives = decided.alternatives.flatMap((a) => {
+    const value = systemOfOption[a.value]
+    return value ? [{ value, probability: a.probability }] : []
+  })
+  const target = { scope: 'recipe', field: 'unitSystem' } as const
+  const model = (value: UnitSystem) => ({
+    source: 'model' as const,
+    value,
+    answer: top ?? value,
+    confidence: decided.confidence,
+    alternatives,
+  })
+  if (top && (mode === 'review-first' || decided.confidence >= gate)) {
+    const result = model(top)
+    const flag = reviewFlag(result, { mode, gate }, target)
+    if (flag) flags.push(flag)
+    return result
+  }
+  const assumed = model('uk')
+  flags.push({
+    target,
+    code: 'unit_system_assumed',
+    severity: 'check',
+    answer: 'uk',
+    alternatives:
+      top && top !== 'uk' ? [{ value: top, probability }, ...alternatives] : alternatives,
+  })
+  return assumed
 }
 
 function draftLine(
@@ -154,13 +469,17 @@ function draftLine(
     splitPoints(normalised.text, rules.segment).length === 0 ? 'single' : null,
   )
   const kind = settle(pins.kind.get(0), () => kindByRule(normalised.text, rules.classify))
+  const measure = measureByRule(line.text, normalised, rules.extract)
+  const words = measure && wordsByRule(line.text, normalised, measure, rules.extract)
 
   const mayBeIngredientLine = role === null || role.value === 'ingredient'
   const ask: LineQuestion[] = []
   if (!role) ask.push('role')
   if (mayBeIngredientLine && !split) ask.push('compound')
   if (mayBeIngredientLine && !kind) ask.push('kind')
-  return { index, original: line.text, normalised, role, split, kind, ask }
+  // Clef's token labels decide or confirm the words of every line that may be an ingredient.
+  if (mayBeIngredientLine && kind?.value !== 'not_ingredient') ask.push('extract')
+  return { index, original: line.text, normalised, role, split, kind, measure, words, ask }
 }
 
 /**
@@ -170,26 +489,61 @@ function draftLine(
  */
 async function askClef(
   drafts: Draft[],
+  recipe: { line: string; site: string | null } | null,
   clef: ClefClient,
   config: EngineConfig,
-): Promise<LineAnswers[] | null> {
+): Promise<ClefAnswers | null> {
   const { framing, confidenceFormula } = config
   const options = { role: Role.options, compound: Split.options, kind: LineKind.options }
+  const send = async (request: ClefRequest): Promise<Record<string, unknown>> => {
+    // A client that throws before returning a promise counts as unavailable too.
+    try {
+      return await clef.ask(request)
+    } catch (error) {
+      throw new UnusableAnswer('Clef is unavailable', { cause: error })
+    }
+  }
+  /** The recipe-level request: stage 6's unit system, with the spike's per-line state. */
+  const askRecipe = async (): Promise<SystemAnswer | undefined> => {
+    if (!recipe) return undefined
+    const raw = await send({
+      state: { line: recipe.line, source_site: recipe.site ?? '' },
+      questions: { unit_system: choiceQuestion(framing.questions.unitSystem) },
+    })
+    const decided = modelDecision(raw.unit_system, unitSystemOptions, confidenceFormula)
+    const answer = raw.unit_system as { probabilities: Record<string, number> }
+    return { decided, probability: answer.probabilities[decided.answer] ?? 0 }
+  }
   try {
-    return await Promise.all(
+    const [unitSystem, lines] = await Promise.all([askRecipe(), askLines()])
+    return { lines, unitSystem }
+  } catch (error) {
+    // Clef down or an answer the engine cannot use: partial. Anything else is a bug.
+    if (error instanceof UnusableAnswer) return null
+    throw error
+  }
+
+  function askLines(): Promise<LineAnswers[]> {
+    return Promise.all(
       drafts.map(async (draft) => {
         if (draft.ask.length === 0) return {}
         const questions: Record<string, ClefQuestion> = {}
-        for (const id of draft.ask) questions[id] = choiceQuestion(framing.questions[id])
+        const tokens = wordTokens(draft.original)
+        const spanPick = spanQuestion(framing.questions.ingredientSpan, draft.original, [
+          ...tokens.values(),
+        ])
+        for (const id of draft.ask) {
+          if (id !== 'extract') questions[id] = choiceQuestion(framing.questions[id])
+          else {
+            for (const [tokenId, token] of tokens) {
+              questions[tokenId] = tokenQuestion(framing.questions.token, draft.original, token)
+            }
+            if (tokens.size > 0) questions.ingredient_span = spanPick.question
+          }
+        }
         // The v2 framing's state is the line as captured (the spike sent the raw line).
         const request: ClefRequest = { state: { line: draft.original }, questions }
-        // A client that throws before returning a promise counts as unavailable too.
-        let raw: Record<string, unknown>
-        try {
-          raw = await clef.ask(request)
-        } catch (error) {
-          throw new UnusableAnswer('Clef is unavailable', { cause: error })
-        }
+        const raw = await send(request)
         const answers: LineAnswers = {}
         for (const id of draft.ask) {
           // Each id is typed by its own options; the switch keeps that link.
@@ -203,31 +557,31 @@ async function askClef(
             case 'kind':
               answers.kind = modelDecision(raw[id], options.kind, confidenceFormula)
               break
+            case 'extract':
+              // A line with no word token has nothing to label.
+              if (tokens.size === 0) break
+              answers.extract = {
+                tokens: [...tokens.values()],
+                decisions: [...tokens.keys()].map((tokenId) =>
+                  modelDecision(raw[tokenId], TokenLabel, confidenceFormula),
+                ),
+                span: modelDecision(raw.ingredient_span, spanPick.options, confidenceFormula),
+              }
+              break
           }
         }
         return answers
       }),
     )
-  } catch (error) {
-    // Clef down or an answer the engine cannot use: partial. Anything else is a bug.
-    if (error instanceof UnusableAnswer) return null
-    throw error
   }
 }
 
-/** A part with the stages after classify still stubs: every later field unknown. */
-function partOf(index: number, kind: Part['kind']): Part {
-  return {
-    index,
-    kind,
-    quantity: unknownDecision,
-    unit: unknownDecision,
-    size: unknownDecision,
-    ingredient: unknownDecision,
-    prep: unknownDecision,
-    note: unknownDecision,
-    optional: unknownDecision,
-    resolution: unknownDecision,
-    canonical: unknownDecision,
-  }
+/** A part with ingredient resolution still a stub. */
+function partOf(
+  index: number,
+  kind: Part['kind'],
+  measure: PartMeasure,
+  canonical: Part['canonical'],
+): Part {
+  return { index, kind, ...measure, resolution: unknownDecision, canonical }
 }

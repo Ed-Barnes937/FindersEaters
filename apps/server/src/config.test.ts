@@ -46,6 +46,23 @@ describe('readConfig', () => {
     )
   })
 
+  it('keeps the default auth request limit unless the test-only setting is given', () => {
+    expect(readConfig(valid).auth.requestLimitPer10Seconds).toBeUndefined()
+  })
+
+  it('relaxes the auth request limit for a local test server only', () => {
+    const local = { ...valid, BETTER_AUTH_URL: 'http://localhost:4173' }
+    const name = 'TEST_ONLY_AUTH_REQUEST_LIMIT_PER_10_SECONDS'
+
+    expect(readConfig({ ...local, [name]: '5000' }).auth.requestLimitPer10Seconds).toBe(5000)
+    expect(() => readConfig({ ...valid, [name]: '5000' })).toThrow(
+      `${name} is for local test servers only (BETTER_AUTH_URL on localhost)`,
+    )
+    expect(() => readConfig({ ...local, [name]: '0' })).toThrow(
+      `${name} must be a positive whole number`,
+    )
+  })
+
   it('refuses an auth URL that is not an http(s) origin', () => {
     expect(() => readConfig({ ...valid, BETTER_AUTH_URL: 'app.example.test' })).toThrow(
       'BETTER_AUTH_URL must be an http or https URL',

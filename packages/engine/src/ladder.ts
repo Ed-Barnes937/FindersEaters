@@ -18,7 +18,10 @@ export interface ModelDecision<T> {
   alternatives: { value: T; probability: number }[]
 }
 
-export type Decided<T> = Settled<T> | ModelDecision<T> | { source: null; value: null }
+/** A value computed in code from other decisions (a canonical amount, the optional mark from Clef's note). */
+export type Derived<T> = { source: 'derived'; value: T }
+
+export type Decided<T> = Settled<T> | Derived<T> | ModelDecision<T> | { source: null; value: null }
 
 export const unknownDecision = { source: null, value: null } as const
 

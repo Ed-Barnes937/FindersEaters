@@ -11,6 +11,9 @@ export interface QuestionMode {
   gate: number
 }
 
+/** What a unit measures: mass and volume convert by unit facts; counts and packs do not. */
+export type UnitKind = 'mass' | 'volume' | 'count' | 'pack'
+
 export interface ChoiceTemplate {
   instructions: string
   criteria: Record<string, string>
@@ -44,15 +47,44 @@ export interface EngineConfig {
       role: ChoiceTemplate
       compound: ChoiceTemplate
       kind: ChoiceTemplate
+      /**
+       * Extract's per-token question. `{marked}` is the line with the token
+       * marked as «token», `{token}` the token itself.
+       */
+      token: ChoiceTemplate
+      /**
+       * Extract's ingredient span pick, a cross-check on the token labels.
+       * Code puts every run of word tokens of the line first as options,
+       * then these criteria (the `none` option).
+       */
+      ingredientSpan: ChoiceTemplate
+      /**
+       * Stage 6's unit system question, asked for an unknown domain whose
+       * recipe uses a unit the systems disagree on. State: `line` (the first
+       * such line) and `source_site`.
+       */
+      unitSystem: ChoiceTemplate
     }
   }
   questions: {
     segmentRole: QuestionMode
     segmentStructure: QuestionMode
     classifyKind: QuestionMode
+    /** Gated on the lowest token confidence on the line. */
     extract: QuestionMode
     resolveIngredient: QuestionMode
     unitSystem: QuestionMode
+  }
+  /**
+   * Stage 9's implausible-amount limits for one line's canonical amount
+   * (docs/spec/v0.1.md section 17.7): first guesses, kept here so a change is
+   * an engine version bump with a re-parse diff.
+   */
+  plausibility: {
+    maxGrams: number
+    maxMillilitres: number
+    /** A zero amount is implausible. */
+    flagZero: boolean
   }
   rules: {
     segment: {
@@ -73,6 +105,42 @@ export interface EngineConfig {
       /** Amount, unit, temperature and filler words ignored by the tap-water rule. */
       notIngredientIgnoredWords: string[]
     }
+    extract: {
+      /** The unit lexicon: unit id to what it measures and the words that write it, lowercased. */
+      units: Record<string, { kind: UnitKind; words: string[] }>
+      /** Words before a unit that modify it ("heaped tbsp"). */
+      unitModifiers: ('heaped' | 'level' | 'rounded')[]
+      /** Size words allowed between an amount and its unit ("1 large handful"). */
+      sizeWords: string[]
+      /** Words that are an amount, with their value ("a pinch", "two cloves"). */
+      quantityWords: Record<string, number>
+      /** Words after "a" that make the amount vague, so Clef reads it ("a few", "a little"). */
+      vagueAmountWords: string[]
+      /** Words that join a range besides a dash ("1 to 2"). */
+      rangeWords: string[]
+      /** Multiplication signs before a pack size ("1 x 400g tin"). */
+      multiplySigns: string[]
+      /** Operators of a two-measure arithmetic quantity ("1 cup plus 2 tbsp"). */
+      arithmeticOperators: Record<string, 'plus' | 'minus'>
+      /** Words before the amount that name the part used, ending in "of" ("zest and juice of"). */
+      partWords: string[]
+      /** Prep words: how to prepare it ("drained", "cut into chunks", "leaves picked"). */
+      prepWords: string[]
+      /** Adverbs that start a prep run ("finely chopped", "freshly ground"). */
+      prepAdverbs: string[]
+      /** Words that start a note clause ("to taste", "plus extra for dusting", "such as ..."). */
+      noteStarts: string[]
+      /** Words in a note that mark the line optional. */
+      optionalWords: string[]
+    }
+    /**
+     * Stage 6's source-domain table (docs/spec/v0.1.md section 17.4). Country
+     * suffixes decide first, then the registrable domain.
+     */
+    unitSystem: {
+      countrySuffixes: Record<string, 'uk' | 'us' | 'au'>
+      domains: Record<string, 'uk' | 'us' | 'au'>
+    }
   }
 }
 
@@ -91,6 +159,27 @@ const COMPOUND_CRITERIA = {
   compound:
     "Two or more separate ingredients on one line that would be bought or fetched separately (e.g. 'oil and vinegar').",
   alternatives: "One ingredient slot with interchangeable options (e.g. 'lard or dripping').",
+}
+// The v2 token criteria (TOKEN_CRITERIA_V2 in run_spike.py), unchanged.
+const TOKEN_CRITERIA = {
+  quantity:
+    "The main amount only: a number, fraction, range, or a word like 'a' in 'a dash'. Not a number inside a pack size, a conversion or a note.",
+  unit: 'Unit or container of the main amount: g, ml, tsp, cup, pint, tin, pack, clove, knob, pinch, handful. Not the unit of a pack size or a conversion.',
+  size: "Size of each item or container: 'medium', 'small', or both the '227' and the 'g' in '1 x 227g tin'.",
+  ingredient:
+    "Part of the shopping name of the food, including words that pick out the product ('smoked paprika', 'frozen spinach', 'salted butter', 'caster sugar').",
+  prep: "How to prepare it before use: 'diced', 'grated', 'rinsed', or the part used, as in 'zest of' or 'juice of'.",
+  note: "Serving, usage or alternative info: 'to season', 'plus more to serve', 'such as Bramley', or a conversion or second amount with its number and unit (the '8' and 'oz' in '225g/8oz', '(1 cup)'), or liquid to dissolve it in.",
+  filler:
+    "A connecting word with no meaning of its own, such as 'x' or 'of' between amount and ingredient.",
+}
+// UNIT_SYSTEM_CRITERIA in run_spike.py, unchanged.
+const UNIT_SYSTEM_CRITERIA = {
+  us_customary:
+    "US measures: cup is 240ml, pint is 473ml. Typical of American sites and wording (cilantro, confectioners' sugar).",
+  uk_imperial: 'British imperial measures: pint is 568ml. Typical of British sites and wording.',
+  metric_cup: 'Metric cup of 250ml, used in Australia, New Zealand and some modern UK recipes.',
+  not_applicable: 'The line has no cup or pint measure.',
 }
 const KIND_CRITERIA = {
   quantified:
@@ -120,6 +209,21 @@ export const defaultConfig: EngineConfig = {
         instructions: 'Would you buy or get out the item in `line`, and does it state an amount?',
         criteria: KIND_CRITERIA,
       },
+      token: {
+        instructions: 'In the ingredient line "{marked}", which part is the marked word «{token}»?',
+        criteria: TOKEN_CRITERIA,
+      },
+      // SPAN_INSTRUCTIONS_V2 and NONE in run_spike.py, unchanged.
+      ingredientSpan: {
+        instructions:
+          "Which span of `line` is the shopping name of the ingredient, without amount, unit, pack size, preparation or notes? Keep words that pick out the product, as in 'smoked paprika', 'frozen spinach' or 'caster sugar'.",
+        criteria: { none: 'The line names no ingredient.' },
+      },
+      unitSystem: {
+        instructions:
+          'Which measurement system do the cup or pint measures in `line` use, given `source_site`?',
+        criteria: UNIT_SYSTEM_CRITERIA,
+      },
     },
   },
   // The held-out run's verdicts (docs/spec/engine-pipeline.md section 4).
@@ -133,6 +237,7 @@ export const defaultConfig: EngineConfig = {
     resolveIngredient: { mode: 'auto', gate: 0.8 },
     unitSystem: { mode: 'auto', gate: 0.8 },
   },
+  plausibility: { maxGrams: 5000, maxMillilitres: 5000, flagZero: true },
   rules: {
     segment: {
       headerPrefixes: ['for the '],
@@ -221,6 +326,138 @@ export const defaultConfig: EngineConfig = {
         'tap',
         'crushed',
       ],
+    },
+    extract: {
+      units: {
+        g: { kind: 'mass', words: ['g', 'gr', 'gram', 'grams', 'gramme', 'grammes'] },
+        kg: { kind: 'mass', words: ['kg', 'kgs', 'kilo', 'kilos', 'kilogram', 'kilograms'] },
+        oz: { kind: 'mass', words: ['oz', 'ounce', 'ounces'] },
+        lb: { kind: 'mass', words: ['lb', 'lbs', 'pound', 'pounds'] },
+        ml: {
+          kind: 'volume',
+          words: ['ml', 'millilitre', 'millilitres', 'milliliter', 'milliliters'],
+        },
+        l: { kind: 'volume', words: ['l', 'litre', 'litres', 'liter', 'liters'] },
+        tsp: { kind: 'volume', words: ['tsp', 'tsps', 'teaspoon', 'teaspoons'] },
+        tbsp: { kind: 'volume', words: ['tbsp', 'tbsps', 'tbs', 'tablespoon', 'tablespoons'] },
+        cup: { kind: 'volume', words: ['cup', 'cups'] },
+        fl_oz: { kind: 'volume', words: ['fl oz', 'fluid ounce', 'fluid ounces'] },
+        pint: { kind: 'volume', words: ['pint', 'pints', 'pt'] },
+        clove: { kind: 'count', words: ['clove', 'cloves'] },
+        bunch: { kind: 'count', words: ['bunch', 'bunches'] },
+        handful: { kind: 'count', words: ['handful', 'handfuls'] },
+        knob: { kind: 'count', words: ['knob', 'knobs'] },
+        pinch: { kind: 'count', words: ['pinch', 'pinches'] },
+        splash: { kind: 'count', words: ['splash', 'splashes'] },
+        dash: { kind: 'count', words: ['dash', 'dashes'] },
+        drop: { kind: 'count', words: ['drop', 'drops'] },
+        sprig: { kind: 'count', words: ['sprig', 'sprigs'] },
+        slice: { kind: 'count', words: ['slice', 'slices'] },
+        rasher: { kind: 'count', words: ['rasher', 'rashers'] },
+        sheet: { kind: 'count', words: ['sheet', 'sheets'] },
+        tin: { kind: 'pack', words: ['tin', 'tins'] },
+        can: { kind: 'pack', words: ['can', 'cans'] },
+        pack: { kind: 'pack', words: ['pack', 'packs'] },
+        packet: { kind: 'pack', words: ['packet', 'packets'] },
+        jar: { kind: 'pack', words: ['jar', 'jars'] },
+        carton: { kind: 'pack', words: ['carton', 'cartons'] },
+        bottle: { kind: 'pack', words: ['bottle', 'bottles'] },
+        bag: { kind: 'pack', words: ['bag', 'bags'] },
+        tub: { kind: 'pack', words: ['tub', 'tubs'] },
+        sachet: { kind: 'pack', words: ['sachet', 'sachets'] },
+      },
+      unitModifiers: ['heaped', 'level', 'rounded'],
+      sizeWords: ['small', 'medium', 'large', 'big', 'fat', 'generous', 'good', 'thick', 'thin'],
+      quantityWords: {
+        a: 1,
+        an: 1,
+        one: 1,
+        two: 2,
+        three: 3,
+        four: 4,
+        five: 5,
+        six: 6,
+        seven: 7,
+        eight: 8,
+        nine: 9,
+        ten: 10,
+        eleven: 11,
+        twelve: 12,
+        half: 0.5,
+        quarter: 0.25,
+        dozen: 12,
+      },
+      vagueAmountWords: ['few', 'couple', 'little', 'bit', 'dozen', 'half', 'quarter', 'lot'],
+      rangeWords: ['to'],
+      multiplySigns: ['x', '×'],
+      arithmeticOperators: { '+': 'plus', plus: 'plus', minus: 'minus' },
+      partWords: ['zest', 'juice', 'and', 'of'],
+      prepWords: [
+        'and',
+        'beaten',
+        'chopped',
+        'chunks',
+        'crumbled',
+        'crushed',
+        'cubed',
+        'cubes',
+        'cut',
+        'deseeded',
+        'diced',
+        'drained',
+        'grated',
+        'ground',
+        'halved',
+        'leaves',
+        'melted',
+        'minced',
+        'peeled',
+        'picked',
+        'pieces',
+        'quartered',
+        'rinsed',
+        'shredded',
+        'sliced',
+        'slices',
+        'softened',
+        'strips',
+        'toasted',
+        'torn',
+        'trimmed',
+        'wedges',
+      ],
+      prepAdverbs: ['coarsely', 'finely', 'freshly', 'lightly', 'roughly', 'thinly'],
+      noteStarts: ['about', 'for', 'if', 'into', 'optional', 'or', 'plus', 'such', 'to'],
+      optionalWords: ['optional'],
+    },
+    unitSystem: {
+      countrySuffixes: { 'co.uk': 'uk', uk: 'uk', 'com.au': 'au', au: 'au' },
+      domains: {
+        'bbcgoodfood.com': 'uk',
+        'bbc.co.uk': 'uk',
+        'jamieoliver.com': 'uk',
+        'nigella.com': 'uk',
+        'deliciousmagazine.co.uk': 'uk',
+        'olivemagazine.com': 'uk',
+        'theguardian.com': 'uk',
+        'waitrose.com': 'uk',
+        'sainsburysmagazine.co.uk': 'uk',
+        'donalskehan.com': 'uk',
+        'taste.com.au': 'au',
+        'delicious.com.au': 'au',
+        'recipetineats.com': 'au',
+        'seriouseats.com': 'us',
+        'allrecipes.com': 'us',
+        'nytimes.com': 'us',
+        'bonappetit.com': 'us',
+        'epicurious.com': 'us',
+        'foodnetwork.com': 'us',
+        'simplyrecipes.com': 'us',
+        'budgetbytes.com': 'us',
+        'kingarthurbaking.com': 'us',
+        'smittenkitchen.com': 'us',
+        'food52.com': 'us',
+      },
     },
   },
 }

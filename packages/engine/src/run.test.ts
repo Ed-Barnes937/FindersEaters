@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EngineOutput, run, type ClefClient, type ClefRequest } from './index.ts'
-import { sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, testDeps } from './testing.ts'
 
 /** A fake Clef answering from a script keyed by line text, recording every request. */
 function scriptedClef(script: Record<string, Record<string, unknown>>) {
@@ -14,6 +14,8 @@ function scriptedClef(script: Record<string, Record<string, unknown>>) {
   }
   return { client, requests }
 }
+
+const ONIONS = { ingredient: 'red onions', prep: 'finely chopped' }
 
 const answer = (choice: string, probabilities: Record<string, number>) => ({
   choice,
@@ -48,6 +50,7 @@ describe('run', () => {
           unquantified: 0.98,
           not_ingredient: 0.01,
         }),
+        ...extractAnswers('Salt and pepper', { ingredient: 'Salt and pepper' }),
       },
     })
     await run(sourceOf(['Salt and pepper', 'For the sauce:']), [], testDeps({ clef: clef.client }))
@@ -55,7 +58,16 @@ describe('run', () => {
     expect(clef.requests).toHaveLength(1)
     const [request] = clef.requests
     expect(request?.state).toEqual({ line: 'Salt and pepper' })
-    expect(Object.keys(request?.questions ?? {})).toEqual(['role', 'compound', 'kind'])
+    // Extract's token labels and span pick are always Clef's.
+    expect(Object.keys(request?.questions ?? {})).toEqual([
+      'role',
+      'compound',
+      'kind',
+      'tok_0',
+      'tok_1',
+      'tok_2',
+      'ingredient_span',
+    ])
     expect(request?.questions['role']).toEqual({
       type: 'choice',
       instructions: "What kind of line is `line` in a recipe's ingredient list?",
@@ -78,6 +90,7 @@ describe('run', () => {
           confidence: 0.1,
         },
         kind: answer('quantified', { quantified: 0.4, unquantified: 0.3, not_ingredient: 0.3 }),
+        ...extractAnswers('Marinade'),
       },
     })
     const output = await run(sourceOf(['Marinade']), [], testDeps({ clef: clef.client }))
@@ -104,6 +117,10 @@ describe('run', () => {
       'freshly ground black pepper': {
         role: answer('ingredient', { header: 0.01, ingredient: 0.98, note: 0.01 }),
         kind: answer('unquantified', { quantified: 0.35, unquantified: 0.6, not_ingredient: 0.05 }),
+        ...extractAnswers('freshly ground black pepper', {
+          ingredient: 'black pepper',
+          prep: 'freshly ground',
+        }),
       },
     })
     const output = await run(
@@ -135,6 +152,7 @@ describe('run', () => {
       '2 red onions, finely chopped': {
         compound: answer('single', { single: 1, compound: 0, alternatives: 0 }),
         kind: answer('quantified', { quantified: 1, unquantified: 0, not_ingredient: 0 }),
+        ...extractAnswers('2 red onions, finely chopped', ONIONS),
       },
     })
     const output = await run(
@@ -185,6 +203,7 @@ describe('run', () => {
         '2 red onions, finely chopped': {
           compound: answer('single', { single: 1, compound: 0, alternatives: 0 }),
           kind: answer('quantified', { quantified: 1, unquantified: 0, not_ingredient: 0 }),
+          ...extractAnswers('2 red onions, finely chopped', ONIONS),
         },
       })
       const output = await run(

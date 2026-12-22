@@ -1,27 +1,10 @@
 // The admin creates a household with the CLI, and its user signs in over the
 // production server's HTTP API and on the sign-in screen (docs/spec/auth.md
 // sections 3 to 6).
-import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-
 import { expect, test } from '@playwright/test'
 
 import { serverEnv } from '../playwright.config.ts'
-
-function adminCli(...args: string[]): string {
-  return execFileSync('node', ['../server/src/cli.ts', ...args], {
-    env: { ...process.env, ...serverEnv },
-    encoding: 'utf8',
-  })
-}
-
-function createHousehold(name: string) {
-  const email = `e2e-${randomUUID()}@example.test`
-  const out = adminCli('household', 'create', '--name', name, '--email', email, '--user-name', 'Ed')
-  const password = /password \(shown once\): (\S+)/.exec(out)?.[1]
-  if (!password) throw new Error(`no password in CLI output:\n${out}`)
-  return { email, password }
-}
+import { createHousehold } from './helpers.ts'
 
 test('a CLI-created user signs in and the API knows their household', async ({ request }) => {
   const { email, password } = createHousehold('E2E household')

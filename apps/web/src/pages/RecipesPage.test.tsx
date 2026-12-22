@@ -14,8 +14,13 @@ window.scrollTo = () => {}
 
 function renderRecipes() {
   const router = createAppRouter({
-    session: { status: () => Promise.resolve('signed-in'), signedIn: () => {} },
-    signIn: () => Promise.resolve({ kind: 'signed-in' }),
+    session: {
+      status: () => Promise.resolve('signed-in'),
+      signedIn: () => Promise.resolve(),
+      ended: () => {},
+      whenSignedOut: () => () => {},
+    },
+    signIn: () => Promise.resolve({ kind: 'signed-in', userId: 'u1' }),
     installedAppHint: () => false,
     history: createMemoryHistory({ initialEntries: ['/recipes'] }),
   })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultConfig, engineVersion, type ClefClient, type ClefRequest } from '../index.ts'
-import { testDeps } from '../testing.ts'
+import { choiceAnswer, extractAnswers, testDeps } from '../testing.ts'
 import { formatReport, GoldenSet, runGolden, type FieldScore } from './index.ts'
 
 const fields = (overrides: Record<string, unknown> = {}) => ({
@@ -75,9 +75,36 @@ describe('golden harness', () => {
       unknown: 0,
     })
     expect(score(report, 'classify.kind')).toMatchObject({ n: 1, correct: 0, wrong: 0, unknown: 1 })
-    // Later stages are still stubs: scored, all unknown, so their numbers move as they land.
-    expect(score(report, 'extract.quantity')).toMatchObject({ n: 1, correct: 0, unknown: 1 })
+    // Quantity and unit are scored on the text they read from the line.
+    expect(score(report, 'extract.quantity')).toMatchObject({
+      n: 1,
+      correct: 1,
+      unknown: 0,
+      bySource: { rule: 1 },
+    })
+    expect(score(report, 'extract.unit')).toMatchObject({ n: 1, correct: 1, bySource: { rule: 1 } })
+    // The words need Clef's labels, and Clef is down here.
     expect(score(report, 'extract.ingredient')).toMatchObject({ n: 1, correct: 0, unknown: 1 })
+    expect(score(report, 'extract.optional')).toMatchObject({ n: 1, correct: 1, unknown: 0 })
+    // Later stages are still stubs: scored, all unknown, so their numbers move as they land.
+    expect(score(report, 'resolve.ingredient')).toMatchObject({ n: 0 })
+  })
+
+  it('reports canonical measure as coverage only, since the golden set has no canonical labels', async () => {
+    const report = await runGolden(golden, 'dev', testDeps())
+
+    // D3, "1½ tsp ground cumin", converts from unit facts alone.
+    expect(score(report, 'canonicalise.measure')).toMatchObject({
+      n: 1,
+      correct: 0,
+      wrong: 0,
+      unknown: 0,
+      graded: false,
+      bySource: { derived: 1 },
+    })
+    expect(formatReport(report)).toContain(
+      '| canonicalise.measure | 1 | - | - | 0 | - | 0 | 0 | 0 | 1 |',
+    )
   })
 
   it('scores normalise on every golden span surviving it and mapping back to the original', async () => {
@@ -155,6 +182,35 @@ describe('golden harness', () => {
     expect(role.bySource.model).toBe(1)
     expect(role.atGate).toEqual({ n: 1, correct: 1 })
     expect(score(report, 'segment.structure').atGate).toEqual({ n: 0, correct: 0 })
+  })
+
+  it("counts Extract's token-label answers at or above the Extract gate", async () => {
+    // D3's kind is asked and its tokens labelled at p 0.98: the ingredient is read from the labels.
+    const clef: ClefClient = {
+      ask: (request) => {
+        const line = String(request.state['line'])
+        const answers: Record<string, unknown> = {
+          ...extractAnswers(
+            line,
+            { quantity: '1½', unit: 'tsp', ingredient: 'ground cumin' },
+            0.98,
+          ),
+        }
+        return Promise.resolve(
+          Object.fromEntries(
+            Object.entries(request.questions).map(([id, question]) => {
+              const options = Object.keys(question.type === 'choice' ? question.criteria : {})
+              const top = id === 'kind' ? 'quantified' : options[0]!
+              return [id, answers[id] ?? choiceAnswer(top, options, 0.98)]
+            }),
+          ),
+        )
+      },
+    }
+    const report = await runGolden(golden, 'dev', testDeps({ clef }))
+    const ingredient = score(report, 'extract.ingredient')
+    expect(ingredient.bySource.model).toBe(1)
+    expect(ingredient.atGate).toEqual({ n: 1, correct: 1 })
   })
 
   it('records the engine version, model id, answer fingerprint and confidence formula', async () => {

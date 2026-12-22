@@ -36,6 +36,18 @@ function Toasts() {
 }
 
 /**
+ * Returns `showNotice(message)`: the same toast, for 4 s, with nothing to
+ * undo, for things that happened rather than things the person did.
+ */
+export function useNoticeToast(): (message: string) => void {
+  const manager = Toast.useToastManager()
+  return useCallback(
+    (message) => void manager.add({ title: message, timeout: UNDO_TOAST_MS }),
+    [manager],
+  )
+}
+
+/**
  * Returns `showUndo(message, onUndo)`. Undo pressed inside the window calls
  * `onUndo` once and closes the toast; when the window ends the toast goes and
  * the action stands.

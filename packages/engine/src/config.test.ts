@@ -67,3 +67,17 @@ describe('engine version', () => {
     expect(engineVersion(defaultConfig, '9.9.9')).not.toBe(engineVersion(defaultConfig))
   })
 })
+
+describe('shipped configuration', () => {
+  it('runs Extract auto at gate 0.6 (owner decision 2026-10-14, docs/spec/engine-pipeline.md section 4)', () => {
+    expect(defaultConfig.questions.extract).toEqual({ mode: 'auto', gate: 0.6 })
+  })
+
+  it('carries the plausibility limits: 5 kg, 5 l and zero (docs/spec/v0.1.md section 17.7)', () => {
+    expect(defaultConfig.plausibility).toEqual({
+      maxGrams: 5000,
+      maxMillilitres: 5000,
+      flagZero: true,
+    })
+  })
+})

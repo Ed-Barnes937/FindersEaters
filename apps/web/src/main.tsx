@@ -7,7 +7,8 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { createOfflineClient, PERSIST_MAX_AGE_MS } from './offline/offline-client.ts'
+import { DiscardedChangesNotice } from './offline/DiscardedChangesNotice.tsx'
+import { createOfflineClient } from './offline/offline-client.ts'
 import { mutations } from './offline/mutations.ts'
 import { registerServiceWorker } from './offline/register-service-worker.ts'
 import { createSession, signIn } from './auth/auth-client.ts'
@@ -28,19 +29,22 @@ const offline = createOfflineClient({ dbName: 'finders-eaters', mutations })
 registerServiceWorker()
 
 const router = createAppRouter({
-  session: createSession(),
+  // Each time the server says who is signed in, the queue replays or discards.
+  session: createSession({ onSignedIn: (userId) => offline.signedInAs(userId) }),
   signIn,
   installedAppHint: showInstalledAppHint,
+  offlineQueue: offline,
 })
 
 createRoot(root).render(
   <StrictMode>
     <PersistQueryClientProvider
       client={offline.queryClient}
-      persistOptions={{ persister: offline.persister, maxAge: PERSIST_MAX_AGE_MS }}
+      persistOptions={offline.persistOptions}
       onSuccess={() => void offline.queryClient.resumePausedMutations()}
     >
       <UndoToastProvider>
+        <DiscardedChangesNotice queue={offline} />
         <RouterProvider router={router} />
       </UndoToastProvider>
     </PersistQueryClientProvider>
