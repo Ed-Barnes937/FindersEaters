@@ -102,6 +102,16 @@ const recipeChildren: Record<string, ScopeCase> = {
   },
 }
 
+/** Each child reader, called with a recipe id that may belong to another household. */
+const childReadersById: Record<
+  string,
+  (db: Db, householdId: string, id: string) => Promise<unknown>
+> = {
+  recipe_capture: async (db, h, id) => (await getRecipeCapture(db, h, id)) ?? [],
+  recipe_tag: (db, h, id) => listRecipeTags(db, h, id),
+  recipe_line: (db, h, id) => listRecipeLines(db, h, id),
+}
+
 const notHouseholdOwned: Record<string, string> = {
   'public.user': 'Identity across households; reached only through household_user.',
   'public.session': "Better Auth's; a user's signed-in devices, reached only through user.",
@@ -149,6 +159,20 @@ describe('household scope', () => {
       expect(mineIds.length).toBeGreaterThan(0)
       expect((await read(db, mine)).sort()).toEqual([...mineIds].sort())
       expect((await read(db, theirs)).sort()).toEqual([...theirIds].sort())
+    },
+  )
+
+  dbTest.for(Object.keys(recipeChildren))(
+    '%s is not readable by another household, given the recipe id',
+    async (table, { db }) => {
+      const mine = (await createHousehold(db)).id
+      const theirs = (await createHousehold(db)).id
+      const [seeded] = await recipeChildren[table]!.seed(db, theirs)
+      const theirRecipeId = seeded!.split(':')[0]!
+      const read = childReadersById[table]!
+
+      expect(await read(db, theirs, theirRecipeId)).not.toEqual([])
+      expect(await read(db, mine, theirRecipeId)).toEqual([])
     },
   )
 })

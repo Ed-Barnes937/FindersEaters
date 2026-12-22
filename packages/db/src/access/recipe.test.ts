@@ -20,6 +20,10 @@ import {
   writeRecipeOutput,
 } from './recipe.ts'
 
+function createSource() {
+  return { title: 'T', ingredientLines: [], method: [], yield: null, times: {}, sourceDomain: null }
+}
+
 const undecided = { source: null, value: null } as const
 const decided = <T>(value: T) => ({ source: 'rule' as const, value })
 
@@ -116,7 +120,22 @@ describe('insertRecipe', () => {
       url: 'https://example.test/r',
     })
 
-    expect(row).toMatchObject({ revision: 1, output: null, needsReview: false, deletedAt: null })
+    expect(row).toMatchObject({
+      status: 'created',
+      recipe: { revision: 1, output: null, needsReview: false, deletedAt: null },
+    })
+  })
+
+  dbTest('accepts only the durable columns', async ({ db }) => {
+    const h = await createHousehold(db)
+    const base = { source: createSource(), provenanceKind: 'own' } as const
+
+    // @ts-expect-error title is derived, never supplied at insert
+    await insertRecipe(db, h.id, { ...base, title: 'x' })
+    // @ts-expect-error engineVersion is a run column
+    await insertRecipe(db, h.id, { ...base, engineVersion: 'e1' })
+    // @ts-expect-error output is derived
+    await insertRecipe(db, h.id, { ...base, output: null })
   })
 
   dbTest('replaying a client-supplied id is a no-op', async ({ db }) => {
@@ -129,8 +148,23 @@ describe('insertRecipe', () => {
       provenanceKind: 'own',
     })
 
-    expect(again).toBeUndefined()
+    expect(again).toEqual({ status: 'replay' })
     expect(await listRecipes(db, h.id)).toHaveLength(1)
+  })
+
+  dbTest('an id that belongs to another household is not a replay', async ({ db }) => {
+    const mine = await createHousehold(db)
+    const theirs = await createHousehold(db)
+    const r = await createRecipe(db, theirs.id)
+
+    const result = await insertRecipe(db, mine.id, {
+      id: r.id,
+      source: r.source,
+      provenanceKind: 'own',
+    })
+
+    expect(result).toEqual({ status: 'id-taken' })
+    expect(await listRecipes(db, mine.id)).toEqual([])
   })
 })
 
@@ -148,7 +182,14 @@ describe('soft delete', () => {
       })
       await writeRecipeOutput(db, h.id, r.id, r.revision, { output: outputWith(1), facts, ranAt })
 
+      const before = (await getRecipe(db, h.id, r.id))!.revision
       expect(await softDeleteRecipe(db, h.id, r.id)).toBe(true)
+      expect(
+        (await restoreRecipe(db, h.id, r.id)) && (await getRecipe(db, h.id, r.id)),
+      ).toMatchObject({
+        revision: before + 2,
+      })
+      await softDeleteRecipe(db, h.id, r.id)
 
       expect(await getRecipe(db, h.id, r.id)).toBeUndefined()
       expect(await listRecipes(db, h.id)).toEqual([])
@@ -176,7 +217,30 @@ describe('soft delete', () => {
         extractorVersion: 'x1',
         report: {},
       }),
-    ).toBeUndefined()
+    ).toEqual({ status: 'not-found' })
+  })
+})
+
+describe('insertRecipeCapture', () => {
+  const capture = (recipeId: string) =>
+    ({ recipeId, route: 'manual', extractorVersion: 'x1', report: {} }) as const
+
+  dbTest('creates once, then reports a replay', async ({ db }) => {
+    const h = await createHousehold(db)
+    const r = await createRecipe(db, h.id)
+
+    expect(await insertRecipeCapture(db, h.id, capture(r.id))).toMatchObject({ status: 'created' })
+    expect(await insertRecipeCapture(db, h.id, capture(r.id))).toEqual({ status: 'replay' })
+  })
+
+  dbTest('refuses a soft-deleted recipe', async ({ db }) => {
+    const h = await createHousehold(db)
+    const r = await createRecipe(db, h.id)
+    await softDeleteRecipe(db, h.id, r.id)
+
+    expect(await insertRecipeCapture(db, h.id, capture(r.id))).toEqual({ status: 'deleted' })
+    await restoreRecipe(db, h.id, r.id)
+    expect(await getRecipeCapture(db, h.id, r.id)).toBeUndefined()
   })
 })
 
@@ -247,7 +311,19 @@ describe('writeRecipeOutput', () => {
 
     expect(
       await writeRecipeOutput(db, h.id, r.id, 1, { output: outputWith(1), facts, ranAt }),
-    ).toEqual({ written: false, reason: 'stale' })
+    ).toEqual({ written: false, reason: 'gone' })
+  })
+
+  dbTest('a missing recipe is gone, not stale', async ({ db }) => {
+    const h = await createHousehold(db)
+
+    expect(
+      await writeRecipeOutput(db, h.id, '00000000-0000-4000-8000-000000000000', 1, {
+        output: outputWith(1),
+        facts,
+        ranAt,
+      }),
+    ).toEqual({ written: false, reason: 'gone' })
   })
 })
 

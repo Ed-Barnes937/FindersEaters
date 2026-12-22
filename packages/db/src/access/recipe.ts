@@ -9,10 +9,31 @@ import { projectOutput } from './recipe-projection.ts'
 import { ownedBy } from './scope.ts'
 
 export type Recipe = typeof recipe.$inferSelect
-export type NewRecipe = Omit<
+/** Only the durable columns: the original text and provenance (section 4.1). */
+export type NewRecipe = Pick<
   typeof recipe.$inferInsert,
-  'householdId' | 'revision' | 'deletedAt' | 'output' | 'needsReview'
+  | 'id'
+  | 'createdBy'
+  | 'source'
+  | 'provenanceKind'
+  | 'url'
+  | 'siteName'
+  | 'bookTitle'
+  | 'bookPage'
+  | 'imageUrl'
 >
+export type InsertRecipeResult =
+  | { status: 'created'; recipe: Recipe }
+  /** The client-supplied id already exists in this household. */
+  | { status: 'replay' }
+  /** The client-supplied id belongs to another household. */
+  | { status: 'id-taken' }
+export type InsertCaptureResult =
+  | { status: 'created'; capture: RecipeCapture }
+  | { status: 'replay' }
+  /** No such recipe in this household (missing or another household's). */
+  | { status: 'not-found' }
+  | { status: 'deleted' }
 export type RecipeCapture = typeof recipeCapture.$inferSelect
 export type RecipeLine = typeof recipeLine.$inferSelect
 export type RecipeTag = typeof recipeTag.$inferSelect
@@ -22,34 +43,40 @@ const alive = (householdId: string) => and(ownedBy(recipe, householdId), isNull(
 /**
  * Saves the original text and provenance first, before any engine run, so
  * nothing the user gave is lost if the engine fails (section 4.5). A replayed
- * client-supplied id is a no-op and returns undefined.
+ * client-supplied id is a no-op reported as `replay`.
  */
 export async function insertRecipe(
   db: Db,
   householdId: string,
   values: NewRecipe,
-): Promise<Recipe | undefined> {
+): Promise<InsertRecipeResult> {
   const [row] = await db
     .insert(recipe)
     .values({ ...values, householdId })
     .onConflictDoNothing()
     .returning()
-  return row
+  if (row) return { status: 'created', recipe: row }
+  const [mine] = await db
+    .select({ id: recipe.id })
+    .from(recipe)
+    .where(and(eq(recipe.id, values.id!), ownedBy(recipe, householdId)))
+  return mine ? { status: 'replay' } : { status: 'id-taken' }
 }
 
 export async function insertRecipeCapture(
   db: Db,
   householdId: string,
   values: typeof recipeCapture.$inferInsert,
-): Promise<RecipeCapture | undefined> {
-  // Insert only under a recipe of this household.
+): Promise<InsertCaptureResult> {
+  // Insert only under a live recipe of this household.
   const [owned] = await db
-    .select({ id: recipe.id })
+    .select({ deletedAt: recipe.deletedAt })
     .from(recipe)
     .where(and(eq(recipe.id, values.recipeId), ownedBy(recipe, householdId)))
-  if (!owned) return undefined
+  if (!owned) return { status: 'not-found' }
+  if (owned.deletedAt) return { status: 'deleted' }
   const [row] = await db.insert(recipeCapture).values(values).onConflictDoNothing().returning()
-  return row
+  return row ? { status: 'created', capture: row } : { status: 'replay' }
 }
 
 export async function getRecipe(
@@ -120,7 +147,7 @@ export async function softDeleteRecipe(
 ): Promise<boolean> {
   const rows = await db
     .update(recipe)
-    .set({ deletedAt: sql`now()`, updatedAt: sql`now()` })
+    .set({ deletedAt: sql`now()`, updatedAt: sql`now()`, revision: sql`${recipe.revision} + 1` })
     .where(and(eq(recipe.id, recipeId), alive(householdId)))
     .returning({ id: recipe.id })
   return rows.length > 0
@@ -134,7 +161,7 @@ export async function restoreRecipe(
 ): Promise<boolean> {
   const rows = await db
     .update(recipe)
-    .set({ deletedAt: null, updatedAt: sql`now()` })
+    .set({ deletedAt: null, updatedAt: sql`now()`, revision: sql`${recipe.revision} + 1` })
     .where(and(eq(recipe.id, recipeId), ownedBy(recipe, householdId)))
     .returning({ id: recipe.id })
   return rows.length > 0
@@ -146,6 +173,11 @@ export type ProjectedFacts = Pick<
   'title' | 'titleSort' | 'totalMinutes' | 'yieldKind' | 'servings' | 'unitSystem'
 >
 
+/**
+ * `facts` is a temporary caller input: spec 4.3 derives these from the output,
+ * but the engine fields they come from are still `NotYetDecided`. Replace it
+ * with a field of `Projection` once engine stages 6 to 8 land.
+ */
 export interface OutputWrite {
   output: EngineOutput
   facts: ProjectedFacts
@@ -153,7 +185,7 @@ export interface OutputWrite {
 }
 
 export type OutputWriteResult =
-  { written: true; revision: number } | { written: false; reason: 'stale' }
+  { written: true; revision: number } | { written: false; reason: 'stale' | 'gone' }
 
 /**
  * Writes the output, the projected facts, `needs_review` and both projections
@@ -187,7 +219,14 @@ export function writeRecipeOutput(
         and(eq(recipe.id, recipeId), alive(householdId), eq(recipe.revision, expectedRevision)),
       )
       .returning({ revision: recipe.revision })
-    if (!row) return { written: false, reason: 'stale' }
+    if (!row) {
+      // Lost either to a newer revision or because the recipe is gone.
+      const [live] = await tx
+        .select({ id: recipe.id })
+        .from(recipe)
+        .where(and(eq(recipe.id, recipeId), alive(householdId)))
+      return { written: false, reason: live ? 'stale' : 'gone' }
+    }
     await replaceProjections(tx, recipeId, projection)
     return { written: true, revision: row.revision }
   })
