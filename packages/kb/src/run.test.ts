@@ -106,6 +106,11 @@ describe('kb build', () => {
       join(paths().own, 'ingredients.yaml'),
       '- key: plain-flour\n  slug: plain-flour\n  name: Plain flour\n  parents: [wheat-flour]\n',
     )
+    const aisles = await readFile(join(paths().own, 'aisles.yaml'), 'utf8')
+    await writeFile(
+      join(paths().own, 'aisles.yaml'),
+      aisles.replace('- ingredient: bicarbonate-of-soda\n  aisle: cupboard\n', ''),
+    )
 
     expect(await build('--previous', previous)).toBe(1)
     expect(errors.join('\n')).toMatch(/bicarbonate-of-soda.*replaced_by/)
@@ -115,7 +120,11 @@ describe('kb build', () => {
     await build()
     const previous = join(dir, 'previous.json.gz')
     await writeFile(previous, await readFile(paths().out))
-    await writeFile(join(paths().own, 'aisles.yaml'), '- ingredient: vegetable\n  aisle: produce\n')
+    const aisles = await readFile(join(paths().own, 'aisles.yaml'), 'utf8')
+    await writeFile(
+      join(paths().own, 'aisles.yaml'),
+      aisles.replace('- ingredient: vegetable\n  aisle: fruit-and-veg', '- ingredient: vegetable\n  aisle: frozen'),
+    )
     expect(await build('--previous', previous)).toBe(0)
     expect(output.join('\n')).toMatch(
       /no changes|measure|property|added|retired|renamed|reparented/,

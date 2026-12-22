@@ -12,6 +12,20 @@ describe('validateArtifact', () => {
     expect(validateArtifact(clone())).toEqual([])
   })
 
+  it('fails when an ingredient has no aisle of its own or inherited down "is a"', () => {
+    const a = clone()
+    const cheddar = id(a, 'cheddar')
+    a.aisles = a.aisles.filter((x) => x.ingredient !== cheddar)
+    a.aisles = a.aisles.filter((x) => !a.ancestors.some((n) => n.node === cheddar && n.ancestor === x.ingredient))
+    expect(validateArtifact(a).join('\n')).toMatch(/no aisle.*cheddar/i)
+  })
+
+  it('fails on an aisle that is not one of the nine', () => {
+    const a = clone()
+    a.aisles[0]!.aisle = 'deli'
+    expect(validateArtifact(a).join('\n')).toMatch(/unknown aisle "deli"/i)
+  })
+
   it('fails on a duplicate slug', () => {
     const a = clone()
     a.ingredients[1]!.slug = a.ingredients[0]!.slug

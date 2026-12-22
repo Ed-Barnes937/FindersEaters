@@ -134,7 +134,7 @@ describe('measures, packs and aisles', () => {
   it('inherits an aisle from the nearest ancestor with one, own value winning', () => {
     expect(kb.aisle(id('red-onion'))).toBe('fruit-and-veg')
     expect(kb.aisle(id('chicken-stock'))).toBe('cupboard')
-    expect(kb.aisle(id('cheddar'))).toBeNull()
+    expect(kb.aisle(id('cheddar'))).toBe('dairy-and-eggs')
   })
 })
 
