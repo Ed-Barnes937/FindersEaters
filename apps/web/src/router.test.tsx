@@ -105,6 +105,12 @@ it('sends a signed-in visit to sign-in, and the start page, to Recipes', async (
   await startVisit.at('/recipes')
 })
 
+it('sends a signed-in visit to sign-in on to the screen it was sent from', async () => {
+  const { at } = renderAt('/sign-in?redirect=%2Fplan', 'signed-in')
+
+  await at('/plan')
+})
+
 it('opens the app when the server cannot be reached, so it works offline', async () => {
   const { at } = renderAt('/shopping', 'unknown')
 

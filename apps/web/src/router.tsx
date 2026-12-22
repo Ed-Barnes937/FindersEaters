@@ -61,8 +61,11 @@ export function createAppRouter({ session, signIn, installedAppHint, history }: 
     validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
       redirect: appPath(search.redirect),
     }),
-    beforeLoad: async () => {
-      if ((await session.status()) === 'signed-in') throw redirect({ to: HOME, replace: true })
+    // Already signed in: go where signing in would have gone.
+    beforeLoad: async ({ search }) => {
+      if ((await session.status()) === 'signed-in') {
+        throw redirect({ href: search.redirect ?? HOME, replace: true })
+      }
     },
     component: function SignInRoute() {
       const navigate = useNavigate()
