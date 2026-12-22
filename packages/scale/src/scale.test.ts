@@ -3,7 +3,11 @@ import { scale, type ScaleRecipe } from './scale.ts'
 import { line, plain, type Spec } from './testing.ts'
 
 // A knowledge base with the two flags on a few ids, as the real one inherits them.
-const kb = { wholeOnly: (id: string) => ['egg', 'bay-leaf'].includes(id) }
+const kb = {
+  wholeOnly: (id: string) => ['egg', 'bay-leaf'].includes(id),
+  seasoning: () => false,
+  packs: () => [],
+}
 
 /** One recipe line: its text, its specs and the ingredient it resolved to. */
 interface L {
@@ -217,7 +221,7 @@ describe('lines at a factor other than 1 (scaling.md section 4)', () => {
         },
       ],
     }
-    expect(texts(scale(recipe(4, [three]), 2, kb))).toEqual(['1½ x 400g tins tomatoes'])
+    expect(texts(scale(recipe(4, [three]), 2, kb))).toEqual(['1½ x 400g tins (600 g) tomatoes'])
   })
 
   it('uses the singular unit for one or less: 1 tin halves to ½ tin, 2 tins to 1 tin', () => {

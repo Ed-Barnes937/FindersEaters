@@ -7,8 +7,7 @@
 //     recipe  the engine output's lines, the original line text and the ingredient
 //             id each part resolved to (see ScaleRecipe)
 //     target  servings wanted (decimals allowed), or null for "as written"
-//     kb      the knowledge base snapshot (`wholeOnly` today; packs and seasoning
-//             arrive with the scaling notes)
+//     kb      the knowledge base snapshot (`wholeOnly`, `seasoning`, `packs`)
 //     Unknown servings (recipe.servings null) always scale at factor 1. A target
 //     that is not a positive number throws RangeError.
 //   scaleFactor(servings, target) -> number     the factor alone
@@ -19,10 +18,10 @@
 // nearest kitchen fraction, or by size for g and ml. Per part: the scaled amount,
 // the use amount, the metric hint and the notes.
 //
-// Part 1 (this) builds the scaling, display units and the whole-only rule with
-// its "Rounded from ..." note. Part 2 adds the other scaling notes (part pack,
-// seasoning, the recipe-level times-and-sizes line) in `ScalingNote` and the
-// `notes` of each part, and widens `ScaleKb`.
+// Notes are data (`ScalingNote`: a kind plus text). Each part carries at most one in
+// `notes`: whole-only "Rounded from ...", then part pack "Part tin - keep the rest"
+// (the pack weight is added to the line text), then seasoning above factor 1.5. The
+// recipe carries the times-and-sizes `note` at any factor other than 1.
 export {
   scale,
   scaleFactor,

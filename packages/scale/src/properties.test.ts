@@ -4,7 +4,7 @@ import { roundKitchen } from './rounding.ts'
 import { scale, type ScaleRecipe } from './scale.ts'
 import { line, type Spec } from './testing.ts'
 
-const kb = { wholeOnly: (id: string) => id === 'egg' }
+const kb = { wholeOnly: (id: string) => id === 'egg', seasoning: () => false, packs: () => [] }
 
 const units = [
   undefined,

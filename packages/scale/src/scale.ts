@@ -9,8 +9,8 @@ import {
   roundKitchen,
 } from './rounding.ts'
 
-/** What `scale` needs of the knowledge base. Part 2 (the notes) will widen it to packs and seasoning. */
-export type ScaleKb = Pick<KbSnapshot, 'wholeOnly'>
+/** What `scale` needs of the knowledge base: the whole-only and seasoning flags and pack sizes. */
+export type ScaleKb = Pick<KbSnapshot, 'wholeOnly' | 'seasoning' | 'packs'>
 
 /**
  * A recipe as `scale` reads it: the engine output's lines, the source text each
@@ -39,9 +39,9 @@ export interface ScaledAmount extends ScaledMeasure {
   arithmetic: { operator: 'plus' | 'minus'; second: ScaledMeasure } | null
 }
 
-/** Part 1 has the whole-only note only. Part 2 adds part pack and seasoning here. */
+/** A scaling note as data: its kind and the words to show (scaling.md section 6). */
 export interface ScalingNote {
-  kind: 'whole_only'
+  kind: 'whole_only' | 'part_pack' | 'seasoning' | 'times_and_sizes'
   text: string
 }
 
@@ -69,6 +69,8 @@ export interface ScaledRecipe {
   scaled: boolean
   /** "×2", "×½", "×1.5"; null at factor 1. */
   factorLabel: string | null
+  /** The recipe-level times-and-sizes note; null at factor 1. */
+  note: ScalingNote | null
   lines: ScaledLine[]
 }
 
@@ -127,6 +129,37 @@ const pluralOf = (word: string) => (/(ch|sh|s|x)$/.test(word) ? `${word}es` : `$
 /** `word` with the first letter's case taken from `like`. */
 const matchCase = (word: string, like: string) =>
   like[0] !== like[0]?.toLowerCase() ? word.charAt(0).toUpperCase() + word.slice(1) : word
+
+/** Pack units (scaling.md section 6): a count of these that is not whole is a part pack. */
+const PACK_UNITS = new Set([
+  'tin',
+  'can',
+  'jar',
+  'pack',
+  'carton',
+  'packet',
+  'bag',
+  'block',
+  'sachet',
+])
+
+/** "Part tin - keep the rest": tins, cans and jars by name, every other pack as "pack". */
+const partPackText = (unitId: string) =>
+  `Part ${['tin', 'can', 'jar'].includes(unitId) ? unitId : 'pack'} - keep the rest`
+
+const SEASONING_ABOVE = 1.5
+const SEASONING_TEXT = 'Strong flavour - start with less and add to taste'
+
+/** A pack's weight or volume per pack in g or ml, or null when not in those. */
+function packAmount(m: {
+  amount: number
+  unit: string
+}): { amount: number; unit: 'g' | 'ml' } | null {
+  if (m.unit === 'g' || m.unit === 'ml') return { amount: m.amount, unit: m.unit }
+  if (m.unit === 'kg') return { amount: m.amount * 1000, unit: 'g' }
+  if (m.unit === 'l') return { amount: m.amount * 1000, unit: 'ml' }
+  return null
+}
 
 const HINT_UNITS = new Set(['cup', 'oz', 'lb', 'fl_oz', 'pint'])
 
@@ -187,6 +220,45 @@ function scalePart(
     notes.push({ kind: 'whole_only', text: `Rounded from ${from}` })
   }
 
+  let packSuffix: string | null = null
+  if (
+    factor !== 1 &&
+    notes.length === 0 &&
+    unitId !== null &&
+    PACK_UNITS.has(unitId) &&
+    !(isWhole(min) && isWhole(max))
+  ) {
+    notes.push({ kind: 'part_pack', text: partPackText(unitId) })
+    // The stated pack size in the line, else the KB's size for this ingredient's pack noun.
+    const stated = part.size.value?.pack
+    const each = stated
+      ? packAmount({ amount: stated.min, unit: stated.unit })
+      : ingredient !== null
+        ? kb
+            .packs(ingredient)
+            .filter((p) => p.noun === unitId)
+            .map((p) => packAmount(p))
+            .find((p) => p !== null)
+        : undefined
+    if (each) {
+      const ends = min === max ? [min] : [min, max]
+      const shown = displayMeasure(
+        ends.map((v) => v * each.amount),
+        each.unit,
+      )
+      packSuffix = ` (${joinRange(shown.texts)} ${shown.unit})`
+    }
+  }
+  if (
+    factor !== 1 &&
+    notes.length === 0 &&
+    factor > SEASONING_ABOVE &&
+    ingredient !== null &&
+    kb.seasoning(ingredient)
+  ) {
+    notes.push({ kind: 'seasoning', text: SEASONING_TEXT })
+  }
+
   const amount: ScaledAmount = {
     min,
     max,
@@ -217,6 +289,7 @@ function scalePart(
         }
       }
     }
+    if (unit && packSuffix) edits.push({ span: [unit.span[1], unit.span[1]], text: packSuffix })
     const alt = quantity.alternative
     if (alt && amount.alternative) {
       const aEnds =
@@ -299,6 +372,13 @@ export function scale(recipe: ScaleRecipe, target: number | null, kb: ScaleKb): 
     factor,
     scaled: factor !== 1,
     factorLabel: factor === 1 ? null : factorLabel(factor),
+    note:
+      factor === 1
+        ? null
+        : {
+            kind: 'times_and_sizes',
+            text: `Scaled ${factorLabel(factor)}. Cooking times and tin or pan sizes are as written - check the method.`,
+          },
     lines,
   }
 }
