@@ -155,8 +155,6 @@ svg.i.xs { width: 16px; height: 16px; }
 .srow.is-settling { opacity: .55; }
 .srow.is-settling .n, .srow.is-settling .amt, .srow.is-basket .n, .srow.is-basket .amt { text-decoration: line-through; }
 .srow.is-basket .n, .srow.is-basket .amt { color: var(--color-text-muted); }
-/* At home rows keep a tick but no strike: the household has it, it was not bought, and the amount stays readable.
-   Carried ticks (.is-carried, "Bought for last plan" in the source line) sit there with the same look. */
 /* A past plan's list is read-only: plain rows, no tick circle, nothing to tap */
 .srow.is-static { grid-template-columns: 1fr auto; }
 
@@ -201,12 +199,6 @@ p { margin: 0; }
 .small { font: var(--type-body-sm); }
 .label { font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
 .link-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target-min); padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent); font: var(--type-body); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-
-/* Buttons (as #81: 48 px, pill) */
-.btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-pill); border: 1px solid transparent; font: var(--type-body); font-weight: 700; text-decoration: none; }
-.btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
-.btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
-.btn.sm { width: auto; min-height: var(--target-min); padding: 0 var(--space-4); font: var(--type-body-sm); font-weight: 700; }
 
 /* Messages in the list area */
 .msg { padding: var(--space-6) var(--space-4) var(--space-2); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); }
@@ -265,7 +257,7 @@ p { margin: 0; }
 
 <!-- Reusable bits, cloned by the script so each is written once -->
 <template id="t-head"><div class="top"><h1>Shopping</h1><div class="sub"><span data-sub></span><span data-asof></span></div></div></template>
-<template id="t-nav"><nav class="nav"><a><svg class="i"><use href="#i-recipes"/></svg>Recipes</a><a><svg class="i"><use href="#i-plan"/></svg>Plan</a><a class="on" aria-current="page"><svg class="i"><use href="#i-shop"/></svg>Shopping</a></nav></template>
+<template id="t-nav"><nav class="nav"><a href="#recipes"><svg class="i"><use href="#i-recipes"/></svg>Recipes</a><a href="#plan"><svg class="i"><use href="#i-plan"/></svg>Plan</a><a href="#shopping" class="on" aria-current="page"><svg class="i"><use href="#i-shop"/></svg>Shopping</a></nav></template>
 
 <!--
   WHERE THE STATES ARE DEFINED
@@ -282,63 +274,63 @@ p { margin: 0; }
 
 <!-- ============ Shopping list ============ -->
 <section class="screen" data-state="fresh" data-group="Shopping list" data-name="Fresh list" data-ref="BRIEF 6.9 (header, footer, rows, badges, At home); shopping-list 4.3, 4.4, 5, 6, 7; screenshot 75. A new plan: nothing ticked, always-haves start in the collapsed At home. Rows show every amount form: plain metric, + some, two groups (800 ml + 1 cube), a pack hint, a count, no amount. Coriander has only optional lines (badge and (optional) entries); Rice is serve-with only; Dal is planned twice (x2). Bakery and Frozen are empty, so hidden." hidden>
-  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-t="t-head" data-sub-text="13-19 Oct · 5 recipes"></div>
   <div data-list='{}'></div>
 </section>
 
 <section class="screen" data-state="settling" data-group="Shopping list" data-name="Tick settling" data-ref="BRIEF 6.9 Ticking; design-reference Shopping row (strike through, fade to 55% for 1.3 s); screenshot 76. Onions were just tapped: ticked, struck through and faded in place, still in Fruit &amp; veg. The undo toast shows from the tap; the count already says 19." hidden>
-  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-t="t-head" data-sub-text="13-19 Oct · 5 recipes"></div>
   <div data-list='{"settling": "onions", "toast": "Got Onions"}'></div>
 </section>
 
 <section class="screen" data-state="undo" data-group="Shopping list" data-name="Moved, with undo" data-ref="BRIEF 6.9 Ticking; screenshot 77. After 1.3 s Onions leave Fruit &amp; veg for the collapsed In the basket section; the undo toast stays for 4 s from the tap. No swipe, no long press." hidden>
-  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-t="t-head" data-sub-text="13-19 Oct · 5 recipes"></div>
   <div data-list='{"basket": ["onions"], "toast": "Got Onions"}'></div>
 </section>
 
 <section class="screen" data-state="basket-home" data-group="Shopping list" data-name="In the basket and At home open" data-ref="BRIEF 6.9 At home; shopping-list 5 (covered items still show their amount) and 8 (In the basket, most recent tick first); screenshot 78. Four ticked, most recent first. At home rows keep their tick; tapping one would return it to its aisle for this shop." hidden>
-  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-t="t-head" data-sub-text="13-19 Oct · 5 recipes"></div>
   <div data-list='{"basket": ["beef-mince", "lemons", "garlic", "onions"], "open": ["home", "basket"]}'></div>
 </section>
 
 <section class="screen" data-state="all-in-basket" data-group="Shopping list" data-name="All in the basket" data-ref="BRIEF 6.9 States (All in the basket); behaviour prototype variant A; screenshot 83. Every row ticked: no aisles left, 0 of 20 to get, a full bar. At home keeps its own count." hidden>
-  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-t="t-head" data-sub-text="13-19 Oct · 5 recipes"></div>
   <div data-list='{"basket": "all"}'></div>
 </section>
 
 <!-- ============ Offline and sync ============ -->
 <section class="screen" data-state="offline" data-group="Offline and sync" data-name="Offline, ticks saved" data-ref="BRIEF 6.9 Offline and 6.11 flow 5; shopping-list 8 (offline taps queue on the phone); v0.1 14 (the phone caches the last list per plan); behaviour prototype variant A; screenshot 79. Signal dropped in the shop: the list is the copy loaded at 10:42, three ticks made since then wait on this phone and already sit in In the basket. Everything else keeps working." hidden>
-  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct" data-asof-text="List as of 10:42"></div>
+  <div data-t="t-head" data-sub-text="13-19 Oct · 5 recipes" data-asof-text="List as of 10:42"></div>
   <div class="banner banner-warning page-banner" role="status"><svg class="i" aria-hidden="true"><use href="#i-offline"/></svg><span>Offline · 3 ticks saved on this phone</span></div>
   <div data-list='{"basket": ["lemons", "garlic", "onions"], "open": ["basket"]}'></div>
 </section>
 
 <section class="screen" data-state="synced" data-group="Offline and sync" data-name="Back online, synced" data-ref="BRIEF 6.9 Offline (on reconnect a brief &quot;Synced&quot;); v0.1 17.5 (refetch on reconnect); behaviour prototype variant A; screenshot 80. The three saved ticks went to the server; the banner shows briefly, then goes. The List as of time goes with it." hidden>
-  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-t="t-head" data-sub-text="13-19 Oct · 5 recipes"></div>
   <div class="banner banner-success page-banner" role="status"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span>Synced</span></div>
   <div data-list='{"basket": ["lemons", "garlic", "onions"], "open": ["basket"]}'></div>
 </section>
 
 <section class="screen" data-state="partner-tick" data-group="Offline and sync" data-name="Partner's tick after refresh" data-ref="BRIEF 6.11 flow 5; v0.1 17.5 (refetch on focus, on reconnect and every 20 s; later device time wins); screenshot 82. The partner ticked Beef mince on their phone while this one was offline; after the refresh it is in In the basket, first because its tick is the most recent. No push and no attribution: it looks like any other tick." hidden>
-  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-t="t-head" data-sub-text="13-19 Oct · 5 recipes"></div>
   <div data-list='{"basket": ["beef-mince", "lemons", "garlic", "onions"], "open": ["basket"]}'></div>
 </section>
 
 <!-- ============ Plan changes ============ -->
 <section class="screen" data-state="was-n" data-group="Plan changes" data-name="Plan grew, was N" data-ref="BRIEF 6.9 Badges; shopping-list 8 (exceeds: the need is now larger than the snapshot ticked); screenshot 81. Both Tarka dals went from 4 to 6 servings. Onions (ticked at 3 onions) and Garlic (ticked at 9 cloves) now need more, so they are back in Fruit &amp; veg, unticked, with the snapshot in display form. Lentils and garam masala were not ticked and just show the new amount; the always-haves keep their tick whatever the amount." hidden>
-  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
-  <div data-list='{"basket": ["beef-mince", "lemons"], "items": {"onions": {"amt": "4 onions", "src": "Chilli 1 · Dal ×2 3", "was": "3 onions"}, "garlic": {"amt": "11 cloves", "src": "Chilli 2 · Dal ×2 6 · Chicken 1 · Pasta 2", "was": "9 cloves"}, "lentils": {"amt": "750 g", "src": "Dal ×2 750 g"}, "garam-masala": {"amt": "3 tsp", "src": "Dal ×2 3 tsp"}, "cumin": {"amt": "5 tsp", "src": "Chilli 2 tsp · Dal ×2 3 tsp"}, "turmeric": {"amt": "3 tsp", "src": "Dal ×2 3 tsp"}}}'></div>
+  <div data-t="t-head" data-sub-text="13-19 Oct · 5 recipes"></div>
+  <div data-list='{"basket": ["beef-mince", "lemons"], "items": {"onions": {"amt": "4 onions", "src": "Chilli 1 onion · Dal ×2 3 onions", "was": "3 onions"}, "garlic": {"amt": "11 cloves", "src": "Chilli 2 cloves · Dal ×2 6 cloves · Chicken 1 clove · Pasta 2 cloves", "was": "9 cloves"}, "lentils": {"amt": "750 g", "src": "Dal ×2 750 g"}, "garam-masala": {"amt": "3 tsp", "src": "Dal ×2 3 tsp"}, "cumin": {"amt": "5 tsp", "src": "Chilli 2 tsp · Dal ×2 3 tsp"}, "turmeric": {"amt": "3 tsp", "src": "Dal ×2 3 tsp"}}}'></div>
 </section>
 
 <section class="screen" data-state="carried-over" data-group="Plan changes" data-name="New plan, carried ticks" data-ref="BRIEF 6.9 At home and 6.11 flow 6; plan-lifecycle 3 and 5 (carried ticks); wireframe 88. A new plan for 20-26 Oct brought over Tarka dal and Pasta e ceci, not cooked yet. Red lentils and Chickpeas were bought for them on the last list, so they sit in At home noted Bought for last plan, not in In the basket. They do not count towards N of M; the At home count stays the always-haves." hidden>
-  <div data-t="t-head" data-sub-text="4 recipes · 20-26 Oct"></div>
+  <div data-t="t-head" data-sub-text="20-26 Oct · 4 recipes"></div>
   <div data-list='{"plan": "next", "carried": ["lentils", "chickpeas"], "open": ["home"]}'></div>
 </section>
 
 <!-- ============ Past plan ============ -->
 <section class="screen" data-state="past-plan" data-group="Past plan" data-name="Past plan's list, read-only" data-ref="plan-lifecycle 6 (a past plan's list is viewable read-only; ticking it is not offered); BRIEF 6.8 (Past plan · Go to current plan); wireframe 89. Opened from a past plan: rows by aisle with amounts and source lines, no tick targets, no undo, no progress footer." hidden>
-  <div data-t="t-head" data-sub-text="3 recipes · 6-12 Oct"></div>
-  <div class="banner banner-info page-banner has-link"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><span>Past plan · <a class="link-btn">Go to current plan</a></span></div>
+  <div data-t="t-head" data-sub-text="6-12 Oct · 3 recipes"></div>
+  <div class="banner banner-info page-banner has-link"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><span>Past plan · <a href="#plan" class="link-btn">Go to current plan</a></span></div>
   <div data-list='{"plan": "past", "readonly": true}'></div>
 </section>
 
@@ -348,7 +340,7 @@ p { margin: 0; }
   <div class="centre">
     <h2>Nothing to buy yet</h2>
     <p class="muted">Add recipes to your plan and the list fills itself.</p>
-    <a class="link-btn">Go to Plan</a>
+    <a href="#plan" class="link-btn">Go to Plan</a>
   </div>
   <div class="dock"><div data-t="t-nav"></div></div>
 </section>
@@ -409,9 +401,9 @@ p { margin: 0; }
   // starts ticked in At home; aisle is where it goes if the household is out of it.
   var AISLES = ['Fruit & veg', 'Bakery', 'Meat & fish', 'Dairy & eggs', 'Cupboard', 'Spices & seasonings', 'Oils, sauces & condiments', 'Frozen', 'Other'];
   var ITEMS = [
-    { id: 'onions', aisle: 0, name: 'Onions', amt: '3 onions', src: 'Chilli 1 · Dal ×2 2' },
-    { id: 'garlic', aisle: 0, name: 'Garlic', amt: '9 cloves', src: 'Chilli 2 · Dal ×2 4 · Chicken 1 · Pasta 2' },
-    { id: 'lemons', aisle: 0, name: 'Lemons', amt: '2 lemons', src: 'Chicken 2' },
+    { id: 'onions', aisle: 0, name: 'Onions', amt: '3 onions', src: 'Chilli 1 onion · Dal ×2 2 onions' },
+    { id: 'garlic', aisle: 0, name: 'Garlic', amt: '9 cloves', src: 'Chilli 2 cloves · Dal ×2 4 cloves · Chicken 1 clove · Pasta 2 cloves' },
+    { id: 'lemons', aisle: 0, name: 'Lemons', amt: '2 lemons', src: 'Chicken 2 lemons' },
     { id: 'potatoes', aisle: 0, name: 'Potatoes', amt: '800 g', src: 'Chicken 800 g' },
     { id: 'coriander', aisle: 0, name: 'Coriander', amt: '', src: 'Chilli to serve (optional) · Dal ×2 to serve (optional)', badges: ['optional'] },
     { id: 'parsley', aisle: 0, name: 'Parsley', amt: '', src: 'Pasta to serve' },
@@ -440,14 +432,14 @@ p { margin: 0; }
   // risotto (Risotto) and Shakshuka new. Lentils and Chickpeas were ticked on the last plan's list; carried-over
   // puts them in At home with "Bought for last plan".
   var NEXT_ITEMS = [
-    { id: 'onions', aisle: 0, name: 'Onions', amt: '2 onions', src: 'Dal 1 · Risotto 1' },
-    { id: 'garlic', aisle: 0, name: 'Garlic', amt: '6 cloves', src: 'Dal 2 · Pasta 2 · Shakshuka 2' },
+    { id: 'onions', aisle: 0, name: 'Onions', amt: '2 onions', src: 'Dal 1 onion · Risotto 1 onion' },
+    { id: 'garlic', aisle: 0, name: 'Garlic', amt: '6 cloves', src: 'Dal 2 cloves · Pasta 2 cloves · Shakshuka 2 cloves' },
     { id: 'mushrooms', aisle: 0, name: 'Chestnut mushrooms', amt: '300 g', src: 'Risotto 300 g' },
-    { id: 'peppers', aisle: 0, name: 'Red peppers', amt: '2 peppers', src: 'Shakshuka 2' },
+    { id: 'peppers', aisle: 0, name: 'Red peppers', amt: '2 peppers', src: 'Shakshuka 2 peppers' },
     { id: 'coriander', aisle: 0, name: 'Coriander', amt: '', src: 'Dal to serve (optional) · Shakshuka to serve (optional)', badges: ['optional'] },
     { id: 'parsley', aisle: 0, name: 'Parsley', amt: '', src: 'Pasta to serve · Risotto to serve' },
     { id: 'bread', aisle: 1, name: 'Crusty bread', amt: '', src: 'Shakshuka · serve with', badges: ['serve'] },
-    { id: 'eggs', aisle: 3, name: 'Eggs', amt: '4 eggs', src: 'Shakshuka 4' },
+    { id: 'eggs', aisle: 3, name: 'Eggs', amt: '4 eggs', src: 'Shakshuka 4 eggs' },
     { id: 'parmesan', aisle: 3, name: 'Parmesan', amt: '70 g + some', src: 'Pasta 40 g + some · Risotto 30 g' },
     { id: 'butter', aisle: 3, name: 'Butter', amt: '25 g', src: 'Risotto 25 g' },
     { id: 'tomatoes', aisle: 4, name: 'Chopped tomatoes', amt: '800 g · 2 tins', src: 'Pasta 1 tin · Shakshuka 1 tin' },
@@ -468,12 +460,12 @@ p { margin: 0; }
   // A past plan, 6-12 Oct, 3 recipes: Fish tacos (Tacos), Chickpea curry (Curry), Leek and potato soup (Soup).
   // Shown read-only as in wireframe 89: rows by aisle, no ticks, no At home, no footer.
   var PAST_ITEMS = [
-    { id: 'limes', aisle: 0, name: 'Limes', amt: '3 limes', src: 'Tacos 2 · Curry 1' },
+    { id: 'limes', aisle: 0, name: 'Limes', amt: '3 limes', src: 'Tacos 2 limes · Curry 1 lime' },
     { id: 'coriander', aisle: 0, name: 'Coriander', amt: '1 bunch + some', src: 'Tacos 1 bunch · Curry to serve' },
-    { id: 'leeks', aisle: 0, name: 'Leeks', amt: '3 leeks', src: 'Soup 3' },
+    { id: 'leeks', aisle: 0, name: 'Leeks', amt: '3 leeks', src: 'Soup 3 leeks' },
     { id: 'potatoes', aisle: 0, name: 'Potatoes', amt: '500 g', src: 'Soup 500 g' },
-    { id: 'onions', aisle: 0, name: 'Onions', amt: '2 onions', src: 'Curry 1 · Soup 1' },
-    { id: 'tortillas', aisle: 1, name: 'Corn tortillas', amt: '8 tortillas', src: 'Tacos 8' },
+    { id: 'onions', aisle: 0, name: 'Onions', amt: '2 onions', src: 'Curry 1 onion · Soup 1 onion' },
+    { id: 'tortillas', aisle: 1, name: 'Corn tortillas', amt: '8 tortillas', src: 'Tacos 8 tortillas' },
     { id: 'fish', aisle: 2, name: 'White fish fillets', amt: '500 g', src: 'Tacos 500 g' },
     { id: 'yoghurt', aisle: 3, name: 'Natural yoghurt', amt: '150 g', src: 'Tacos 150 g' },
     { id: 'coconut', aisle: 4, name: 'Coconut milk', amt: '400 ml · 1 tin', src: 'Curry 1 tin' },
@@ -499,7 +491,8 @@ p { margin: 0; }
       '<span class="src">' + src.map(function (e) { return '<span class="e">' + esc(e) + '</span>'; }).join(' · ') + '</span></span>' +
       '<span class="amt">' + esc(it.amt) + '</span>';
     if (look === 'static') return '<li><div class="srow is-static">' + body + '</div></li>';
-    var cls = look === 'carried' ? ' is-home is-carried' : look ? ' is-' + look : '';
+    // Only settling and basket rows change the look; home and carried rows are plain ticked rows (no strike)
+    var cls = look === 'settling' || look === 'basket' ? ' is-' + look : '';
     return '<li><button type="button" class="srow' + cls + '" aria-pressed="' + (look ? 'true' : 'false') + '">' +
       '<span class="tick" aria-hidden="true"><svg class="i xs"><use href="#i-check"/></svg></span>' + body + '</button></li>';
   }
