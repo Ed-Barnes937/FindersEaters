@@ -4,13 +4,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { SignInResult } from '../auth/auth-client.ts'
+import { OfflineBanner } from '../offline/OfflineBanner.tsx'
 import { Button } from '../ui/Button.tsx'
 import { TextField } from '../ui/TextField.tsx'
 import styles from './SignInPage.module.scss'
 
 export interface SignInPageProps {
   signIn: (email: string, password: string) => Promise<SignInResult>
-  onSignedIn: () => void
+  onSignedIn: (userId: string) => void
   /** Open in an iOS browser rather than the installed app. */
   installedAppHint: boolean
 }
@@ -46,7 +47,7 @@ export function SignInPage({ signIn, onSignedIn, installedAppHint }: SignInPageP
     setSubmitting(true)
     const result = await signIn(form.get('email') as string, form.get('password') as string)
     setSubmitting(false)
-    if (result.kind === 'signed-in') return onSignedIn()
+    if (result.kind === 'signed-in') return onSignedIn(result.userId)
     setProblem(result.kind)
     if (result.kind === 'too-many-attempts') setRetryAfterMs(result.retryAfterSeconds * 1000)
   }
@@ -60,6 +61,10 @@ export function SignInPage({ signIn, onSignedIn, installedAppHint }: SignInPageP
 
   return (
     <main className={styles.page}>
+      <OfflineBanner
+        offline="You're offline. Signing in needs a connection."
+        className={styles.offline}
+      />
       <form className={styles.form} onSubmit={(e) => void submit(e)}>
         <h1 className={styles.wordmark}>Finders Eaters</h1>
         {installedAppHint && (

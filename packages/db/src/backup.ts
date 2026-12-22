@@ -26,6 +26,12 @@ export const BACKUP_TABLES = {
   'public.user': 'counted',
   'public.household_user': 'counted',
   'public.account': 'counted',
+  // Recipes are only ever soft-deleted (data-model.md section 4.6).
+  'public.recipe': 'never-shrinks',
+  'public.recipe_capture': 'never-shrinks',
+  // Derived projections, rewritten on every output write (section 4.3).
+  'public.recipe_tag': 'not-durable',
+  'public.recipe_line': 'not-durable',
   'public.session': 'not-durable',
   'public.verification': 'not-durable',
   // The KB is a build artifact, rebuilt by the release step (food-knowledge-base.md

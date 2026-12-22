@@ -19,22 +19,30 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     throw new Error('BETTER_AUTH_URL must be an http or https URL')
   }
   const auth: AuthConfig = { secret, baseURL }
-  const testLimit = env[TEST_LIMIT]
-  if (testLimit !== undefined) auth.signInLimitPerMinute = readTestLimit(testLimit, baseURL)
+  const signInLimit = env[TEST_SIGN_IN_LIMIT]
+  if (signInLimit !== undefined) {
+    auth.signInLimitPerMinute = readTestLimit(TEST_SIGN_IN_LIMIT, signInLimit, baseURL)
+  }
+  const requestLimit = env[TEST_REQUEST_LIMIT]
+  if (requestLimit !== undefined) {
+    auth.requestLimitPer10Seconds = readTestLimit(TEST_REQUEST_LIMIT, requestLimit, baseURL)
+  }
   return { databaseUrl: env.DATABASE_URL!, auth }
 }
 
 /**
- * Test-only: lets a local Playwright run sign in more often than the
- * production limit allows. Refused unless the server's own URL is localhost,
- * so a deployed app can never run with it.
+ * Test-only: let a local Playwright run sign in, and check its session, more
+ * often than the production limits allow (all its browsers share one
+ * address). Refused unless the server's own URL is localhost, so a deployed
+ * app can never run with them.
  */
-const TEST_LIMIT = 'TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE'
+const TEST_SIGN_IN_LIMIT = 'TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE'
+const TEST_REQUEST_LIMIT = 'TEST_ONLY_AUTH_REQUEST_LIMIT_PER_10_SECONDS'
 
-function readTestLimit(value: string, baseURL: string): number {
+function readTestLimit(name: string, value: string, baseURL: string): number {
   if (new URL(baseURL).hostname !== 'localhost') {
-    throw new Error(`${TEST_LIMIT} is for local test servers only (BETTER_AUTH_URL on localhost)`)
+    throw new Error(`${name} is for local test servers only (BETTER_AUTH_URL on localhost)`)
   }
-  if (!/^[1-9]\d*$/.test(value)) throw new Error(`${TEST_LIMIT} must be a positive whole number`)
+  if (!/^[1-9]\d*$/.test(value)) throw new Error(`${name} must be a positive whole number`)
   return Number(value)
 }

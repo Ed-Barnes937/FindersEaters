@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-router'
 
 import type { Session, SignInResult } from './auth/auth-client.ts'
+import type { QueueEvent } from './offline/offline-client.ts'
 import { PlaceholderPage } from './pages/PlaceholderPage.tsx'
 import { RecipesPage } from './pages/RecipesPage.tsx'
 import { SignInPage } from './pages/SignInPage.tsx'
@@ -20,6 +21,8 @@ export interface AppRouterDeps {
   signIn: (email: string, password: string) => Promise<SignInResult>
   /** Open in an iOS browser rather than the installed app (./auth/installed-app.ts). */
   installedAppHint: () => boolean
+  /** The offline mutation queue's events (./offline/offline-client.ts). */
+  offlineQueue?: { subscribe(listener: (event: QueueEvent) => void): () => void }
   /** Browser history by default; tests pass a memory history. */
   history?: RouterHistory
 }
@@ -42,7 +45,13 @@ function appPath(value: unknown): string | undefined {
     : undefined
 }
 
-export function createAppRouter({ session, signIn, installedAppHint, history }: AppRouterDeps) {
+export function createAppRouter({
+  session,
+  signIn,
+  installedAppHint,
+  offlineQueue,
+  history,
+}: AppRouterDeps) {
   const rootRoute = createRootRoute({ component: Outlet })
 
   // The installed app starts here.
@@ -74,9 +83,11 @@ export function createAppRouter({ session, signIn, installedAppHint, history }: 
         <SignInPage
           signIn={signIn}
           installedAppHint={installedAppHint()}
-          onSignedIn={() => {
-            session.signedIn()
-            void navigate({ href: from ?? HOME, replace: true })
+          onSignedIn={(userId) => {
+            // The queue replays or discards before the screen comes back.
+            void session
+              .signedIn(userId)
+              .then(() => navigate({ href: from ?? HOME, replace: true }))
           }}
         />
       )
@@ -134,7 +145,25 @@ export function createAppRouter({ session, signIn, installedAppHint, history }: 
   ])
 
   // Any other path shows the placeholder.
-  return createRouter({ routeTree, history, defaultNotFoundComponent: PlaceholderPage })
+  const router = createRouter({ routeTree, history, defaultNotFoundComponent: PlaceholderPage })
+
+  // The session ended under a screen (auth.md section 6): the queue is
+  // paused, and signing in again brings the person back here.
+  const toSignIn = () => {
+    const { pathname, href } = router.state.location
+    if (pathname === '/sign-in') return
+    void router.navigate({ to: '/sign-in', search: { redirect: href }, replace: true })
+  }
+  // A queued change met an ended session.
+  offlineQueue?.subscribe((event) => {
+    if (event.type !== 'unauthorized') return
+    session.ended()
+    toSignIn()
+  })
+  // The check on coming back online or into sight found no session.
+  session.whenSignedOut(toSignIn)
+
+  return router
 }
 
 declare module '@tanstack/react-router' {

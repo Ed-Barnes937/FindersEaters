@@ -4,8 +4,24 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const manifest = JSON.parse(readFileSync(resolve(packageRoot, 'package.json'), 'utf8')) as {
+const workspacePackages = resolve(packageRoot, '..')
+
+interface Manifest {
   exports: Record<string, string>
+}
+
+const readManifest = (root: string) =>
+  JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as Manifest
+
+const manifest = readManifest(packageRoot)
+
+/** The file a workspace package specifier (`@finders-eaters/<name>[/<subpath>]`) points at. */
+function workspaceEntry(specifier: string): string {
+  const [, name, subpath] = /^@finders-eaters\/([^/]+)(\/.+)?$/.exec(specifier) ?? []
+  const root = resolve(workspacePackages, name as string)
+  const entry = readManifest(root).exports[subpath ? `.${subpath}` : '.']
+  if (!entry) throw new Error(`${specifier} is not an export of its package`)
+  return resolve(root, entry)
 }
 
 /** Every module specifier a file imports or re-exports, statically. */
@@ -16,7 +32,10 @@ function specifiersOf(file: string): string[] {
   )
 }
 
-/** The bare (package or built-in) imports reachable from an entry file. */
+/**
+ * The bare (third-party or built-in) imports reachable from an entry file,
+ * following relative imports and workspace packages.
+ */
 function externalImportsOf(entry: string): Set<string> {
   const seen = new Set<string>()
   const external = new Set<string>()
@@ -25,6 +44,7 @@ function externalImportsOf(entry: string): Set<string> {
     seen.add(file)
     for (const specifier of specifiersOf(file)) {
       if (specifier.startsWith('.')) visit(resolve(dirname(file), specifier))
+      else if (specifier.startsWith('@finders-eaters/')) visit(workspaceEntry(specifier))
       else external.add(specifier)
     }
   }

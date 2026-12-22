@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 
+import { OfflineBanner } from '../offline/OfflineBanner.tsx'
 import { AppHeader } from '../ui/AppHeader.tsx'
 import { Button, IconButton } from '../ui/Button.tsx'
 import { SettingsIcon } from '../ui/icons.tsx'
@@ -22,6 +23,10 @@ export function RecipesPage() {
             <SettingsIcon />
           </IconButton>
         }
+      />
+      <OfflineBanner
+        offline="You're offline. Recipes need a connection."
+        className={styles.offline}
       />
       <main className={styles.empty}>
         <h2 className={styles.heading}>No recipes yet</h2>
