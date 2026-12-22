@@ -23,9 +23,16 @@ import {
 import { createStore, del, get, set } from 'idb-keyval'
 
 /**
- * A persistable mutation. Its variables are a fresh object per call, so the
- * queue can tell whose change each one is. A refusal for want of a session
- * throws an error with `status: 401` or tRPC's `data.code: 'UNAUTHORIZED'`.
+ * A persistable mutation. A refusal for want of a session throws an error
+ * with `status: 401` or tRPC's `data.code: 'UNAUTHORIZED'`.
+ *
+ * Its variables must be a fresh object for every call: never a primitive, and
+ * never an object shared with another call or kept and reused. The queue
+ * records whose change each one is by the identity of its variables object,
+ * and a change whose variables carry no such record fails closed: it is never
+ * sent, and is lost. Freezing the object is fine. For #101 (shopping ticks):
+ * whatever the frozen tick input turns out to be, the caller builds a new
+ * object per tick; this module does not define or wrap that input.
  */
 export type MutationFn = (variables: never) => Promise<unknown>
 
@@ -151,8 +158,17 @@ export function createOfflineClient({
 
   const store = createStore(dbName, 'query-cache')
   const persister: Persister = {
-    persistClient: (client) =>
-      set(RECORD_KEY, { ...client, account } satisfies AccountRecord, store),
+    // A write that fails (storage full or refused) leaves the last record and
+    // the app carries on from memory: sign-in and sending must not wait on
+    // it. A stale record is safe, since restored changes keep the account
+    // they were made as and are discarded if another account is confirmed.
+    persistClient: async (client) => {
+      try {
+        await set(RECORD_KEY, { ...client, account } satisfies AccountRecord, store)
+      } catch (error) {
+        console.warn('Could not store the offline queue:', error)
+      }
+    },
     restoreClient: async () => {
       try {
         const record = await get<AccountRecord>(RECORD_KEY, store)

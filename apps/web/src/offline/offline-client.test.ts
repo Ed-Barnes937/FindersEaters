@@ -342,6 +342,30 @@ describe('sign out', () => {
   })
 })
 
+describe('a device that cannot store (storage full, private mode)', () => {
+  it('still confirms the account, discards and sends when writing to IndexedDB fails', async () => {
+    const client = await app('h')
+    onlineManager.setOnline(false)
+    queue(client, { n: 1 }) // made as ann
+    await vi.waitFor(async () => expect(await persistedQueue(client.persister)).toEqual([{ n: 1 }]))
+    const events: unknown[] = []
+    client.subscribe((e) => events.push(e))
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    })
+    try {
+      onlineManager.setOnline(true)
+      await expect(client.signedInAs('bob')).resolves.toBeUndefined()
+
+      expect(events).toEqual([{ type: 'discarded', count: 1 }])
+      queue(client, { n: 2 })
+      await vi.waitFor(() => expect(sent).toEqual([{ n: 2 }]))
+    } finally {
+      put.mockRestore()
+    }
+  })
+})
+
 describe('launching offline', () => {
   it('starts offline when the browser is offline, so a restored queue is not retried into a dead network', () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)

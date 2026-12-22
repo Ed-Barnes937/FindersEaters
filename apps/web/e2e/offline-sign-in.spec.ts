@@ -150,3 +150,17 @@ test('a change queued offline in one tab is not sent as the account another tab 
     .toEqual([{ as: bob.email, id: 'tick-2' }])
   expect(received.filter((r) => r.id === 'tick-1')).toEqual([])
 })
+
+test('signing in still goes on when the device cannot store the queue', async ({ page }) => {
+  // Storage full or refused: every IndexedDB write fails.
+  await page.addInitScript(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    }
+  })
+  const ann = createHousehold('E2E no storage')
+
+  await signInOnScreen(page, ann)
+
+  await expect(page).toHaveURL(/\/recipes$/)
+})
