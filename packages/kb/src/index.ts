@@ -1,5 +1,5 @@
 // The food knowledge base: build, validate, load (docs/spec/food-knowledge-base.md).
-// Read-side lookups (name index, snapshot) arrive with the measures ticket.
+// Read-side lookups (name index, measures, snapshot) live in ./snapshot.
 export {
   decodeArtifact,
   encodeArtifact,
