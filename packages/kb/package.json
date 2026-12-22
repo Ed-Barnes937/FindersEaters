@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing/fixtures.ts"
+    "./testing": "./src/testing/fixtures.ts",
+    "./snapshot": "./src/snapshot/index.ts"
   },
   "scripts": {
     "kb": "node src/cli.ts",
