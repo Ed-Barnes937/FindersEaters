@@ -2,8 +2,18 @@
 // registry (docs/spec/query-model.md). Compile and execute are the server's (#95).
 export { parse } from './parse.ts'
 export { print } from './print.ts'
+export { querySchema } from './schema.ts'
+export { toFlatForm, fromFlatForm, chipLabel } from './flat.ts'
+export type { FlatForm, FlatTerm } from './flat.ts'
 export { normalise, normaliseNode, countPredicates } from './normalise.ts'
-export { fields, fieldNames, fieldOf, lookupField, isLeaf, resolveDimensionValue } from './registry.ts'
+export {
+  fields,
+  fieldNames,
+  fieldOf,
+  lookupField,
+  isLeaf,
+  resolveDimensionValue,
+} from './registry.ts'
 export type { Field, FieldUi, DimensionDef } from './registry.ts'
 export { DIMENSIONS, MAX_PREDICATES, MAX_TEXT_LENGTH } from './types.ts'
 export type {

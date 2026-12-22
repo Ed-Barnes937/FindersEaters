@@ -21,7 +21,10 @@ const printed = (text: string): string => {
 describe('print: canonical text', () => {
   it.each([
     ['', ''],
-    ['cuisine:italian,thai -ing:dairy time:<30 lasagne', 'cuisine:italian,thai -ing:dairy time:<30 lasagne'],
+    [
+      'cuisine:italian,thai -ing:dairy time:<30 lasagne',
+      'cuisine:italian,thai -ing:dairy time:<30 lasagne',
+    ],
     ['is:favourite -cooked:<3w', 'is:favourite -cooked:<3w'],
     ['(carb:pasta OR carb:noodles) -protein:pork', '(carb:pasta OR carb:noodles) -protein:pork'],
     ['cuisine:unknown', 'cuisine:unknown'],
@@ -68,7 +71,10 @@ describe('print: canonical text', () => {
 // Arbitrary normalised trees. Free text uses an alphabet full of syntax characters;
 // a value is never blank, which the schema also requires.
 const alphabet = [...'abz09 :,"()\\<>-']
-const word = fc.array(fc.constantFrom(...alphabet), { maxLength: 8 }).map((chars) => chars.join('')).filter((text) => text.trim() !== '')
+const word = fc
+  .array(fc.constantFrom(...alphabet), { maxLength: 8 })
+  .map((chars) => chars.join(''))
+  .filter((text) => text.trim() !== '')
 const dimensionLeaf = fc.constantFrom(...DIMENSIONS).chain((field) =>
   fc.oneof(
     fc.constant<Leaf>({ kind: 'unknown', field }),
@@ -82,8 +88,12 @@ const dimensionLeaf = fc.constantFrom(...DIMENSIONS).chain((field) =>
 )
 const leaf: fc.Arbitrary<Leaf> = fc.oneof(
   dimensionLeaf,
-  fc.array(word, { minLength: 1, maxLength: 3 }).map<Leaf>((values) => ({ kind: 'in', field: 'tag', values })),
-  fc.array(word, { minLength: 1, maxLength: 3 }).map<Leaf>((values) => ({ kind: 'in', field: 'ing', values })),
+  fc
+    .array(word, { minLength: 1, maxLength: 3 })
+    .map<Leaf>((values) => ({ kind: 'in', field: 'tag', values })),
+  fc
+    .array(word, { minLength: 1, maxLength: 3 })
+    .map<Leaf>((values) => ({ kind: 'in', field: 'ing', values })),
   fc.constant<Leaf>({ kind: 'in', field: 'is', values: ['favourite'] }),
   fc.constant<Leaf>({ kind: 'unknown', field: 'time' }),
   fc
@@ -115,8 +125,8 @@ const normalisedQueries = tree
   )
 
 describe('round trip', () => {
-  it('parse(print(tree)) equals every normalised tree', () => {
-    fc.assert(
+  it('parse(print(tree)) equals every normalised tree', async () => {
+    await fc.assert(
       fc.property(normalisedQueries, (query) => {
         const result = parse(print(query))
         expect(result.errors).toEqual([])
@@ -126,8 +136,8 @@ describe('round trip', () => {
     )
   })
 
-  it('print is a fixed point: print(parse(print(tree))) is print(tree)', () => {
-    fc.assert(
+  it('print is a fixed point: print(parse(print(tree))) is print(tree)', async () => {
+    await fc.assert(
       fc.property(normalisedQueries, (query) => {
         const text = print(query)
         const reparsed = parse(text).tree

@@ -69,7 +69,11 @@ class Parser {
       this.pos += 2
       this.skipSpace()
       if (this.atEnd() || this.text[this.pos] === ')' || this.atOr()) {
-        throw new SyntaxFailure({ message: "expected a search term after 'OR'", start, end: start + 2 })
+        throw new SyntaxFailure({
+          message: "expected a search term after 'OR'",
+          start,
+          end: start + 2,
+        })
       }
       alternatives.push(this.parseAnd())
     }
@@ -108,7 +112,11 @@ class Parser {
       this.pos += 1
       const next = this.text[this.pos]
       if (next === undefined || isSpace(next) || next === ')') {
-        throw new SyntaxFailure({ message: "expected a search term after '-'", start, end: start + 1 })
+        throw new SyntaxFailure({
+          message: "expected a search term after '-'",
+          start,
+          end: start + 1,
+        })
       }
       const child = this.parseUnary()
       return child === null ? null : { kind: 'not', child }
@@ -197,7 +205,9 @@ class Parser {
     return this.fromField(field.parse(input))
   }
 
-  private fromField(result: ReturnType<NonNullable<ReturnType<typeof lookupField>>['parse']>): Leaf | null {
+  private fromField(
+    result: ReturnType<NonNullable<ReturnType<typeof lookupField>>['parse']>,
+  ): Leaf | null {
     if ('errors' in result) {
       this.errors.push(...result.errors)
       return null

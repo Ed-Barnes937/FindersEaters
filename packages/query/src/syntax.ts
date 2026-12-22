@@ -23,7 +23,10 @@ export function formatWord(text: string): string {
 
 /** Lowercase, and spaces or hyphens to underscores: how dimension values are compared. */
 export function slugify(text: string): string {
-  return text.trim().toLowerCase().replaceAll(/[\s-]+/g, '_')
+  return text
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[\s-]+/g, '_')
 }
 
 export function compareText(a: string, b: string): number {
@@ -40,7 +43,11 @@ function distance(a: string, b: string): number {
     const row = [i]
     for (let j = 1; j <= b.length; j += 1) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      row[j] = Math.min((previous[j] ?? 0) + 1, (row[j - 1] ?? 0) + 1, (previous[j - 1] ?? 0) + cost)
+      row[j] = Math.min(
+        (previous[j] ?? 0) + 1,
+        (row[j - 1] ?? 0) + 1,
+        (previous[j - 1] ?? 0) + cost,
+      )
     }
     previous = row
   }

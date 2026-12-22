@@ -44,9 +44,7 @@ export type ParseError = {
   suggestion?: string
 }
 
-export type ParseResult =
-  | { tree: Query; errors: [] }
-  | { tree: null; errors: ParseError[] }
+export type ParseResult = { tree: Query; errors: [] } | { tree: null; errors: ParseError[] }
 
 export const MAX_TEXT_LENGTH = 500
 export const MAX_PREDICATES = 32

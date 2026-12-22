@@ -8,14 +8,7 @@ import type { TaxonomyValue } from './taxonomy.ts'
 import { closest, formatValue, formatWord, slugify, sortedUnique } from './syntax.ts'
 import type { ValueToken } from './syntax.ts'
 import { DIMENSIONS } from './types.ts'
-import type {
-  DimensionField,
-  FieldName,
-  Leaf,
-  Node,
-  ParseError,
-  TimeOp,
-} from './types.ts'
+import type { DimensionField, FieldName, Leaf, Node, ParseError, TimeOp } from './types.ts'
 
 export type FieldInput = {
   op: string | null
@@ -30,12 +23,7 @@ export type FieldParse = { node: Leaf } | { errors: ParseError[] }
 export type FieldUi = {
   /** Position in the filter sheet (docs/spec/search-and-library.md); null for no sheet row. */
   row: number | null
-  control:
-    | 'tri-state-chips'
-    | 'toggle-chips'
-    | 'single-select-chips'
-    | 'autocomplete'
-    | 'none'
+  control: 'tri-state-chips' | 'toggle-chips' | 'single-select-chips' | 'autocomplete' | 'none'
   /** What typeahead offers for this field's values. */
   typeahead: 'taxonomy-values' | 'kb-nodes' | 'user-tags' | 'none'
 }
@@ -76,7 +64,9 @@ const err = (message: string, start: number, end: number, suggestion?: string): 
 const fail = (...errors: ParseError[]): { errors: ParseError[] } => ({ errors })
 
 const lowerFirst = (text: string): string =>
-  /^[A-Z][a-z]/.test(text) && !/[A-Z]/.test(text.slice(1)) ? text.charAt(0).toLowerCase() + text.slice(1) : text
+  /^[A-Z][a-z]/.test(text) && !/[A-Z]/.test(text.slice(1))
+    ? text.charAt(0).toLowerCase() + text.slice(1)
+    : text
 
 const joinOr = (items: string[]): string => items.join(' or ')
 
@@ -133,7 +123,12 @@ function suggestValue(values: TaxonomyValue[], text: string): string | undefined
   return match === null ? undefined : byKey.get(match)
 }
 
-function listChip(prefix: string, negatedPrefix: string, items: string[], negated: boolean): string {
+function listChip(
+  prefix: string,
+  negatedPrefix: string,
+  items: string[],
+  negated: boolean,
+): string {
   return `${negated ? negatedPrefix : prefix} ${joinOr(items)}`
 }
 
@@ -153,7 +148,9 @@ function dimensionField(name: DimensionField, row: number): DimensionDef {
       const errors = checkShape(name, input, { single: false, operators: false })
       const unknown = input.values.find(isUnknownToken)
       if (unknown && input.values.length > 1) {
-        errors.push(err("'unknown' cannot be combined with other values", unknown.start, unknown.end))
+        errors.push(
+          err("'unknown' cannot be combined with other values", unknown.start, unknown.end),
+        )
       }
       if (errors.length > 0) return fail(...errors)
       if (unknown) return { node: { kind: 'unknown', field: name } }
@@ -163,7 +160,9 @@ function dimensionField(name: DimensionField, row: number): DimensionDef {
         if (slug === null) {
           const suggestion = suggestValue(dimension.values, token.text)
           const didYouMean = suggestion === undefined ? '' : `, did you mean '${suggestion}'?`
-          errors.push(err(`unknown ${name} '${token.text}'${didYouMean}`, token.start, token.end, suggestion))
+          errors.push(
+            err(`unknown ${name} '${token.text}'${didYouMean}`, token.start, token.end, suggestion),
+          )
         } else values.push(slug)
       }
       if (errors.length > 0) return fail(...errors)
@@ -171,7 +170,9 @@ function dimensionField(name: DimensionField, row: number): DimensionDef {
     },
     normalise(leaf) {
       if (leaf.kind !== 'in') return leaf
-      const values = leaf.values.map((value) => resolveDimensionValue(name, value) ?? value.trim().toLowerCase())
+      const values = leaf.values.map(
+        (value) => resolveDimensionValue(name, value) ?? value.trim().toLowerCase(),
+      )
       return { ...leaf, values: sortedUnique(values) }
     },
     print(leaf) {
@@ -215,7 +216,10 @@ function textListField<K extends 'tag' | 'ing'>(
     },
     chip(leaf, negated) {
       if (leaf.kind !== 'in') throw new Error(`not a ${name} predicate`)
-      return chip(leaf.values.map((value) => value.replaceAll(/[-_]+/g, ' ')), negated)
+      return chip(
+        leaf.values.map((value) => value.replaceAll(/[-_]+/g, ' ')),
+        negated,
+      )
     },
   }
 }
@@ -247,7 +251,9 @@ const isField: IsDef = {
     return { node: { kind: 'in', field: 'is', values: sortedUnique(values) } }
   },
   normalise: (leaf) =>
-    leaf.kind === 'in' ? { ...leaf, values: sortedUnique(leaf.values.map((v) => v.trim().toLowerCase())) } : leaf,
+    leaf.kind === 'in'
+      ? { ...leaf, values: sortedUnique(leaf.values.map((v) => v.trim().toLowerCase())) }
+      : leaf,
   print(leaf) {
     if (leaf.kind !== 'in') throw new Error('not an is predicate')
     return `is:${leaf.values.join(',')}`
@@ -281,7 +287,9 @@ const timeField: TimeDef = {
     }
     const minutes = parseMinutes(token.text)
     if (minutes === null) {
-      return fail(err(`invalid time '${token.text}', try 30, 30m, 1h or 1h30`, token.start, token.end))
+      return fail(
+        err(`invalid time '${token.text}', try 30, 30m, 1h or 1h30`, token.start, token.end),
+      )
     }
     const op = input.op ?? '<='
     if (!TIME_OPS.has(op)) return fail(err(`invalid operator '${op}'`, token.start, token.end))
@@ -360,7 +368,8 @@ const titleField: TitleDef = {
     if (errors.length > 0 || !token) return fail(...errors)
     return { node: { kind: 'text', field: 'title', text: token.text.trim().toLowerCase() } }
   },
-  normalise: (leaf) => (leaf.kind === 'text' ? { ...leaf, text: leaf.text.trim().toLowerCase() } : leaf),
+  normalise: (leaf) =>
+    leaf.kind === 'text' ? { ...leaf, text: leaf.text.trim().toLowerCase() } : leaf,
   print(leaf) {
     if (leaf.kind !== 'text') throw new Error('not a title predicate')
     return formatWord(leaf.text)
@@ -397,10 +406,9 @@ const DIMENSION_ROWS: Record<DimensionField, number> = {
 }
 
 export const fields: Record<FieldName, Field> = {
-  ...(Object.fromEntries(DIMENSIONS.map((name) => [name, dimensionField(name, DIMENSION_ROWS[name])])) as Record<
-    DimensionField,
-    DimensionDef
-  >),
+  ...(Object.fromEntries(
+    DIMENSIONS.map((name) => [name, dimensionField(name, DIMENSION_ROWS[name])]),
+  ) as Record<DimensionField, DimensionDef>),
   tag: tagField,
   ing: ingField,
   is: isField,
