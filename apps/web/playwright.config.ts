@@ -3,7 +3,8 @@
 // (docs/spec/v0.1.md section 17.2). Retries are 0: a flaky test is a bug.
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 4173
+// E2E_PORT lets runs in parallel worktrees share the machine.
+const PORT = Number(process.env.E2E_PORT ?? 4173)
 // The CI service container, or Docker Compose locally (README "Test").
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/finders_eaters'
