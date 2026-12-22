@@ -27,9 +27,17 @@ export interface AppRouterDeps {
 /** Where signing in lands unless the person was sent from another screen. */
 const HOME = '/recipes'
 
-/** A path inside this app, or undefined: sign-in never sends anyone off-site. */
+/**
+ * A path inside this app, or undefined: sign-in never sends anyone off-site.
+ * Browsers read a backslash as a slash and drop tabs and newlines, so
+ * `/\host` and `/<tab>/host` are other hosts too.
+ */
 function appPath(value: unknown): string | undefined {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//')
+  return typeof value === 'string' &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    // eslint-disable-next-line no-control-regex -- control characters are what it rejects
+    !/[\\\u0000-\u001f\u007f]/.test(value)
     ? value
     : undefined
 }

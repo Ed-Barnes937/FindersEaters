@@ -83,6 +83,19 @@ it('never sends a sign-in off to another site', async () => {
   await at('/recipes')
 })
 
+// Browsers read a backslash as a slash, and drop tabs and newlines, so each of
+// these is another host.
+it.each(['%2F%5Cevil.example', '%2F%09%2Fevil.example'])(
+  'never sends a sign-in off to another site through %s',
+  async (redirect) => {
+    const { at } = renderAt(`/sign-in?redirect=${redirect}`, 'signed-out')
+
+    await signInOnScreen()
+
+    await at('/recipes')
+  },
+)
+
 it('sends a signed-in visit to sign-in, and the start page, to Recipes', async () => {
   const signInVisit = renderAt('/sign-in', 'signed-in')
   await signInVisit.at('/recipes')
