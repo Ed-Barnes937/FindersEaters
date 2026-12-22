@@ -35,6 +35,42 @@ test('sign-in says signing in needs a connection while offline', async ({ page, 
   await expect(status).toHaveText('')
 })
 
+test('the sign-in form stays put while the banner comes and goes', async ({ page, context }) => {
+  await page.goto('/sign-in')
+  const heading = page.getByRole('heading', { level: 1, name: 'Finders Eaters' })
+  await expect(heading).toBeVisible()
+  const online = await heading.boundingBox()
+
+  const status = page.getByRole('status')
+  await context.setOffline(true)
+  await expect(status).not.toHaveText('')
+  expect(await heading.boundingBox()).toEqual(online)
+
+  await context.setOffline(false)
+  await expect(status).toHaveText('Back online')
+  expect(await heading.boundingBox()).toEqual(online)
+  await expect(status).toHaveText('')
+  expect(await heading.boundingBox()).toEqual(online)
+})
+
+test('the banner icon is the small size, beside the first line of a wrapped message', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/sign-in')
+  await expect(page.getByRole('heading', { level: 1, name: 'Finders Eaters' })).toBeVisible()
+  await context.setOffline(true)
+  const banner = page.getByRole('status').locator('p')
+  await expect(banner).toBeVisible()
+
+  const icon = await banner.locator('svg').boundingBox()
+  const text = await banner.locator('span').boundingBox()
+  // The prototypes' banners: a 20 px icon, top-aligned with the text.
+  expect(icon).toMatchObject({ width: 20, height: 20 })
+  expect(text!.height).toBeGreaterThan(icon!.height * 1.5)
+  expect(icon!.y).toBe(text!.y)
+})
+
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' })
 
