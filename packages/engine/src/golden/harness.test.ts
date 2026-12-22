@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultConfig, engineVersion, type ClefClient, type ClefRequest } from '../index.ts'
-import { testDeps } from '../testing.ts'
+import { choiceAnswer, extractAnswers, testDeps } from '../testing.ts'
 import { formatReport, GoldenSet, runGolden, type FieldScore } from './index.ts'
 
 const fields = (overrides: Record<string, unknown> = {}) => ({
@@ -158,6 +158,59 @@ describe('golden harness', () => {
       '1½ tsp &amp; ground cumin',
       '4 servings',
     ])
+  })
+
+  it('counts, per field, the model answers at or above the stage gate and how many were right', async () => {
+    // "Marinade" (labelled a header) is the one line Clef is asked the role of; it answers header at p 0.98.
+    const clef: ClefClient = {
+      ask: (request) =>
+        Promise.resolve(
+          Object.fromEntries(
+            Object.entries(request.questions).map(([id, question]) => {
+              const options = Object.keys(question.type === 'choice' ? question.criteria : {})
+              const top = id === 'role' ? 'header' : options[0]!
+              const probabilities = Object.fromEntries(
+                options.map((o) => [o, o === top ? 0.98 : 0.01]),
+              )
+              return [id, { choice: top, probabilities }]
+            }),
+          ),
+        ),
+    }
+    const report = await runGolden(golden, 'dev', testDeps({ clef }))
+    const role = score(report, 'segment.role')
+    expect(role.bySource.model).toBe(1)
+    expect(role.atGate).toEqual({ n: 1, correct: 1 })
+    expect(score(report, 'segment.structure').atGate).toEqual({ n: 0, correct: 0 })
+  })
+
+  it("counts Extract's token-label answers at or above the Extract gate", async () => {
+    // D3's kind is asked and its tokens labelled at p 0.98: the ingredient is read from the labels.
+    const clef: ClefClient = {
+      ask: (request) => {
+        const line = String(request.state['line'])
+        const answers: Record<string, unknown> = {
+          ...extractAnswers(
+            line,
+            { quantity: '1½', unit: 'tsp', ingredient: 'ground cumin' },
+            0.98,
+          ),
+        }
+        return Promise.resolve(
+          Object.fromEntries(
+            Object.entries(request.questions).map(([id, question]) => {
+              const options = Object.keys(question.type === 'choice' ? question.criteria : {})
+              const top = id === 'kind' ? 'quantified' : options[0]!
+              return [id, answers[id] ?? choiceAnswer(top, options, 0.98)]
+            }),
+          ),
+        )
+      },
+    }
+    const report = await runGolden(golden, 'dev', testDeps({ clef }))
+    const ingredient = score(report, 'extract.ingredient')
+    expect(ingredient.bySource.model).toBe(1)
+    expect(ingredient.atGate).toEqual({ n: 1, correct: 1 })
   })
 
   it('records the engine version, model id, answer fingerprint and confidence formula', async () => {

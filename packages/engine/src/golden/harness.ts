@@ -1,7 +1,7 @@
 import { EngineOutput, type DecisionSource } from '../output.ts'
 import { run, type EngineDeps } from '../run.ts'
 import { normalise, originalSpan } from '../stages/normalise.ts'
-import { engineVersion } from '../config.ts'
+import { engineVersion, type EngineConfig } from '../config.ts'
 import { linesOf, type GoldenLine, type GoldenSet, type GoldenSetName } from './golden-set.ts'
 
 /**
@@ -22,6 +22,12 @@ export interface FieldScore {
   graded: boolean
   /** How the decided (right or wrong) values were decided. */
   bySource: Partial<Record<DecisionSource, number>>
+  /**
+   * The model's decisions at or above the stage's gate (engine configuration),
+   * and how many of them were right: the numbers the pass rule's acc@gate and
+   * the canary's re-baseline read.
+   */
+  atGate: { n: number; correct: number }
 }
 
 export interface Miss {
@@ -67,7 +73,22 @@ const FIELDS = [
 type Field = (typeof FIELDS)[number]
 const COVERAGE_ONLY: readonly Field[] = ['canonicalise.measure']
 
-type Got = { source: DecisionSource | null; value: unknown }
+/** Which configured Clef question decides each field, for its gate. */
+const FIELD_QUESTION: Partial<Record<Field, keyof EngineConfig['questions']>> = {
+  'segment.role': 'segmentRole',
+  'segment.structure': 'segmentStructure',
+  'classify.kind': 'classifyKind',
+  'extract.quantity': 'extract',
+  'extract.unit': 'extract',
+  'extract.size': 'extract',
+  'extract.ingredient': 'extract',
+  'extract.prep': 'extract',
+  'extract.note': 'extract',
+  'resolve.ingredient': 'resolveIngredient',
+  'resolve.unit_system': 'unitSystem',
+}
+
+type Got = { source: DecisionSource | null; value: unknown; confidence?: number }
 
 export async function runGolden(
   golden: GoldenSet,
@@ -86,6 +107,7 @@ export async function runGolden(
         unknown: 0,
         graded: !COVERAGE_ONLY.includes(field),
         bySource: {},
+        atGate: { n: 0, correct: 0 },
       },
     ]),
   )
@@ -101,6 +123,16 @@ export async function runGolden(
     }
     score.bySource[got.source] = (score.bySource[got.source] ?? 0) + 1
     if (!score.graded) return
+    const question = FIELD_QUESTION[field]
+    if (
+      got.source === 'model' &&
+      question &&
+      got.confidence !== undefined &&
+      got.confidence >= deps.config.questions[question].gate
+    ) {
+      score.atGate.n += 1
+      if (ok) score.atGate.correct += 1
+    }
     if (ok) {
       score.correct += 1
       return
@@ -145,7 +177,7 @@ export async function runGolden(
         const decided: Got = part
           ? part[name as keyof typeof item.fields]
           : { source: null, value: null }
-        const got: Got = { source: decided.source, value: spanText(decided.value) }
+        const got: Got = { ...decided, value: spanText(decided.value) }
         record(item, `extract.${name}` as Field, got, expected, spanMatches(got.value, expected))
       }
       // The golden set has no optional label: a labelled note matching "optional" is the mark.
