@@ -1,0 +1,34 @@
+// The screen fills the space above the bottom navigation, so the empty library
+// sits in the middle of what is left under the header.
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--bottom-nav-height) - env(safe-area-inset-bottom));
+}
+
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
+.heading {
+  margin: 0 0 var(--space-3);
+  font: var(--type-heading);
+  color: var(--color-text);
+}
+
+.body {
+  margin: 0 0 var(--space-5);
+  font: var(--type-body);
+  color: var(--color-text-muted);
+}
+
+.routes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

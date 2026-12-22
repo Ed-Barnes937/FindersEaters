@@ -51,7 +51,7 @@ test('a wrong password gets no session', async ({ request }) => {
   expect((await request.get('/trpc/account.me')).status()).toBe(401)
 })
 
-test('a CLI-created user signs in on the screen and lands on Recipes', async ({ page }) => {
+test('a CLI-created user signs in on the screen and sees the empty library', async ({ page }) => {
   const { email, password } = createHousehold('E2E screen sign-in')
 
   await page.goto('/recipes')
@@ -64,6 +64,16 @@ test('a CLI-created user signs in on the screen and lands on Recipes', async ({ 
 
   await expect(page).toHaveURL(/\/recipes$/)
   await expect(page.getByRole('navigation')).toBeVisible()
+
+  // A new household has no recipes: the empty library offers the three ways in.
+  await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No recipes yet' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('button')).toHaveText([
+    'Paste a link',
+    'Share from your phone',
+    'Type one in',
+  ])
+  await expect(page.getByRole('textbox')).toHaveCount(0)
 
   // Signed in, the sign-in screen sends this device back to Recipes.
   await page.goto('/sign-in')

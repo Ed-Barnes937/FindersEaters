@@ -11,6 +11,7 @@ import {
 
 import type { Session, SignInResult } from './auth/auth-client.ts'
 import { PlaceholderPage } from './pages/PlaceholderPage.tsx'
+import { RecipesPage } from './pages/RecipesPage.tsx'
 import { SignInPage } from './pages/SignInPage.tsx'
 import { AppShell } from './ui/AppShell.tsx'
 
@@ -84,9 +85,18 @@ export function createAppRouter({ session, signIn, installedAppHint, history }: 
     },
     component: AppShell,
   })
-  // Each shows the placeholder until its screen lands.
-  const destination = (path: '/recipes' | '/plan' | '/shopping') =>
-    createRoute({ getParentRoute: () => shellRoute, path, component: PlaceholderPage })
+  const recipesRoute = createRoute({
+    getParentRoute: () => shellRoute,
+    path: '/recipes',
+    component: RecipesPage,
+  })
+  // Each shows the placeholder until its screen lands: Plan and Shopping, the
+  // three capture routes the empty library offers, and Settings from the
+  // Recipes header.
+  const placeholder = (
+    path:
+      '/plan' | '/shopping' | '/import/paste' | '/import/share' | '/import/manual' | '/settings',
+  ) => createRoute({ getParentRoute: () => shellRoute, path, component: PlaceholderPage })
 
   // The component gallery, in development only: the production build drops it.
   const galleryRoute = createRoute({
@@ -101,9 +111,13 @@ export function createAppRouter({ session, signIn, installedAppHint, history }: 
     indexRoute,
     signInRoute,
     shellRoute.addChildren([
-      destination('/recipes'),
-      destination('/plan'),
-      destination('/shopping'),
+      recipesRoute,
+      placeholder('/plan'),
+      placeholder('/shopping'),
+      placeholder('/import/paste'),
+      placeholder('/import/share'),
+      placeholder('/import/manual'),
+      placeholder('/settings'),
     ]),
     galleryRoute,
   ])
