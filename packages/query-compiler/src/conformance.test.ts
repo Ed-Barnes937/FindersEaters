@@ -399,14 +399,12 @@ describe('compiled SQL on Postgres', () => {
         source: 'own' as const,
       })),
     )
-    await db
-      .insert(ancestor)
-      .values(
-        ['cheesy-sausage', 'cheese', 'dairy', 'meat', 'food'].map((slug) => ({
-          nodeId: node,
-          ancestorId: slug === 'cheesy-sausage' ? node : kbId(slug),
-        })),
-      )
+    await db.insert(ancestor).values(
+      ['cheesy-sausage', 'cheese', 'dairy', 'meat', 'food'].map((slug) => ({
+        nodeId: node,
+        ancestorId: slug === 'cheesy-sausage' ? node : kbId(slug),
+      })),
+    )
     const sausage = await createRecipe(db, householdId, { title: 'Sausage melt' })
     await db.insert(recipeLine).values({
       recipeId: sausage.id,
