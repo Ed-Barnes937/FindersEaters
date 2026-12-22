@@ -80,6 +80,48 @@ describe('sign-in rate limit', () => {
   )
 })
 
+// Every other auth endpoint gets Better Auth's general limit: 100 requests per
+// path per address in 10 seconds. The session check is one of them.
+const getSession = (server: Parameters<typeof signIn>[0], remoteAddress: string) =>
+  server.inject({ method: 'GET', url: '/api/auth/get-session', remoteAddress })
+
+describe('general auth request limit', () => {
+  serverTest(
+    'the 101st session check in 10 seconds from one address is refused',
+    async ({ server }) => {
+      const address = clientAddress()
+
+      for (let i = 1; i <= 100; i++)
+        expect((await getSession(server, address)).statusCode).toBe(200)
+
+      expect((await getSession(server, address)).statusCode).toBe(429)
+      expect((await getSession(server, clientAddress())).statusCode).toBe(200)
+    },
+  )
+})
+
+// Every Playwright browser context shares one address, and each page load
+// checks the session, so a full run passes 100 checks in 10 seconds. A
+// test-only setting raises the general limit (../config.ts); one above the
+// default proves it is raised and still applies.
+const relaxedGeneralTest = serverTest.extend({
+  auth: { ...testAuthConfig, requestLimitPer10Seconds: 101 },
+})
+
+describe('test-only relaxed general auth request limit', () => {
+  relaxedGeneralTest(
+    'allows more than 100 session checks, up to its own limit',
+    async ({ server }) => {
+      const address = clientAddress()
+
+      for (let i = 1; i <= 101; i++)
+        expect((await getSession(server, address)).statusCode).toBe(200)
+
+      expect((await getSession(server, address)).statusCode).toBe(429)
+    },
+  )
+})
+
 // A local Playwright run signs in more often than five times a minute from one
 // address, so a test-only setting raises the limit (../config.ts). The default
 // above is what every other server gets. The limit here sits one above the

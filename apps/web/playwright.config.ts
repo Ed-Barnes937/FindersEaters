@@ -25,6 +25,11 @@ export const serverEnv = {
   BETTER_AUTH_URL: `http://localhost:${PORT}`,
   // The UI flows sign in more than five times a minute from one address.
   TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: '1000',
+  // Every browser context shares 127.0.0.1 and every page load checks the
+  // session, so a run passes the default 100 checks in 10 seconds. A refused
+  // check reads as "unknown" and lets the page in instead of sending it to
+  // sign-in.
+  TEST_ONLY_AUTH_REQUEST_LIMIT_PER_10_SECONDS: '10000',
 }
 
 export default defineConfig({

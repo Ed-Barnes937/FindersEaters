@@ -18,12 +18,26 @@ export interface AuthConfig {
    * on a localhost server (../config.ts).
    */
   signInLimitPerMinute?: number
+  /**
+   * Test-only override of the requests allowed per address to each other
+   * auth endpoint in 10 seconds (default 100). Set only from
+   * `TEST_ONLY_AUTH_REQUEST_LIMIT_PER_10_SECONDS` on a localhost server.
+   */
+  requestLimitPer10Seconds?: number
 }
 
 const DAY_SECONDS = 24 * 60 * 60
 
 /** Sign-in attempts allowed per client address per minute (auth.md section 2). */
 export const SIGN_IN_LIMIT_PER_MINUTE = 5
+
+/**
+ * Requests allowed per address to each other auth endpoint, such as the
+ * session check, in a 10-second window: Better Auth's defaults, stated here so
+ * the test-only override has something visible to replace.
+ */
+export const AUTH_REQUEST_WINDOW_SECONDS = 10
+export const AUTH_REQUEST_LIMIT_PER_WINDOW = 100
 
 /** The request header the Fastify bridge sets to the client address it resolved. */
 export const CLIENT_IP_HEADER = 'x-fe-client-ip'
@@ -57,6 +71,8 @@ export function createAuth(db: Db, config: AuthConfig) {
     rateLimit: {
       enabled: true,
       storage: 'memory',
+      window: AUTH_REQUEST_WINDOW_SECONDS,
+      max: config.requestLimitPer10Seconds ?? AUTH_REQUEST_LIMIT_PER_WINDOW,
       customRules: {
         '/sign-in/email': {
           window: 60,
