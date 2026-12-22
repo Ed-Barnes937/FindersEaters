@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check a sample - prototype (#84)</title>
+<!-- Tokens: verbatim copy of docs/design-reference/tokens.css, inlined so the page opens from file:// and ?theme= can force a theme. -->
+<style id="tokens">
+/* Finders Eaters V0.1 design tokens. Fonts: https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next, https://fonts.google.com/specimen/Newsreader */
+:root {
+  --color-bg: #F6F3EE;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-sunken: #EEEAE3;
+  --color-text: #1E1C19;
+  --color-text-muted: #5F5A52;
+  --color-border: #DCD5CA;
+  --color-border-strong: #8F8678;
+  --color-accent: #2F5D46;
+  --color-on-accent: #FFFFFF;
+  --color-accent-subtle: #E2ECE5;
+  --color-on-accent-subtle: #1E4231;
+  --color-focus: #2C5FD8;
+  --color-info-bg: #E5ECF5;
+  --color-info-text: #213F6B;
+  --color-warning-bg: #FBEBC6;
+  --color-warning-text: #5C3B00;
+  --color-warning-border: #D9A441;
+  --color-success-bg: #E0EEE4;
+  --color-success-text: #1E5132;
+  --color-danger: #A3302A;
+  --color-highlight: #F9DE8C;
+  --color-on-highlight: #1E1C19;
+  --color-reason-positive: #3F7A5A;
+  --color-reason-negative: #B0582F;
+  --color-reason-track: #EEEAE3;
+  --color-scrim: rgba(30, 28, 25, .45);
+
+  --font-ui: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-title: 'Newsreader', Georgia, serif;
+  --type-title-screen: 600 30px/36px var(--font-title);
+  --type-title-sheet: 600 22px/28px var(--font-title);
+  --type-heading: 700 18px/24px var(--font-ui);
+  --type-body: 400 17px/24px var(--font-ui);
+  --type-body-sm: 400 15px/20px var(--font-ui);
+  --type-label: 700 13px/16px var(--font-ui); /* uppercase, letter-spacing .06em */
+  --type-amount: 500 17px/24px var(--font-ui); /* font-variant-numeric: tabular-nums */
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 18px; --radius-pill: 999px;
+  --elevation-1: 0 1px 2px rgba(30,28,25,.08), 0 2px 6px rgba(30,28,25,.06);
+  --elevation-2: 0 -2px 8px rgba(30,28,25,.08), 0 8px 28px rgba(30,28,25,.16);
+
+  --motion-press: 150ms ease-out;
+  --motion-sheet: 240ms cubic-bezier(.2,.8,.2,1);
+  --motion-settle: 1300ms;
+  --target-min: 44px;
+  --target-shopping-row: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #161513;
+    --color-surface: #1F1D1A;
+    --color-surface-raised: #2A2723;
+    --color-surface-sunken: #121110;
+    --color-text: #EEEAE3;
+    --color-text-muted: #ADA69B;
+    --color-border: #3A3631;
+    --color-border-strong: #7A7368;
+    --color-accent: #8CC4A2;
+    --color-on-accent: #10241A;
+    --color-accent-subtle: #213A2C;
+    --color-on-accent-subtle: #BFE3CC;
+    --color-focus: #8DB0FF;
+    --color-info-bg: #1E2A3B;
+    --color-info-text: #B9CDEB;
+    --color-warning-bg: #3B2D10;
+    --color-warning-text: #F4D18A;
+    --color-warning-border: #7A5A1C;
+    --color-success-bg: #1B3325;
+    --color-success-text: #A9DBBB;
+    --color-danger: #F0918A;
+    --color-highlight: #5A4712;
+    --color-on-highlight: #FFF3CF;
+    --color-reason-positive: #7DBE97;
+    --color-reason-negative: #E09468;
+    --color-reason-track: #121110;
+    --color-scrim: rgba(0, 0, 0, .6);
+    --elevation-1: none;
+    --elevation-2: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-press: 0ms; --motion-sheet: 0ms; --motion-settle: 0ms; }
+}
+</style>
+<link rel="stylesheet" href="screens.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="proto.js"></script>
+<script>
+// States, not working logic. sample-check.html?state=<name>[&theme=dark].
+const STATES = {
+  'intro':       'Before the first line: what this is and how long it takes',
+  'in-progress': 'Part way through: checked lines above, the current line, the next lines below',
+  'correct':     'Correct it opens the same Edit sheet as Check this recipe',
+  'done':        'All 150 checked: counts only, no verdict',
+};
+const S = STATES[PROTO.state] ? PROTO.state : 'intro';
+
+const chip = (t, l) => `<span class="chip">${l ? `<small>${esc(l)}</small>` : ''}${esc(t)}</span>`;
+const LINES = {
+  dal:     { from: 'Tarka dal · line 3', text: '250g red lentils, rinsed', reading: '250 g · Red lentils · rinsed', chips: [['250 g', 'amt'], ['Red lentils'], ['rinsed', 'prep']] },
+  tacos:   { from: 'Fish tacos · line 7', text: '1 lime, juiced, plus wedges to serve', reading: '1 · Lime · juiced', chips: [['1', 'amt'], ['Lime'], ['juiced, plus wedges to serve', 'prep']] },
+  chilli:  { from: 'Chilli con carne · line 5', text: '2 x 400g cans chopped tomatoes', reading: '800 g · 2 tins · Chopped tomatoes', chips: [['800 g · 2 tins', 'amt'], ['Chopped tomatoes']] },
+  risotto: { from: 'Mushroom risotto · line 2', text: '1 litre hot vegetable stock', reading: '1 l · Vegetable stock · hot' },
+  chicken: { from: 'Lemon roast chicken · line 4', text: '1 whole chicken, about 1.6kg', reading: '1 · about 1.6 kg · Whole chicken' },
+  pie:     { from: 'Chicken, leek and tarragon pie · line 6', text: '2 leeks, sliced', reading: '2 · Leek · sliced' },
+};
+
+function past(l, status) {
+  return `<div class="scard past">
+    <div class="from">${esc(l.from)}</div>
+    <div class="orig">${esc(l.text)}</div>
+    <div class="reading">${esc(l.reading)}</div>
+    ${status}
+  </div>`;
+}
+const RIGHT = `<div class="status"><span class="badge ok">${ICON.tickSm}Right</span></div>`;
+const CORRECTED = `<div class="status">${ICON.pencil}<span>Corrected: 1 lime + some, to serve</span></div>`;
+function current(l) {
+  return `<div class="scard current">
+    <div class="from">${esc(l.from)}</div>
+    <div class="well">${esc(l.text)}</div>
+    <div class="chips">${l.chips.map(c => chip(c[0], c[1])).join('')}</div>
+    <div class="btn-pair"><button class="btn">Correct it</button><button class="btn pri">Right</button></div>
+  </div>`;
+}
+function next(l) {
+  return `<div class="scard">
+    <div class="from">${esc(l.from)}</div>
+    <div class="orig">${esc(l.text)}</div>
+    <div class="reading">${esc(l.reading)}</div>
+  </div>`;
+}
+function header(sub, back = true) {
+  return `<header class="top">
+    ${back ? `<a class="back" href="#">${ICON.back}Settings</a>` : ''}
+    <h1 class="title">Check a sample</h1>
+    <div class="sub">${sub}</div>
+  </header>`;
+}
+
+let html = '';
+if (S === 'intro') {
+  html = `${header('150 lines from your library import')}
+  <main class="body"><div class="prose">
+    <p>Your library import is done. Most ingredient lines were read without asking you. To check that reading is good enough, here are 150 of those lines picked at random.</p>
+    <p>For each line, say whether the reading is right. If it isn't, correct it: the fix is saved to that recipe too.</p>
+    <p class="muted">About 15 minutes. You can stop and come back; the same 150 lines stay here.</p>
+    <div class="progress"><i style="width:0"></i></div>
+    <div class="count">0 of 150 checked</div>
+  </div></main>
+  <div class="foot"><button class="btn pri block">Start checking</button></div>`;
+} else if (S === 'in-progress' || S === 'correct') {
+  const n = S === 'correct' ? 37 : 38;
+  html = `${header(`${n} of 150 checked${S === 'correct' ? '' : ' · 1 corrected'}`)}
+  <div style="padding:var(--space-3) var(--space-4) 0"><div class="progress"><i style="width:${Math.round(n / 150 * 100)}%"></i></div></div>
+  <main class="body">
+    ${S === 'correct'
+      ? past(LINES.dal, RIGHT) + current(LINES.tacos) + next(LINES.chilli) + next(LINES.risotto)
+      : past(LINES.dal, RIGHT) + past(LINES.tacos, CORRECTED) + current(LINES.chilli) + next(LINES.risotto) + next(LINES.chicken) + next(LINES.pie)}
+  </main>`;
+  if (S === 'correct') html += `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Correct it">
+    <div class="grabber"></div>
+    <div><div class="muted">Fish tacos · line 7</div><h2>Correct it</h2></div>
+    <div class="well">1 lime, juiced, plus wedges to serve</div>
+    <div><span class="flabel">Kind</span><div class="seg"><button class="on">Shop for it</button><button>No amount</button><button>Not shopped</button></div></div>
+    <div class="two"><div><span class="flabel">Amount</span><div class="field">1</div></div>
+      <div><span class="flabel">Unit</span><div class="field">(count)${ICON.down}</div></div></div>
+    <div><span class="flabel">Ingredient</span><div class="field">Lime</div></div>
+    <div><span class="flabel">Prep</span><div class="field focus"><span style="display:flex;align-items:center">juiced, plus wedges to serve<span class="caret"></span></span></div></div>
+    <div class="btn-pair"><button class="btn">Cancel</button><button class="btn pri">Save</button></div>
+  </div>`;
+} else if (S === 'done') {
+  html = `${header('150 of 150 checked')}
+  <main class="body"><div class="prose">
+    <div class="progress"><i style="width:100%"></i></div>
+    <h2>All 150 checked</h2>
+    <p>147 right, 3 corrected. Your corrections are saved to those recipes.</p>
+    <div><button class="btn">Review the 3 corrections</button></div>
+  </div></main>
+  <div class="foot"><button class="btn pri block">Done</button></div>`;
+}
+document.getElementById('app').innerHTML = `<div class="screen" data-state="${S}">${html}</div>`;
+</script>
+</body>
+</html>

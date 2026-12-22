@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check this recipe - prototype (#84)</title>
+<!-- Tokens: verbatim copy of docs/design-reference/tokens.css, inlined so the page opens from file:// and ?theme= can force a theme. -->
+<style id="tokens">
+/* Finders Eaters V0.1 design tokens. Fonts: https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next, https://fonts.google.com/specimen/Newsreader */
+:root {
+  --color-bg: #F6F3EE;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-sunken: #EEEAE3;
+  --color-text: #1E1C19;
+  --color-text-muted: #5F5A52;
+  --color-border: #DCD5CA;
+  --color-border-strong: #8F8678;
+  --color-accent: #2F5D46;
+  --color-on-accent: #FFFFFF;
+  --color-accent-subtle: #E2ECE5;
+  --color-on-accent-subtle: #1E4231;
+  --color-focus: #2C5FD8;
+  --color-info-bg: #E5ECF5;
+  --color-info-text: #213F6B;
+  --color-warning-bg: #FBEBC6;
+  --color-warning-text: #5C3B00;
+  --color-warning-border: #D9A441;
+  --color-success-bg: #E0EEE4;
+  --color-success-text: #1E5132;
+  --color-danger: #A3302A;
+  --color-highlight: #F9DE8C;
+  --color-on-highlight: #1E1C19;
+  --color-reason-positive: #3F7A5A;
+  --color-reason-negative: #B0582F;
+  --color-reason-track: #EEEAE3;
+  --color-scrim: rgba(30, 28, 25, .45);
+
+  --font-ui: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-title: 'Newsreader', Georgia, serif;
+  --type-title-screen: 600 30px/36px var(--font-title);
+  --type-title-sheet: 600 22px/28px var(--font-title);
+  --type-heading: 700 18px/24px var(--font-ui);
+  --type-body: 400 17px/24px var(--font-ui);
+  --type-body-sm: 400 15px/20px var(--font-ui);
+  --type-label: 700 13px/16px var(--font-ui); /* uppercase, letter-spacing .06em */
+  --type-amount: 500 17px/24px var(--font-ui); /* font-variant-numeric: tabular-nums */
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 18px; --radius-pill: 999px;
+  --elevation-1: 0 1px 2px rgba(30,28,25,.08), 0 2px 6px rgba(30,28,25,.06);
+  --elevation-2: 0 -2px 8px rgba(30,28,25,.08), 0 8px 28px rgba(30,28,25,.16);
+
+  --motion-press: 150ms ease-out;
+  --motion-sheet: 240ms cubic-bezier(.2,.8,.2,1);
+  --motion-settle: 1300ms;
+  --target-min: 44px;
+  --target-shopping-row: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #161513;
+    --color-surface: #1F1D1A;
+    --color-surface-raised: #2A2723;
+    --color-surface-sunken: #121110;
+    --color-text: #EEEAE3;
+    --color-text-muted: #ADA69B;
+    --color-border: #3A3631;
+    --color-border-strong: #7A7368;
+    --color-accent: #8CC4A2;
+    --color-on-accent: #10241A;
+    --color-accent-subtle: #213A2C;
+    --color-on-accent-subtle: #BFE3CC;
+    --color-focus: #8DB0FF;
+    --color-info-bg: #1E2A3B;
+    --color-info-text: #B9CDEB;
+    --color-warning-bg: #3B2D10;
+    --color-warning-text: #F4D18A;
+    --color-warning-border: #7A5A1C;
+    --color-success-bg: #1B3325;
+    --color-success-text: #A9DBBB;
+    --color-danger: #F0918A;
+    --color-highlight: #5A4712;
+    --color-on-highlight: #FFF3CF;
+    --color-reason-positive: #7DBE97;
+    --color-reason-negative: #E09468;
+    --color-reason-track: #121110;
+    --color-scrim: rgba(0, 0, 0, .6);
+    --elevation-1: none;
+    --elevation-2: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-press: 0ms; --motion-sheet: 0ms; --motion-settle: 0ms; }
+}
+</style>
+<link rel="stylesheet" href="screens.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="proto.js"></script>
+<script>
+// States, not working logic. Each state is reachable as review.html?state=<name>[&theme=dark].
+const RECIPE = { title: 'Chicken tikka masala', site: 'BBC Good Food', facts: 'Serves 4 · 1 hr 10 min · UK, from bbcgoodfood.com' };
+
+// chip helpers: c(text, label) a field chip; u(text) an unconfirmed resolution suggestion;
+// k(text) a kind chip; plus a "+" between parts of a split line.
+const c = (t, l) => ({ t, l }), u = t => ({ t, unsure: 1 }), k = t => ({ t, kind: 1 }), plus = { plus: 1 };
+
+const LINES = [
+  { h: 'For the marinade' },
+  { n: 1, text: '4 skinless chicken breasts, cut into chunks', tier: 'clear', chips: [c('4', 'amt'), c('Chicken breast'), c('skinless, cut into chunks', 'prep')] },
+  { n: 2, text: '150g natural or Greek yogurt', tier: 'glance', reading: '150 g · Natural yogurt, or Greek yogurt', chips: [c('150 g', 'amt'), c('Natural yogurt'), { t: 'or', plus: 1 }, c('Greek yogurt')] },
+  { n: 3, text: '1 tbsp garam masala', tier: 'clear', chips: [c('1 tbsp', 'amt'), c('Garam masala')] },
+  { n: 4, text: '2 garlic cloves, crushed', tier: 'clear', chips: [c('2 cloves', 'amt'), c('Garlic'), c('crushed', 'prep')] },
+  { n: 5, text: 'a thumb-sized piece of ginger, grated', tier: 'check', span: 'thumb-sized piece', q: 'How much ginger?',
+    alts: ['1 thumb-sized piece', '1 thumb', 'No amount'], chips: [c('1 piece · thumb-sized', 'amt'), c('Ginger'), c('grated', 'prep')],
+    info: 'No weight for a piece of ginger: kept as written on the shopping list.', doneReading: '1 piece · thumb-sized · Ginger' },
+  { n: 6, text: 'juice ½ lemon', tier: 'clear', chips: [c('½', 'amt'), c('Lemon'), c('juice', 'prep')] },
+  { h: 'For the sauce' },
+  { n: 7, text: '2 tbsp vegetable oil', tier: 'clear', chips: [c('2 tbsp', 'amt'), c('Vegetable oil')] },
+  { n: 8, text: '1 large onion, finely chopped', tier: 'clear', chips: [c('1 · large', 'amt'), c('Onion'), c('finely chopped', 'prep')] },
+  { n: 9, text: '2 tbsp tikka masala paste', tier: 'clear', chips: [c('2 tbsp', 'amt'), c('≈ Curry paste')] },
+  { n: 10, text: '400g can chopped tomatoes', tier: 'clear', chips: [c('400 g', 'amt'), c('Chopped tomatoes')] },
+  { n: 11, text: '2 tbsp tomato purée', tier: 'clear', chips: [c('2 tbsp', 'amt'), c('Tomato purée')] },
+  { n: 12, text: '150ml double cream', tier: 'clear', chips: [c('150 ml', 'amt'), c('Double cream')] },
+  { n: 13, text: '100ml boiling water', tier: 'clear', notShopped: true, chips: [k('not shopped')] },
+  { n: 14, text: '25g butter', tier: 'check', span: 'butter', q: 'Which butter?', alts: ['Unsalted', 'Salted', 'Butter (any)'],
+    chips: [c('25 g', 'amt'), u('Butter?')], doneReading: '25 g · Unsalted butter' },
+  { n: 15, text: 'small bunch coriander, chopped, to serve', tier: 'check', span: 'to serve', q: 'Buy this, or is it optional garnish?',
+    alts: ['Shop for 1 small bunch', 'To serve, no amount'], chips: [c('1 bunch · small', 'amt'), c('Coriander'), c('chopped', 'prep')], doneReading: '1 bunch · small · Coriander' },
+  { n: 16, text: 'salt and pepper, to taste', tier: 'glance', reading: 'Two ingredients: Salt · Black pepper', chips: [c('Salt'), plus, c('Black pepper'), k('no amount')] },
+  { n: 17, text: '1 tsp sugar', tier: 'clear', chips: [c('1 tsp', 'amt'), c('Sugar')] },
+];
+
+const TAGS = [{ label: 'Cuisine', value: 'Indian' }, { label: 'Method', value: 'Simmer' }];
+const EFFORT = ['Easy', 'Medium', 'Hard'], EFFORT_PICK = 'Medium';
+
+const STATES = {
+  'open':            { about: 'First open: a mostly clear recipe with three questions and two glance lines' },
+  'glance-expanded': { about: 'A glance line tapped open into a card', expand: [16] },
+  'clear-expanded':  { about: 'A clear line tapped open into a card with Edit', expand: [9] },
+  'edit':            { about: 'Edit sheet with the ingredient autocomplete open', sheet: 'edit' },
+  'answered':        { about: 'Two questions answered: those lines are done', done: [5, 14] },
+  'undo':            { about: 'Confirm 2 pressed: 4 s toast with Undo', done: [5, 14, 2, 16], toast: 'Confirmed 2 lines' },
+  'tags-added':      { about: 'Add these 2 tags pressed: 4 s toast with Undo', tags: 'added', toast: 'Added 2 tags' },
+  'tag-values':      { about: 'A tag chip\'s ✕ opens that dimension\'s values', sheet: 'tag' },
+  'servings':        { about: 'Servings unknown: the recipe-level question with Set servings', servings: true },
+  'new-flag':        { about: 'A correction raised a new question, shown in place', done: [5], newFlag: true },
+  'orphaned':        { about: 'An orphaned correction card', orphan: true },
+  'all-checked':     { about: 'Nothing left open', done: [2, 5, 14, 15, 16], tags: 'all' },
+  'partial':         { about: 'Partial run: still being read, lines as written', partial: true },
+  'offline':         { about: 'Offline: read-only with a note', offline: true },
+};
+const S = STATES[PROTO.state] ? PROTO.state : 'open';
+const cfg = STATES[S];
+const isDone = l => (cfg.done || []).includes(l.n);
+
+// ---------- pieces ----------
+function origHTML(l, withMark) {
+  if (!withMark || !l.span) return esc(l.text);
+  const at = l.text.indexOf(l.span);
+  return esc(l.text.slice(0, at)) + '<mark>' + esc(l.span) + '</mark>' + esc(l.text.slice(at + l.span.length));
+}
+function chipsHTML(chips) {
+  return '<div class="chips">' + chips.map(ch => ch.plus ? `<span class="plus">${esc(ch.t || '+')}</span>`
+    : `<span class="chip${ch.unsure ? ' unsure' : ''}${ch.kind ? ' kind' : ''}">${ch.l ? `<small>${esc(ch.l)}</small>` : ''}${esc(ch.t)}</span>`).join('') + '</div>';
+}
+function checkCard(l, opts = {}) {
+  const readOnly = opts.readOnly;
+  const q = opts.q || l.q;
+  const alts = opts.alts || l.alts;
+  return `<div class="card">
+    ${q ? `<h3 class="q">${esc(q)}</h3>` : ''}
+    <div class="well">${origHTML(opts.span ? { ...l, span: opts.span, text: opts.text || l.text } : l, true)}</div>
+    ${chipsHTML(opts.chips || l.chips)}
+    ${alts && !readOnly ? `<div class="answers">${alts.map(a => `<button class="answer">${esc(a)}</button>`).join('')}</div>` : ''}
+    ${l.info ? `<div class="note">${ICON.info}<span>${esc(l.info)}</span></div>` : ''}
+    ${readOnly ? '' : `<div class="card-acts"><button class="textlink">Edit</button>${opts.looksRight ? '<button class="btn sm">Looks right</button>' : ''}</div>`}
+  </div>`;
+}
+function plainCard(l) { // a glance or clear line tapped open
+  return `<div class="card quiet">
+    <div class="well">${esc(l.text)}</div>
+    ${chipsHTML(l.chips)}
+    <div class="card-acts"><button class="textlink">Edit</button>${l.tier === 'glance' ? '<button class="btn sm">Looks right</button>' : ''}</div>
+  </div>`;
+}
+function rowHTML(l) {
+  if (cfg.partial || cfg.offline && l.tier === 'clear') return `<div class="row plain"><div class="main"><div class="orig">${esc(l.text)}</div></div></div>`;
+  if (isDone(l)) return `<div class="row done"><div class="main"><div class="orig">${esc(l.text)}</div></div><span class="badge ok">${ICON.tickSm}Checked</span></div>`;
+  if (l.tier === 'glance') return `<div class="row glance"><div class="main"><div class="orig">${esc(l.text)}</div><div class="reading">${esc(l.reading)}</div></div>${cfg.offline ? '' : `<button class="tick" aria-label="Looks right">${ICON.tick}</button>`}</div>`;
+  return `<div class="row clear"><div class="main"><div class="orig">${esc(l.text)}</div>${l.notShopped ? '<div class="reading">not shopped</div>' : ''}</div></div>`;
+}
+function lineBlock(l) {
+  // returns ['card', html] or ['row', html]
+  if (cfg.partial) return ['row', rowHTML(l)];
+  if (cfg.orphan && l.n === 14) return ['card', `<div class="card">
+      <h3 class="q">You changed this to Unsalted butter before; this line now reads differently</h3>
+      <div class="well">25g butter, <mark>softened</mark></div>
+      ${chipsHTML([c('25 g', 'amt'), u('Butter?'), c('softened', 'prep')])}
+      <div class="answers"><button class="answer">Use Unsalted butter again</button><button class="answer">Drop it</button></div>
+    </div>`];
+  if (cfg.newFlag && l.n === 4) return ['card', checkCard(l, { text: '2 garlic cloves, crushed', span: 'cloves',
+      q: 'Garlic paste doesn\'t come in cloves. How much?', alts: ['2 tsp', '2 tbsp'],
+      chips: [c('2 cloves', 'amt'), c('Garlic paste'), c('crushed', 'prep')] })];
+  if ((cfg.expand || []).includes(l.n)) return ['card', plainCard(l)];
+  if (l.tier === 'check' && !isDone(l)) return ['card', checkCard(l, { readOnly: cfg.offline })];
+  return ['row', rowHTML(l)];
+}
+
+function bannerHTML() {
+  if (cfg.partial) return `<div class="banner"><div><b>Still being read</b>Lines show as written for now; nothing to check yet.</div></div>`;
+  const checkOpen = LINES.filter(l => l.tier === 'check' && !isDone(l)).length + (cfg.newFlag ? 1 : 0);
+  const glanceOpen = LINES.filter(l => l.tier === 'glance' && !isDone(l)).length;
+  if (S === 'all-checked') return `<div class="banner ok">${ICON.tick}<div><b>All checked</b>This recipe no longer shows "Review" in your library.</div></div>`;
+  const off = cfg.offline ? `<div class="banner warn"><div><b>You're offline</b>Checking this recipe needs a connection.</div></div>` : '';
+  return off + `<div class="banner"><div><b>${checkOpen} line${checkOpen === 1 ? ' needs' : 's need'} a look, ${glanceOpen} probably right.</b>You can leave this and come back: the recipe is already in your library.</div></div>`;
+}
+function factsHTML() {
+  if (!cfg.servings) return `<div class="facts">${esc(RECIPE.facts)}</div>`;
+  return `<div class="facts">Servings unknown · 1 hr 10 min · UK, from bbcgoodfood.com</div>
+    <div class="card">
+      <h3 class="q">How many does this serve?</h3>
+      <div class="seg"><button class="on">Serves</button><button>Makes</button></div>
+      <div class="stepper"><span>−</span><span class="val">4</span><span>+</span></div>
+      <div class="note">Saved as a correction to this recipe.</div>
+      <button class="btn pri block">Set servings</button>
+    </div>`;
+}
+function tagsHTML() {
+  if (cfg.partial) return '';
+  const accepted = cfg.tags === 'added' || cfg.tags === 'all';
+  const chips = TAGS.map(t => accepted
+    ? `<span class="tchip yes">${ICON.tickSm}${esc(t.label)}: ${esc(t.value)}</span>`
+    : `<span class="tchip">${esc(t.label)}: ${esc(t.value)}${cfg.offline ? '<span style="width:var(--space-3)"></span>' : `<button aria-label="Not ${esc(t.value)}">${ICON.x}</button>`}</span>`).join('');
+  const effort = cfg.tags === 'all'
+    ? `<span class="tchip yes">${ICON.tickSm}Effort: Medium</span>`
+    : '';
+  return `<section class="tags" id="tags">
+    <h2>Tags we think fit</h2>
+    <div class="chips">${chips}${effort}</div>
+    ${cfg.tags === 'all' ? '' : `<div class="mini">Effort: not sure, pick one</div>
+    <div class="seg">${EFFORT.map(v => `<button class="${v === EFFORT_PICK ? 'pick' : ''}">${v}</button>`).join('')}</div>`}
+    ${accepted || cfg.offline ? '' : `<div><button class="btn sm">Add these ${TAGS.length} tags</button></div>`}
+  </section>`;
+}
+function linesHTML() {
+  let h = '', group = [];
+  const flush = () => { if (group.length) h += `<div class="group">${group.join('')}</div>`; group = []; };
+  LINES.forEach(l => {
+    if (l.h) { flush(); h += `<div class="sect">${esc(l.h)}</div>`; return; }
+    const [kind, html] = lineBlock(l);
+    if (kind === 'row') group.push(html); else { flush(); h += html; }
+  });
+  flush();
+  return h;
+}
+function footHTML() {
+  if (cfg.partial || cfg.offline) return '';
+  const glanceOpen = LINES.filter(l => l.tier === 'glance' && !isDone(l)).length;
+  const toast = cfg.toast ? `<div class="toast" role="status"><span>${esc(cfg.toast)}</span><button>Undo</button></div>` : '';
+  return `<div class="foot">${toast}${glanceOpen ? `<button class="btn block">Confirm ${glanceOpen}</button>` : '<button class="btn pri block">Done</button>'}</div>`;
+}
+function sheetHTML() {
+  if (cfg.sheet === 'edit') return `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Edit">
+    <div class="grabber"></div>
+    <h2>Edit</h2>
+    <div class="well">25g butter</div>
+    <div><span class="flabel">Kind</span><div class="seg"><button class="on">Shop for it</button><button>No amount</button><button>Not shopped</button></div></div>
+    <div class="two"><div><span class="flabel">Amount</span><div class="field">25</div></div>
+      <div><span class="flabel">Unit</span><div class="field">g${ICON.down}</div></div></div>
+    <div><span class="flabel">Ingredient</span><div class="field focus"><span style="display:flex;align-items:center">butt<span class="caret"></span></span></div>
+      <div class="ac" role="listbox"><div><span><b>Butt</b>er</span></div><div><span>Salted <b>butt</b>er</span></div><div><span>Unsalted <b>butt</b>er</span></div><div class="esc">Leave unresolved</div></div></div>
+    <div><span class="flabel">Prep</span><div class="field"></div></div>
+    <div class="btn-pair"><button class="btn">Cancel</button><button class="btn pri">Save</button></div>
+  </div>`;
+  if (cfg.sheet === 'tag') {
+    const ALL = ['British', 'French', 'Italian', 'Spanish and Portuguese', 'Greek and Turkish', 'Middle Eastern', 'North African', 'African',
+      'Central and Eastern European', 'Nordic', 'Indian', 'Chinese', 'Japanese', 'Korean', 'Thai', 'South-East Asian', 'Mexican', 'Latin American', 'Caribbean'];
+    return `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Cuisine">
+      <div class="grabber"></div>
+      <h2>Cuisine</h2>
+      <div class="opts"><div>British</div><div>Thai</div></div>
+      <div class="opts">${ALL.filter(v => !['British', 'Thai', 'Indian'].includes(v)).map(v => `<div>${esc(v)}</div>`).join('')}</div>
+      <div class="opts"><div class="muted">Leave unset</div></div>
+    </div>`;
+  }
+  return '';
+}
+
+document.getElementById('app').innerHTML = `<div class="screen" data-state="${S}">
+  <header class="top">
+    <a class="back" href="#">${ICON.back}${esc(RECIPE.title)}</a>
+    <h1 class="title">Check this recipe</h1>
+    <div class="sub">${esc(RECIPE.site)} · 17 lines</div>
+  </header>
+  <main class="body">${bannerHTML()}${factsHTML()}${tagsHTML()}${linesHTML()}</main>
+  ${footHTML()}
+</div>${sheetHTML()}`;
+</script>
+</body>
+</html>
