@@ -100,7 +100,7 @@ export async function record(
 
   const header =
     `Clef model ${config.model.id}, framing ${config.framing.version}, set ${set}\n` +
-    `Endpoint ${overrides.urlTemplate ? '[redacted]' : redactedUrl(template)}\n`
+    `Endpoint ${overrides.urlTemplate ? '[redacted]' : redactedUrl(config.model.id, template)}\n`
 
   if (dryRun) {
     // Collect what the engine would send; send nothing.
@@ -119,7 +119,7 @@ export async function record(
   }
 
   const live = createWorkersAiClient({
-    url: workersAiUrl(accountId!, template),
+    url: workersAiUrl(accountId!, config.model.id, template),
     modelId: config.model.id,
     token: token!,
     accountId: accountId!,

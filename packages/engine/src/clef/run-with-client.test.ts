@@ -13,7 +13,7 @@ afterEach(async () => {
 async function clientFor(handler: Parameters<typeof startFakeServer>[0], timeoutMs = 5000) {
   server = await startFakeServer(handler)
   return createWorkersAiClient({
-    url: `${server.origin}/client/v4/accounts/acc/ai/v1/systemone`,
+    url: `${server.origin}/client/v4/accounts/acc/ai/run/${defaultConfig.model.id}`,
     modelId: defaultConfig.model.id,
     token: 'tok',
     accountId: 'acc',

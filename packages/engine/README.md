@@ -4,8 +4,10 @@ The recipe-reading engine: `run(input, pins, deps) -> EngineOutput`
 (`docs/spec/engine-pipeline.md`). Clef is a port (`ClefClient`); this package
 has three implementations of it.
 
-- **Workers AI client** (`src/clef/workers-ai.ts`): hosted Clef 27B. The URL,
-  model id and token are options (the model id is `config.model.id`). It
+- **Workers AI client** (`src/clef/workers-ai.ts`): hosted Clef 27B. The URL
+  (`.../accounts/{accountId}/ai/run/{modelId}`, model id as path segments),
+  model id and token are options (the model id is `config.model.id`; the body
+  carries its last segment, `clef`). It
   unwraps the `{result, success, errors, messages}` envelope, times out at
   about 5 s, retries twice with backoff on 429, 5xx and network errors, keeps
   connections alive, runs at most 8 requests at once and redacts the account ID

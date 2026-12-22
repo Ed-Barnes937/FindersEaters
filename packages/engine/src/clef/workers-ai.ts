@@ -5,12 +5,12 @@ import { createLimiter } from './limiter.ts'
 /**
  * The Workers AI client for hosted Clef (docs/spec/engine-pipeline.md section
  * 4, docs/adr/0002). It POSTs the same systemone-shaped body Jev takes, with
- * the model id added, unwraps the `{result, success, errors, messages}`
+ * `model` added (the id after its last slash, `clef` for `@cf/cloudflare/clef`), unwraps the `{result, success, errors, messages}`
  * envelope and returns the answers. It never reads the provider's `confidence`:
  * the engine computes its own from `probabilities`.
  */
 export interface WorkersAiOptions {
-  /** The full endpoint URL. It holds the account ID, so it is never logged. */
+  /** The full run URL, model id in the path. It holds the account ID, so it is never logged. */
   url: string
   /** The exact Workers AI model id, from engine configuration. */
   modelId: string
@@ -113,7 +113,10 @@ export function createWorkersAiClient(options: WorkersAiOptions): WorkersAiClien
   return {
     timeoutMs,
     ask(request: ClefRequest) {
-      const body = JSON.stringify({ ...request, model: options.modelId })
+      const body = JSON.stringify({
+        ...request,
+        model: options.modelId.slice(options.modelId.lastIndexOf('/') + 1),
+      })
       return limit(async () => {
         for (let n = 0; ; n += 1) {
           try {

@@ -62,7 +62,7 @@ describe('record --dry-run', () => {
     server = await answerAll()
     const out = io()
     const code = await record([...base(), '--dry-run'], env, out, {
-      urlTemplate: `${server.origin}/accounts/{accountId}/ai/v1/systemone`,
+      urlTemplate: `${server.origin}/accounts/{accountId}/ai/run/{modelId}`,
     })
     expect(code).toBe(0)
     expect(server.requests).toHaveLength(0)
@@ -84,7 +84,7 @@ describe('record --dry-run', () => {
 })
 
 describe('record (live, against a local fake server)', () => {
-  const urlTemplate = (s: FakeServer) => `${s.origin}/accounts/{accountId}/ai/v1/systemone`
+  const urlTemplate = (s: FakeServer) => `${s.origin}/accounts/{accountId}/ai/run/{modelId}`
 
   it('writes a cassette per request that replays through run()', async () => {
     server = await answerAll()
@@ -92,9 +92,9 @@ describe('record (live, against a local fake server)', () => {
     const code = await record(base(), env, out, { urlTemplate: urlTemplate(server) })
     expect(code).toBe(0)
     expect(server.requests).toHaveLength(2)
-    expect(server.requests[0]!.url).toContain(`/accounts/${ACCOUNT}/`)
+    expect(server.requests[0]!.url).toBe(`/accounts/${ACCOUNT}/ai/run/@cf/cloudflare/clef`)
     expect(server.requests[0]!.headers.authorization).toBe(`Bearer ${TOKEN}`)
-    expect(server.requests[0]!.body).toMatchObject({ model: defaultConfig.model.id })
+    expect(server.requests[0]!.body).toMatchObject({ model: 'clef' })
 
     const files = readdirSync(join(dir, 'cassettes', 'v2', 'cf-cloudflare-clef'))
     expect(files).toHaveLength(2)
@@ -123,7 +123,8 @@ describe('record (live, against a local fake server)', () => {
       urlTemplate: urlTemplate(server),
       config: { ...defaultConfig, model: { ...defaultConfig.model, id: '@cf/other/model' } },
     })
-    expect(server.requests[0]!.body).toMatchObject({ model: '@cf/other/model' })
+    expect(server.requests[0]!.body).toMatchObject({ model: 'model' })
+    expect(server.requests[0]!.url).toContain('/ai/run/@cf/other/model')
     expect(readdirSync(join(dir, 'cassettes', 'v2'))).toEqual(['cf-other-model'])
   })
 
@@ -158,7 +159,7 @@ describe('record held-out lines', () => {
   it('records them with the flag', async () => {
     server = await answerAll()
     const code = await record([...base(), '--set', 'heldout', '--allow-heldout'], env, io(), {
-      urlTemplate: `${server.origin}/accounts/{accountId}/ai/v1/systemone`,
+      urlTemplate: `${server.origin}/accounts/{accountId}/ai/run/{modelId}`,
     })
     expect(code).toBe(0)
     expect(server.requests).toHaveLength(1)

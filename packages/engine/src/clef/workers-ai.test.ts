@@ -23,7 +23,7 @@ async function setup(handler: Handler, options: Partial<WorkersAiOptions> = {}) 
   server = await startFakeServer(handler)
   const logs: string[] = []
   const client = createWorkersAiClient({
-    url: `${server.origin}/client/v4/accounts/${ACCOUNT}/ai/v1/systemone`,
+    url: `${server.origin}/client/v4/accounts/${ACCOUNT}/ai/run/@cf/test/model`,
     modelId: '@cf/test/model',
     token: TOKEN,
     accountId: ACCOUNT,
@@ -37,18 +37,19 @@ async function setup(handler: Handler, options: Partial<WorkersAiOptions> = {}) 
 const ok: Handler = (_req, res) => json(res, 200, envelope({ role: answer }))
 
 describe('request', () => {
-  it('posts the systemone body with the configured model id and the bearer token', async () => {
+  it('posts the systemone body with the short model name and the bearer token', async () => {
     const { client, server } = await setup(ok)
     await client.ask(request)
     const seen = server.requests[0]!
     expect(seen.method).toBe('POST')
-    expect(seen.url).toBe(`/client/v4/accounts/${ACCOUNT}/ai/v1/systemone`)
+    expect(seen.url).toBe(`/client/v4/accounts/${ACCOUNT}/ai/run/@cf/test/model`)
     expect(seen.headers.authorization).toBe(`Bearer ${TOKEN}`)
-    expect(seen.body).toEqual({ ...request, model: '@cf/test/model' })
+    // The body carries the short name (after the last slash); the path carries the full id.
+    expect(seen.body).toEqual({ ...request, model: 'model' })
   })
 
   it('takes the URL and the model id from its options, not constants', async () => {
-    const first = await setup(ok, { modelId: 'model-a' })
+    const first = await setup(ok, { modelId: '@cf/x/model-a' })
     await first.client.ask(request)
     expect(first.server.requests[0]!.body).toMatchObject({ model: 'model-a' })
     await first.server.close()
@@ -56,7 +57,7 @@ describe('request', () => {
     const second = await setup(ok, { modelId: 'model-b' })
     await second.client.ask(request)
     expect(second.server.requests[0]!.body).toMatchObject({ model: 'model-b' })
-    expect(second.server.requests[0]!.url).toContain('/systemone')
+    expect(second.server.requests[0]!.url).toContain('/ai/run/')
   })
 })
 
