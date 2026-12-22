@@ -18,6 +18,8 @@ export interface FieldScore {
   wrong: number
   /** No rung decided it: Clef was not asked or not available, or the stage is a stub. */
   unknown: number
+  /** False for a coverage row: the golden set has no label for it, so nothing is right or wrong. */
+  graded: boolean
   /** How the decided (right or wrong) values were decided. */
   bySource: Partial<Record<DecisionSource, number>>
   /**
@@ -63,10 +65,13 @@ const FIELDS = [
   'extract.ingredient',
   'extract.prep',
   'extract.note',
+  'extract.optional',
   'resolve.ingredient',
   'resolve.unit_system',
+  'canonicalise.measure',
 ] as const
 type Field = (typeof FIELDS)[number]
+const COVERAGE_ONLY: readonly Field[] = ['canonicalise.measure']
 
 /** Which configured Clef question decides each field, for its gate. */
 const FIELD_QUESTION: Partial<Record<Field, keyof EngineConfig['questions']>> = {
@@ -94,7 +99,16 @@ export async function runGolden(
   const scores = new Map<Field, FieldScore>(
     FIELDS.map((field) => [
       field,
-      { field, n: 0, correct: 0, wrong: 0, unknown: 0, bySource: {}, atGate: { n: 0, correct: 0 } },
+      {
+        field,
+        n: 0,
+        correct: 0,
+        wrong: 0,
+        unknown: 0,
+        graded: !COVERAGE_ONLY.includes(field),
+        bySource: {},
+        atGate: { n: 0, correct: 0 },
+      },
     ]),
   )
   const misses: Miss[] = []
@@ -108,6 +122,7 @@ export async function runGolden(
       return
     }
     score.bySource[got.source] = (score.bySource[got.source] ?? 0) + 1
+    if (!score.graded) return
     const question = FIELD_QUESTION[field]
     if (
       got.source === 'model' &&
@@ -159,11 +174,23 @@ export async function runGolden(
 
     if (item.fields && item.compound === 'single' && item.kind !== 'not_ingredient') {
       for (const [name, expected] of Object.entries(item.fields)) {
-        const got: Got = part
+        const decided: Got = part
           ? part[name as keyof typeof item.fields]
           : { source: null, value: null }
+        const got: Got = { ...decided, value: spanText(decided.value) }
         record(item, `extract.${name}` as Field, got, expected, spanMatches(got.value, expected))
       }
+      // The golden set has no optional label: a labelled note matching "optional" is the mark.
+      const optional = [item.fields.note]
+        .flat()
+        .some((note) => note?.toLowerCase().includes('optional'))
+      const got: Got = part?.optional ?? { source: null, value: null }
+      record(item, 'extract.optional', got, optional, got.value === optional)
+    }
+    // Stage 7 runs on quantified lines only; the golden set has no canonical label to grade against.
+    if (item.kind === 'quantified' && item.compound === 'single') {
+      const got: Got = part?.canonical ?? { source: null, value: null }
+      record(item, 'canonicalise.measure', got, null, true)
     }
     if (item.resolve) {
       const got: Got = part?.resolution ?? { source: null, value: null }
@@ -178,7 +205,8 @@ export async function runGolden(
     }
     if (item.unit_system) {
       const got: Got = output.recipe.unitSystem
-      record(item, 'resolve.unit_system', got, item.unit_system, got.value === item.unit_system)
+      const expected = GOLDEN_SYSTEMS[item.unit_system] ?? item.unit_system
+      record(item, 'resolve.unit_system', got, item.unit_system, got.value === expected)
     }
   })
 
@@ -197,6 +225,13 @@ export async function runGolden(
     fields: [...scores.values()],
     misses: set === 'dev' ? misses : null,
   }
+}
+
+/** The golden set's unit system labels (the spike's options) as the engine's unit systems. */
+const GOLDEN_SYSTEMS: Record<string, string> = {
+  uk_imperial: 'uk',
+  us_customary: 'us',
+  metric_cup: 'au',
 }
 
 /** Each golden line runs as a one-line source document, as the spike measured lines. */
@@ -238,6 +273,11 @@ function survivesNormalise(
   })
 }
 
+/** The text a field read from the line: a quantity or unit keeps it as `text`. */
+function spanText(value: unknown): unknown {
+  return value !== null && typeof value === 'object' && 'text' in value ? value.text : value
+}
+
 /** Golden span equality, as the spike graded it: case and punctuation ignored. */
 function spanMatches(got: unknown, expected: string | (string | null)[] | null): boolean {
   const norm = (s: unknown) =>
@@ -255,14 +295,17 @@ export function formatReport(report: GoldenReport): string {
     }, confidence formula \`${engine.confidenceFormula}\`, framing \`${engine.framingVersion}\`. ` +
       `Runs: ${report.runs.complete} complete, ${report.runs.partial} partial.`,
     '',
-    '| Field | n | right | wrong | unknown | accuracy | rule | model | correction |',
-    '|---|---|---|---|---|---|---|---|---|',
-    ...report.fields.map(
-      (f) =>
-        `| ${f.field} | ${f.n} | ${f.correct} | ${f.wrong} | ${f.unknown} | ${
-          f.n ? (f.correct / f.n).toFixed(2) : '-'
-        } | ${f.bySource.rule ?? 0} | ${f.bySource.model ?? 0} | ${f.bySource.correction ?? 0} |`,
-    ),
+    '| Field | n | right | wrong | unknown | accuracy | rule | model | correction | derived |',
+    '|---|---|---|---|---|---|---|---|---|---|',
+    ...report.fields.map((f) => {
+      const graded = (value: string | number) => (f.graded ? value : '-')
+      const accuracy = f.n ? (f.correct / f.n).toFixed(2) : '-'
+      return `| ${f.field} | ${f.n} | ${graded(f.correct)} | ${graded(f.wrong)} | ${f.unknown} | ${graded(
+        accuracy,
+      )} | ${f.bySource.rule ?? 0} | ${f.bySource.model ?? 0} | ${f.bySource.correction ?? 0} | ${
+        f.bySource.derived ?? 0
+      } |`
+    }),
   ]
   if (report.misses?.length) {
     out.push(

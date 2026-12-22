@@ -177,6 +177,7 @@ const field = (name: string, n: number, correct: number, gateN: number, gateOk: 
     correct,
     wrong: n - correct,
     unknown: 0,
+    graded: true,
     bySource: { model: n },
     atGate: { n: gateN, correct: gateOk },
   }) satisfies FieldScore
