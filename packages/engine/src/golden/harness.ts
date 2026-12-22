@@ -18,6 +18,8 @@ export interface FieldScore {
   wrong: number
   /** No rung decided it: Clef was not asked or not available, or the stage is a stub. */
   unknown: number
+  /** False for a coverage row: the golden set has no label for it, so nothing is right or wrong. */
+  graded: boolean
   /** How the decided (right or wrong) values were decided. */
   bySource: Partial<Record<DecisionSource, number>>
 }
@@ -60,8 +62,10 @@ const FIELDS = [
   'extract.optional',
   'resolve.ingredient',
   'resolve.unit_system',
+  'canonicalise.measure',
 ] as const
 type Field = (typeof FIELDS)[number]
+const COVERAGE_ONLY: readonly Field[] = ['canonicalise.measure']
 
 type Got = { source: DecisionSource | null; value: unknown }
 
@@ -72,7 +76,18 @@ export async function runGolden(
 ): Promise<GoldenReport> {
   const lines = linesOf(golden, set)
   const scores = new Map<Field, FieldScore>(
-    FIELDS.map((field) => [field, { field, n: 0, correct: 0, wrong: 0, unknown: 0, bySource: {} }]),
+    FIELDS.map((field) => [
+      field,
+      {
+        field,
+        n: 0,
+        correct: 0,
+        wrong: 0,
+        unknown: 0,
+        graded: !COVERAGE_ONLY.includes(field),
+        bySource: {},
+      },
+    ]),
   )
   const misses: Miss[] = []
   const runs = { complete: 0, partial: 0 }
@@ -85,6 +100,7 @@ export async function runGolden(
       return
     }
     score.bySource[got.source] = (score.bySource[got.source] ?? 0) + 1
+    if (!score.graded) return
     if (ok) {
       score.correct += 1
       return
@@ -138,6 +154,11 @@ export async function runGolden(
         .some((note) => note?.toLowerCase().includes('optional'))
       const got: Got = part?.optional ?? { source: null, value: null }
       record(item, 'extract.optional', got, optional, got.value === optional)
+    }
+    // Stage 7 runs on quantified lines only; the golden set has no canonical label to grade against.
+    if (item.kind === 'quantified' && item.compound === 'single') {
+      const got: Got = part?.canonical ?? { source: null, value: null }
+      record(item, 'canonicalise.measure', got, null, true)
     }
     if (item.resolve) {
       const got: Got = part?.resolution ?? { source: null, value: null }
@@ -242,14 +263,17 @@ export function formatReport(report: GoldenReport): string {
     }, confidence formula \`${engine.confidenceFormula}\`, framing \`${engine.framingVersion}\`. ` +
       `Runs: ${report.runs.complete} complete, ${report.runs.partial} partial.`,
     '',
-    '| Field | n | right | wrong | unknown | accuracy | rule | model | correction |',
-    '|---|---|---|---|---|---|---|---|---|',
-    ...report.fields.map(
-      (f) =>
-        `| ${f.field} | ${f.n} | ${f.correct} | ${f.wrong} | ${f.unknown} | ${
-          f.n ? (f.correct / f.n).toFixed(2) : '-'
-        } | ${f.bySource.rule ?? 0} | ${f.bySource.model ?? 0} | ${f.bySource.correction ?? 0} |`,
-    ),
+    '| Field | n | right | wrong | unknown | accuracy | rule | model | correction | derived |',
+    '|---|---|---|---|---|---|---|---|---|---|',
+    ...report.fields.map((f) => {
+      const graded = (value: string | number) => (f.graded ? value : '-')
+      const accuracy = f.n ? (f.correct / f.n).toFixed(2) : '-'
+      return `| ${f.field} | ${f.n} | ${graded(f.correct)} | ${graded(f.wrong)} | ${f.unknown} | ${graded(
+        accuracy,
+      )} | ${f.bySource.rule ?? 0} | ${f.bySource.model ?? 0} | ${f.bySource.correction ?? 0} | ${
+        f.bySource.derived ?? 0
+      } |`
+    }),
   ]
   if (report.misses?.length) {
     out.push(

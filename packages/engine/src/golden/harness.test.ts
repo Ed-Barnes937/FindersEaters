@@ -89,6 +89,21 @@ describe('golden harness', () => {
     expect(score(report, 'resolve.ingredient')).toMatchObject({ n: 0 })
   })
 
+  it('reports canonical measure as coverage only, since the golden set has no canonical labels', async () => {
+    const report = await runGolden(golden, 'dev', testDeps())
+
+    // D3, "1½ tsp ground cumin", converts from unit facts alone.
+    expect(score(report, 'canonicalise.measure')).toMatchObject({
+      n: 1,
+      correct: 0,
+      wrong: 0,
+      unknown: 0,
+      graded: false,
+      bySource: { derived: 1 },
+    })
+    expect(formatReport(report)).toContain('| canonicalise.measure | 1 | - | - | 0 | - | 0 | 0 | 0 | 1 |')
+  })
+
   it('scores normalise on every golden span surviving it and mapping back to the original', async () => {
     const report = await runGolden(golden, 'dev', testDeps())
     expect(score(report, 'normalise.spans')).toMatchObject({ n: 1, correct: 1, wrong: 0 })
