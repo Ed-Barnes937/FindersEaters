@@ -6,10 +6,12 @@ export function collapse(s: string): string {
   return s.replace(/\s+/g, ' ').trim()
 }
 
+const BLOCK_END = /<br\s*\/?>|<\/(?:p|li|div|h[1-6]|ul|ol|tr)>/gi
+
 /** Plain text of a string that may carry markup or entities: tags stripped, entities decoded, whitespace collapsed. */
 export function cleanString(s: string): string {
   if (!/[<&]/.test(s)) return collapse(s)
-  return collapse(parse(s, { comment: false }).text)
+  return collapse(parse(s.replace(BLOCK_END, ' '), { comment: false }).text)
 }
 
 /** Visible text of an element, with a space at element boundaries and none left before `,` `.` `)`. */

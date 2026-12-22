@@ -64,7 +64,7 @@ function methodLines(raw: unknown): Line[] {
   }
   const visit = (v: unknown) => {
     if (typeof v === 'string') {
-      for (const part of v.replace(/<br\s*\/?>/gi, '\n').split(/\r?\n/)) add(str(part))
+      for (const part of v.replace(/<br\s*\/?>|<\/(?:p|li)>/gi, '\n').split(/\r?\n/)) add(str(part))
     } else if (Array.isArray(v)) {
       v.forEach(visit)
     } else if (typeof v === 'object' && v !== null) {
@@ -102,7 +102,7 @@ function yieldOf(raw: unknown): string | null {
 }
 
 function imageOf(raw: unknown): string | undefined {
-  if (typeof raw === 'string') return raw
+  if (typeof raw === 'string') return raw === '' ? undefined : raw
   if (Array.isArray(raw)) return raw.length > 0 ? imageOf(raw[0]) : undefined
   if (typeof raw === 'object' && raw !== null)
     return imageOf((raw as Record<string, unknown>)['url'])

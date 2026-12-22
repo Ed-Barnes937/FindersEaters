@@ -38,6 +38,7 @@ function walkJsonLd(value: unknown, recipes: RecipeNode[], counters: { lists: nu
   }
   if (!isObject(value)) return
   if (hasType(value, 'Recipe')) recipes.push(value)
+  // Judgement call: any ItemList of 2+ elements counts as a recipe list; no seed-site evidence either way.
   if (hasType(value, 'ItemList')) {
     const els = value['itemListElement']
     if (Array.isArray(els) && els.length >= 2) counters.lists++

@@ -6,6 +6,19 @@ function fixture(name: string): string {
   return readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')
 }
 
+/** Ingredient lines of a golden-set recipe: the independent source of truth for the BBC fixtures. */
+function goldenLines(id: string): string[] {
+  const golden = JSON.parse(
+    readFileSync(
+      new URL('../../../docs/ideation/research/jev-spike/golden.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { recipes: { id: string; ingredients: string[] }[] }
+  const recipe = golden.recipes.find((r) => r.id === id)
+  if (!recipe) throw new Error(`golden recipe ${id} not found`)
+  return recipe.ingredients.map((l) => l.replace(/\s+/g, ' '))
+}
+
 function readable(html: string, url: string) {
   const result = extract(html, url)
   if ('unreadable' in result) throw new Error(`unreadable: ${result.unreadable}`)
@@ -26,23 +39,22 @@ describe('extractorVersion', () => {
 })
 
 describe('seed site fixtures', () => {
-  it('BBC Good Food jalfrezi: section headings and lost commas come back from the HTML block', () => {
+  it('BBC Good Food jalfrezi (golden R10): section headings and the comma dropped by JSON-LD come back from the HTML block', () => {
     const r = readable(
       fixture('bbcgoodfood-jalfrezi.html'),
       'https://www.bbcgoodfood.com/recipes/chicken-jalfrezi?utm_source=x',
     )
     expect(r.source.title).toBe('Chicken jalfrezi')
-    expect(r.source.ingredientLines).toEqual([
-      { text: 'For the paste', heading: true },
-      { text: '2 tbsp vegetable oil' },
-      { text: '1 onion, finely chopped' },
-      { text: '3 garlic cloves, crushed' },
-      { text: 'For the curry', heading: true },
-      { text: '4 chicken breasts, cut into chunks' },
-      { text: '1 tsp ground cumin' },
-      { text: '400g can chopped tomatoes' },
-      { text: '2 green peppers, deseeded and sliced' },
-      { text: 'handful coriander leaves, chopped' },
+    expect(r.source.ingredientLines).toEqual(
+      goldenLines('R10').map((text) =>
+        text.startsWith('For the ') ? { text, heading: true } : { text },
+      ),
+    )
+    const texts = r.source.ingredientLines.map((l) => l.text)
+    expect(texts).toContain('handful of fresh, chopped coriander leaves')
+    expect(r.source.ingredientLines.filter((l) => l.heading).map((l) => l.text)).toEqual([
+      'For the sauce',
+      'For the meat & veg',
     ])
     expect(r.source.method).toEqual(
       t(
@@ -63,20 +75,13 @@ describe('seed site fixtures', () => {
     expect(r.report.warnings).toEqual([])
   })
 
-  it('BBC Good Food leek soup: commas restored, numeric yield as digits, entities decoded', () => {
+  it('BBC Good Food leek soup: golden-set lines verbatim, numeric yield as digits', () => {
     const r = readable(
       fixture('bbcgoodfood-leek-soup.html'),
       'https://www.bbcgoodfood.com/recipes/leek-and-potato-soup',
     )
-    expect(r.source.title).toBe('Leek & potato soup')
-    expect(r.source.ingredientLines).toEqual(
-      t(
-        '50g butter',
-        '3 leeks, sliced',
-        '500g potatoes, peeled and diced',
-        '1 litre vegetable stock',
-      ),
-    )
+    expect(r.source.title).toBe('Leek and potato soup (vichyssoise)')
+    expect(r.source.ingredientLines).toEqual(t(...goldenLines('R09')))
     expect(r.source.yield).toBe('4')
     expect(r.source.times).toEqual({ totalTime: 'PT40M' })
     expect(r.provenance.imageUrl).toBeUndefined()
@@ -397,6 +402,43 @@ describe('merging with the HTML ingredient block', () => {
     const r = readable(html, 'https://example.com/x')
     expect(r.source.ingredientLines).toEqual(t(...lines))
     expect(r.report.warnings).toEqual(['html_block_unaligned'])
+  })
+})
+
+describe('markup inside JSON-LD strings and image fallback', () => {
+  const url = 'https://example.com/x'
+  const base = { '@type': 'Recipe', name: 'X', recipeIngredient: ['1 egg'] }
+
+  it('keeps block-level boundaries in a recipeInstructions string as separate lines', () => {
+    const r = readable(jsonLdPage({ ...base, recipeInstructions: '<p>a</p><p>b</p>' }), url)
+    expect(r.source.method).toEqual(t('a', 'b'))
+  })
+
+  it('keeps li boundaries in a recipeInstructions string as separate lines', () => {
+    const r = readable(
+      jsonLdPage({ ...base, recipeInstructions: '<ol><li>a</li><li>b</li></ol>' }),
+      url,
+    )
+    expect(r.source.method).toEqual(t('a', 'b'))
+  })
+
+  it('does not fuse block-level markup inside an ingredient string', () => {
+    const r = readable(
+      jsonLdPage({ ...base, recipeIngredient: ['<p>1 egg</p><p>2 pears</p>'] }),
+      url,
+    )
+    expect(r.source.ingredientLines).toEqual(t('1 egg 2 pears'))
+  })
+
+  it('falls back to og:image when the JSON-LD image is an empty string', () => {
+    const r = readable(
+      jsonLdPage({ ...base, image: '' }).replace(
+        '<head>',
+        '<head><meta property="og:image" content="https://example.com/og.jpg" />',
+      ),
+      url,
+    )
+    expect(r.provenance.imageUrl).toBe('https://example.com/og.jpg')
   })
 })
 
