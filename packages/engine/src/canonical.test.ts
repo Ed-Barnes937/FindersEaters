@@ -1,25 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import { defaultConfig, EngineOutput, run, type ClefClient, type EngineConfig } from './index.ts'
-import { sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, testDeps } from './testing.ts'
 
 // Stage 7, Canonicalise measure, and stage 9's plausibility check
 // (docs/spec/engine-pipeline.md section 3, docs/spec/food-knowledge-base.md
-// section 6, docs/spec/v0.1.md section 17.7). Clef only answers line kind
-// here, so the run completes and line flags are raised.
+// section 6, docs/spec/v0.1.md section 17.7). Clef answers line kind and
+// labels every token filler, so the run completes and line flags are raised;
+// the measure stays the rules' reading. Only stage 7 and 9 flags are looked at.
 const clef: ClefClient = {
-  ask: () =>
+  ask: (request) =>
     Promise.resolve({
       kind: {
         choice: 'quantified',
         probabilities: { quantified: 1, unquantified: 0, not_ingredient: 0 },
       },
+      ...extractAnswers(request.state['line'] as string),
     }),
 }
 
 async function runOn(line: string, sourceDomain = 'bbcgoodfood.com', config = defaultConfig) {
   const output = await run(sourceOf([line], { sourceDomain }), [], testDeps({ config, clef }))
   expect(EngineOutput.parse(output)).toEqual(output)
-  return { output, part: output.lines[0]!.parts[0]! }
+  const flags = output.flags.filter((f) => ['implausible_amount', 'no_conversion'].includes(f.code))
+  return { output, flags, part: output.lines[0]!.parts[0]! }
 }
 
 const grams = (min: number, max = min) => ({ dimension: 'mass', unit: 'g', min, max })
@@ -50,11 +53,7 @@ describe('canonical measure from unit facts', () => {
     ['a bracketed pack size', '1 tin (400g) butter beans', grams(400)],
     ['a two-measure expression in one dimension', '1 cup + 2 tbsp milk', millilitres(280)],
     // UK cup 250 ml, tablespoon 15 ml: the least is 500 - 60, the most 750 - 30.
-    [
-      'a minus expression of two ranges',
-      '2-3 cups minus 2-4 tbsp flour',
-      millilitres(440, 720),
-    ],
+    ['a minus expression of two ranges', '2-3 cups minus 2-4 tbsp flour', millilitres(440, 720)],
   ])('converts %s', async (_name, line, canonical) => {
     expect((await runOn(line)).part.canonical).toEqual({ source: 'derived', value: canonical })
   })
@@ -83,9 +82,15 @@ describe('canonical measure from unit facts', () => {
     // Tap water is not an ingredient: stage 7 and the plausibility check skip it.
     ['a not-an-ingredient line', '6 l water'],
   ])('leaves %s unknown, with no flag', async (_name, line) => {
-    const { output, part } = await runOn(line)
+    const { flags, part } = await runOn(line)
     expect(part.canonical).toEqual({ source: null, value: null })
-    expect(output.flags.filter((f) => f.code !== 'arithmetic_quantity')).toEqual([])
+    expect(flags).toEqual([])
+  })
+
+  it('raises no flag at all for a not-an-ingredient line over the limits', async () => {
+    const { output, part } = await runOn('6 l water')
+    expect(part.canonical).toEqual({ source: null, value: null })
+    expect(output.flags).toEqual([])
   })
 
   it('leaves an ambiguous unit unknown while the unit system is unknown', async () => {
@@ -107,19 +112,19 @@ describe('implausible amounts', () => {
     ['over 5 kg', '6kg floury potatoes', grams(6000)],
     ['over 5 l', '3 x 2l bottles lemonade', millilitres(6000)],
   ])('flags a canonical amount %s', async (_name, line, canonical) => {
-    const { output } = await runOn(line)
-    expect(output.flags).toEqual([implausible(canonical)])
+    const { flags } = await runOn(line)
+    expect(flags).toEqual([implausible(canonical)])
   })
 
   it('does not flag the limits themselves', async () => {
-    expect((await runOn('5kg floury potatoes')).output.flags).toEqual([])
-    expect((await runOn('5 l chicken stock')).output.flags).toEqual([])
+    expect((await runOn('5kg floury potatoes')).flags).toEqual([])
+    expect((await runOn('5 l chicken stock')).flags).toEqual([])
   })
 
   it('flags a zero amount, with or without a canonical amount', async () => {
-    expect((await runOn('0g sugar')).output.flags).toEqual([implausible(grams(0))])
-    const { output, part } = await runOn('0 eggs')
-    expect(output.flags).toEqual([implausible(part.quantity.value)])
+    expect((await runOn('0g sugar')).flags).toEqual([implausible(grams(0))])
+    const { flags, part } = await runOn('0 eggs')
+    expect(flags).toEqual([implausible(part.quantity.value)])
   })
 
   it('reads its limits from configuration', async () => {
@@ -127,7 +132,7 @@ describe('implausible amounts', () => {
       ...defaultConfig,
       plausibility: { maxGrams: 10000, maxMillilitres: 5000, flagZero: false },
     }
-    expect((await runOn('6kg floury potatoes', 'bbcgoodfood.com', config)).output.flags).toEqual([])
-    expect((await runOn('0g sugar', 'bbcgoodfood.com', config)).output.flags).toEqual([])
+    expect((await runOn('6kg floury potatoes', 'bbcgoodfood.com', config)).flags).toEqual([])
+    expect((await runOn('0g sugar', 'bbcgoodfood.com', config)).flags).toEqual([])
   })
 })

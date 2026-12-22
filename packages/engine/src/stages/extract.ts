@@ -32,7 +32,8 @@ export interface Reading extends Extracted {
 }
 
 /**
- * The rule rung for quantity and unit. Reads the line's main measure from the
+ * The rule rung for quantity and unit, with a size proposal for Clef's labels
+ * to confirm. Reads the line's main measure from the
  * text before its first comma, bracketed asides left out, when it has a shape
  * the rules know. Returns null to leave both fields to Clef when it does not:
  * a vague amount ("a few"), a number the rules did not account for, or a

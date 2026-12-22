@@ -7,7 +7,7 @@ import {
   type ClefRequest,
   type EngineConfig,
 } from './index.ts'
-import { sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, testDeps } from './testing.ts'
 
 // Stage 4, Extract: quantity and unit by rule (docs/spec/engine-pipeline.md
 // section 3). Clef is down here, so what is decided was decided by rule.
@@ -85,35 +85,54 @@ describe('extract: quantity and unit by rule', () => {
     expect(part.unit).toMatchObject({ source: 'rule', value: { id: 'dash', text: 'Dash' } })
   })
 
+  // The size is a proposal Clef's labels confirm, so these lines run with a Clef that agrees.
   it('keeps a count of packs as quantity and pack unit, with the pack size apart', async () => {
-    const part = await partOf('2 x 400g cans chickpeas, drained and rinsed')
+    const line = '2 x 400g cans chickpeas, drained and rinsed'
+    const fields = { size: '400g', ingredient: 'chickpeas', prep: 'drained and rinsed' }
+    // The comma and "and" are split points, so Clef is asked the structure too.
+    const compound = {
+      choice: 'single',
+      probabilities: { single: 1, compound: 0, alternatives: 0 },
+    }
+    const answers = { kind: quantified, compound, ...extractAnswers(line, fields) }
+    const { output, part } = await runWith(line, answers)
     expect(part.quantity).toMatchObject({ source: 'rule', value: { text: '2', min: 2 } })
     expect(part.unit).toEqual({
       source: 'rule',
       value: { id: 'can', text: 'cans', span: [9, 13], modifier: null },
     })
     expect(part.size).toMatchObject({
-      source: 'rule',
+      source: 'model',
       value: { text: '400g', pack: { text: '400g', span: [4, 8], min: 400, max: 400, unit: 'g' } },
     })
+    // Structure is review-first; nothing in Extract is flagged.
+    expect(output.flags.map((f) => f.code)).toEqual(['review_first'])
   })
 
   it('reads a pack size with no count ("400g can") as no quantity, the pack unit and its size', async () => {
-    const part = await partOf('400g can cherry tomatoes')
+    const line = '400g can cherry tomatoes'
+    const fields = { size: '400g', ingredient: 'cherry tomatoes' }
+    const { part } = await runWith(line, { kind: quantified, ...extractAnswers(line, fields) })
     expect(part.quantity).toEqual({ source: 'rule', value: null })
     expect(part.unit).toMatchObject({ source: 'rule', value: { id: 'can', text: 'can' } })
     expect(part.size).toMatchObject({
-      source: 'rule',
+      source: 'model',
       value: { pack: { text: '400g', min: 400, unit: 'g' } },
     })
   })
 
   it('reads a bracketed measure right after a pack unit ("1 tin (400g)") as the pack size', async () => {
-    const part = await partOf('1 tin (400g) butter beans')
+    const line = '1 tin (400g) butter beans'
+    const fields = { size: '400g', ingredient: 'butter beans' }
+    const { output, part } = await runWith(line, {
+      kind: quantified,
+      ...extractAnswers(line, fields),
+    })
+    expect(output.flags).toEqual([])
     expect(part.quantity).toMatchObject({ source: 'rule', value: { text: '1', min: 1 } })
     expect(part.unit).toMatchObject({ source: 'rule', value: { id: 'tin', text: 'tin' } })
     expect(part.size).toMatchObject({
-      source: 'rule',
+      source: 'model',
       value: {
         text: '400g',
         span: [7, 11],
@@ -210,12 +229,13 @@ async function runWith(line: string, answers: Record<string, unknown>, config = 
 
 describe('extract: two-measure arithmetic', () => {
   it.each([
-    ['plus', '1 cup + 2 tbsp milk', '2 tbsp', 2, 'tbsp'],
-    ['minus', '2 cups minus 2 tablespoons flour', '2 tablespoons', 2, 'tbsp'],
+    ['plus', '1 cup + 2 tbsp milk', '2 tbsp', 2, 'tbsp', 'milk'],
+    ['minus', '2 cups minus 2 tablespoons flour', '2 tablespoons', 2, 'tbsp', 'flour'],
   ])(
     'keeps a %s expression of two measures and flags it',
-    async (operator, line, text, min, unit) => {
-      const { output, part } = await runWith(line, { kind: quantified })
+    async (operator, line, text, min, unit, ingredient) => {
+      const answers = { kind: quantified, ...extractAnswers(line, { ingredient }) }
+      const { output, part } = await runWith(line, answers)
 
       expect(part.quantity).toMatchObject({
         source: 'rule',
@@ -319,12 +339,17 @@ describe('extract: Clef token labels for lines the rules leave open', () => {
     )
   })
 
-  it('does not flag rule-read quantities under review-first', async () => {
+  it('does not flag rule-read numbers under review-first, but flags the words Clef confirmed', async () => {
     const config = withExtract({ mode: 'review-first', gate: 0.6 })
-    const { output, part } = await runWith('200g basmati rice', { kind: quantified }, config)
+    const line = '200g basmati rice'
+    const answers = { kind: quantified, ...extractAnswers(line, { ingredient: 'basmati rice' }) }
+    const { output, part } = await runWith(line, answers, config)
 
+    expect(output.runStatus).toBe('complete')
     expect(part.quantity.source).toBe('rule')
-    expect(output.flags).toEqual([])
+    expect(output.flags.map((f) => [f.target.scope === 'line' && f.target.field, f.code])).toEqual(
+      ['size', 'ingredient', 'prep', 'note'].map((field) => [field, 'review_first']),
+    )
   })
 
   it('flags a quantity label that does not parse as a number, and leaves the value unknown', async () => {

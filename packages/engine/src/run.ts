@@ -72,9 +72,9 @@ interface Draft {
   role: Settled<Role> | null
   split: Settled<Split> | null
   kind: Settled<LineKind> | null
-  /** Quantity, unit and size as the rules read them, or null to leave them to Clef. */
+  /** Quantity and unit as the rules read them, and their size proposal, or null to leave them to Clef. */
   measure: Reading | null
-  /** Ingredient, prep, note and the optional mark as the rules read them, or null for Clef. */
+  /** The optional mark as the rules read it, and their ingredient, prep and note proposals, or null. */
   words: Words | null
   /** Clef question ids this line still needs, in request order. */
   ask: LineQuestion[]
@@ -199,14 +199,7 @@ export async function run(
         split,
         parts:
           kind && measure
-            ? [
-                partOf(
-                  0,
-                  kind,
-                  measure,
-                  skipsCanonical ? unknownDecision : canonicalFor(measure),
-                ),
-              ]
+            ? [partOf(0, kind, measure, skipsCanonical ? unknownDecision : canonicalFor(measure))]
             : [],
       },
       flags: lineFlags,
@@ -234,73 +227,55 @@ export async function run(
       return value ? { source: 'derived', value } : unknownDecision
     }
 
-    /** Every Extract field: the rules' reading, else Clef's token labels, else unknown. */
+    /**
+     * Every Extract field. The rules settle the numbers (quantity, unit) and
+     * the optional mark. Size, ingredient, prep and note come from Clef's token
+     * labels: where the rules proposed a reading, the labels confirm it, and it
+     * is applied under the gate like any Clef decision (flagged when the labels
+     * disagree). Without labels (Clef not asked or down) those four are unknown.
+     */
     function extractMeasure(draft: Draft, labels: TokenAnswers | undefined): PartMeasure {
+      const read = labels && fromLabels(labels)
+      // In field order, so the flags are too.
+      let quantity: Decided<Quantity | null> = unknownDecision
+      let unit: Decided<Unit | null> = unknownDecision
       if (draft.measure) {
-        const { quantity, unit, size } = draft.measure
-        if (quantity?.arithmetic) {
+        quantity = { source: 'rule', value: draft.measure.quantity }
+        unit = { source: 'rule', value: draft.measure.unit }
+        if (draft.measure.quantity?.arithmetic) {
           lineFlags.push({
             target: target('quantity'),
             code: 'arithmetic_quantity',
             severity: 'info',
-            answer: quantity,
+            answer: draft.measure.quantity,
             alternatives: [],
           })
         }
-        return {
-          quantity: { source: 'rule', value: quantity },
-          unit: { source: 'rule', value: unit },
-          size: { source: 'rule', value: size },
-          ...extractWords(draft.words, labels),
-        }
+      } else if (read) {
+        quantity = read.decide(read.quantity, 'quantity')
+        unit = read.decide(read.unit, 'unit')
       }
-      if (!labels) {
-        const words = extractWords(draft.words, labels)
-        return { quantity: unknownDecision, unit: unknownDecision, size: unknownDecision, ...words }
-      }
-      const { rules } = config
-      const { decide, values } = fromLabels(labels)
-      // In field order, so the flags are too.
-      const quantity = decide(
-        quantityFromLabels(draft.original, labels.tokens, values, rules.extract),
-        'quantity',
-      )
-      const unit = decide(
-        unitFromLabels(draft.original, labels.tokens, values, rules.extract),
-        'unit',
-      )
-      const size = decide(
-        { value: sizeFromLabels(draft.original, labels.tokens, values, rules.extract) },
-        'size',
-      )
-      return { quantity, unit, size, ...extractWords(draft.words, labels) }
-    }
-
-    /** Ingredient, prep, note and the optional mark: the rules' reading, else Clef's labels. */
-    function extractWords(words: Words | null, labels: TokenAnswers | undefined): PartWords {
-      if (words) {
+      if (!read) {
         return {
-          ingredient: { source: 'rule', value: words.ingredient },
-          prep: { source: 'rule', value: words.prep },
-          note: { source: 'rule', value: words.note },
-          optional: { source: 'rule', value: words.optional },
-        }
-      }
-      if (!labels) {
-        return {
+          quantity,
+          unit,
+          size: unknownDecision,
           ingredient: unknownDecision,
           prep: unknownDecision,
           note: unknownDecision,
-          optional: unknownDecision,
+          optional: draft.words ? { source: 'rule', value: draft.words.optional } : unknownDecision,
         }
       }
-      const { decide, values } = fromLabels(labels)
-      const text = (label: 'ingredient' | 'prep' | 'note') =>
-        decide({ value: textFromLabels(draft.original, labels.tokens, values, label) }, label)
+      const { words } = draft
+      const size = draft.measure
+        ? read.confirm(draft.measure.size, read.size, 'size')
+        : read.decide(read.size, 'size')
+      const text = (field: 'ingredient' | 'prep' | 'note') =>
+        words ? read.confirm(words[field], read[field], field) : read.decide(read[field], field)
       const ingredient = text('ingredient')
       // The span pick cross-checks the ingredient labels: a disagreement flags.
       const pick = labels.span.answer === 'none' ? null : labels.span.answer
-      if (pick !== (ingredient.value?.text ?? null)) {
+      if (pick !== (read.ingredient.value?.text ?? null)) {
         lineFlags.push({
           target: target('ingredient'),
           code: 'extract_disagreement',
@@ -313,26 +288,35 @@ export async function run(
       const note = text('note')
       const optionalWords = config.rules.extract.optionalWords
       return {
+        quantity,
+        unit,
+        size,
         ingredient,
         prep,
         note,
-        // A note matching "optional" sets the mark, here from Clef's note label.
-        optional:
-          note.source === null
-            ? unknownDecision
-            : {
-                source: 'derived',
-                value: (note.value?.text.toLowerCase().split(/[^\p{L}]+/u) ?? []).some((w) =>
-                  optionalWords.includes(w),
-                ),
-              },
+        // A note matching "optional" sets the mark: the rules', else from Clef's note label.
+        optional: words
+          ? { source: 'rule', value: words.optional }
+          : {
+              source: 'derived',
+              value: (note.value?.text.toLowerCase().split(/[^\p{L}]+/u) ?? []).some((w) =>
+                optionalWords.includes(w),
+              ),
+            },
       }
     }
 
-    /** Clef's token labels as field decisions, gated on the lowest token confidence on the line. */
+    /**
+     * Clef's token labels read as each Extract field, gated on the lowest token
+     * confidence on the line. `decide` applies a field read from the labels;
+     * `confirm` applies the rules' proposal, which the labels must agree with.
+     */
     function fromLabels(labels: TokenAnswers) {
       const confidence = Math.min(...labels.decisions.map((d) => d.confidence))
       const values = labels.decisions.map((d) => d.value)
+      const { tokens } = labels
+      const line = draft.original
+      const rules = config.rules.extract
       const decide = <T>(read: FromLabels<T>, field: string): Decided<T | null> => {
         const value = 'failed' in read ? null : read.value
         const decided: ModelDecision<T | null> = {
@@ -357,9 +341,52 @@ export async function run(
         if (flag) lineFlags.push(flag)
         return decided
       }
-      return { decide, values }
+      const confirm = <T extends TextField>(
+        proposal: T | null,
+        read: { value: T | null },
+        field: string,
+      ): Decided<T | null> => {
+        const decided: ModelDecision<T | null> = {
+          source: 'model',
+          value: proposal,
+          answer: read.value,
+          confidence,
+          alternatives: [],
+        }
+        // The labels disagree: the rules' reading stays, flagged with Clef's.
+        if (!sameWords(proposal, read.value)) {
+          lineFlags.push({
+            target: target(field),
+            code: 'extract_disagreement',
+            severity: 'check',
+            answer: read.value,
+            alternatives: [],
+          })
+          return decided
+        }
+        const flag = reviewFlag(decided, config.questions.extract, target(field))
+        if (flag) lineFlags.push(flag)
+        return decided
+      }
+      return {
+        decide,
+        confirm,
+        quantity: quantityFromLabels(line, tokens, values, rules),
+        unit: unitFromLabels(line, tokens, values, rules),
+        size: { value: sizeFromLabels(line, tokens, values, rules) },
+        ingredient: { value: textFromLabels(line, tokens, values, 'ingredient') },
+        prep: { value: textFromLabels(line, tokens, values, 'prep') },
+        note: { value: textFromLabels(line, tokens, values, 'note') },
+      }
     }
   }
+}
+
+/** Two readings of a field name the same words, case, spaces and punctuation aside ("(240ml)" and "240ml"). */
+function sameWords(a: TextField | null, b: TextField | null): boolean {
+  const words = (field: TextField | null) =>
+    field && field.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  return words(a) === words(b)
 }
 
 interface PartWords {
@@ -450,9 +477,8 @@ function draftLine(
   if (!role) ask.push('role')
   if (mayBeIngredientLine && !split) ask.push('compound')
   if (mayBeIngredientLine && !kind) ask.push('kind')
-  if (mayBeIngredientLine && kind?.value !== 'not_ingredient' && !(measure && words)) {
-    ask.push('extract')
-  }
+  // Clef's token labels decide or confirm the words of every line that may be an ingredient.
+  if (mayBeIngredientLine && kind?.value !== 'not_ingredient') ask.push('extract')
   return { index, original: line.text, normalised, role, split, kind, measure, words, ask }
 }
 

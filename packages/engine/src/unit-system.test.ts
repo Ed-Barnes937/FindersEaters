@@ -7,7 +7,7 @@ import {
   type ClefRequest,
   type EngineConfig,
 } from './index.ts'
-import { sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, testDeps } from './testing.ts'
 
 // Stage 6, the recipe's unit system (docs/spec/engine-pipeline.md section 3,
 // docs/spec/v0.1.md section 17.4): the source-domain table, else Clef for an
@@ -18,7 +18,11 @@ const kindAnswer = {
   probabilities: { quantified: 1, unquantified: 0, not_ingredient: 0 },
 }
 
-/** A fake Clef: the unit system question gets `system`, every line gets `kindAnswer`. */
+/**
+ * A fake Clef: the unit system question gets `system`, every line gets
+ * `kindAnswer` and every token labelled filler. Only recipe-level flags are
+ * looked at here.
+ */
 function clefAnswering(system: Record<string, number>) {
   const requests: ClefRequest[] = []
   const choice = Object.entries(system).sort((a, b) => b[1] - a[1])[0]?.[0]
@@ -28,7 +32,10 @@ function clefAnswering(system: Record<string, number>) {
       if ('unit_system' in request.questions) {
         return Promise.resolve({ unit_system: { choice, probabilities: system } })
       }
-      return Promise.resolve({ kind: kindAnswer })
+      return Promise.resolve({
+        kind: kindAnswer,
+        ...extractAnswers(request.state['line'] as string),
+      })
     },
   }
   return { client, requests }
@@ -46,7 +53,7 @@ async function runOn(
     testDeps({ config, ...(clef && { clef }) }),
   )
   expect(EngineOutput.parse(output)).toEqual(output)
-  return output
+  return { ...output, flags: output.flags.filter((f) => f.target.scope === 'recipe') }
 }
 
 describe('unit system: the source-domain table', () => {
@@ -111,7 +118,12 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
   })
 
   it('asks about the first cup or pint line before an earlier tablespoon line', async () => {
-    const clef = clefAnswering({ us_customary: 1, uk_imperial: 0, metric_cup: 0, not_applicable: 0 })
+    const clef = clefAnswering({
+      us_customary: 1,
+      uk_imperial: 0,
+      metric_cup: 0,
+      not_applicable: 0,
+    })
     await runOn(['1 tbsp oil', '2 cups flour'], null, clef.client)
 
     const asked = clef.requests.find((r) => 'unit_system' in r.questions)!

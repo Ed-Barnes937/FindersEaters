@@ -19,7 +19,8 @@ export interface Words {
 type Piece = [number, number]
 
 /**
- * The rule rung for the line's words, once the rules have read its measure.
+ * The rules' proposal for the line's words, once they have read its measure;
+ * Clef's token labels confirm it before it applies silently (run.ts).
  * The rest of the head (the text before the first comma) is the ingredient,
  * after a part-used lead ("Juice of"), a filler "of" and a prep run that
  * starts with an adverb ("freshly ground"). Each clause after the first comma

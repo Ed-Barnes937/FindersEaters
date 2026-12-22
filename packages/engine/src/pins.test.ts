@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lineHash, run, type ClefClient, type ClefRequest, type Pin } from './index.ts'
-import { sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, testDeps } from './testing.ts'
 
 const LINE = 'Salt and pepper'
 
@@ -16,6 +16,7 @@ function recordingClef() {
           choice: 'quantified',
           probabilities: { quantified: 1, unquantified: 0, not_ingredient: 0 },
         },
+        ...extractAnswers(LINE, { ingredient: 'Salt and pepper' }),
       })
     },
   }
@@ -37,7 +38,7 @@ function linePin(field: string, value: unknown, overrides: Partial<LinePin> = {}
 }
 
 describe('pins', () => {
-  it('decide their field before rule and Clef, unflagged, and Clef is not asked about them', async () => {
+  it('decide their field before rule and Clef, unflagged, and Clef is asked only the token labels', async () => {
     const clef = recordingClef()
     const pins = [
       linePin('role', 'ingredient'),
@@ -50,7 +51,8 @@ describe('pins', () => {
     expect(line.role).toEqual({ source: 'correction', value: 'ingredient' })
     expect(line.split).toEqual({ source: 'correction', value: 'compound' })
     expect(line.parts[0]?.kind).toEqual({ source: 'correction', value: 'unquantified' })
-    expect(clef.requests).toEqual([])
+    const asked = Object.keys(clef.requests[0]?.questions ?? {})
+    expect(asked.filter((id) => !id.startsWith('tok_') && id !== 'ingredient_span')).toEqual([])
     expect(output.flags).toEqual([])
   })
 
@@ -84,7 +86,7 @@ describe('pins', () => {
     })
   })
 
-  it('for a stage not built yet are neither applied nor orphaned', async () => {
+  it('for a field not read from pins yet are neither applied nor orphaned', async () => {
     const output = await run(
       sourceOf([LINE]),
       [linePin('quantity', { min: 1, max: 1 }), { scope: 'recipe', field: 'servings', value: 4 }],

@@ -1,14 +1,47 @@
 import { describe, expect, it } from 'vitest'
 import { EngineOutput, run, type ClefClient, type ClefRequest } from './index.ts'
-import { sourceOf, testDeps } from './testing.ts'
+import { choiceAnswer, extractAnswers, sourceOf, testDeps } from './testing.ts'
 
-// Stage 4, Extract: size, ingredient, prep, note and the optional mark by rule
-// (docs/spec/engine-pipeline.md section 3). Clef is down here, so what is
-// decided was decided by rule. Expected spans follow the golden labels.
-async function partOf(line: string) {
-  const output = await run(sourceOf([line]), [], testDeps())
+// Stage 4, Extract: size, ingredient, prep, note and the optional mark
+// (docs/spec/engine-pipeline.md section 3). The rules propose the words of the
+// line and Clef's token labels confirm them under the 0.6 gate. Expected spans
+// follow the golden labels.
+
+type Fields = Parameters<typeof extractAnswers>[1]
+const WORD_FIELDS = ['size', 'ingredient', 'prep', 'note']
+
+/**
+ * Runs one line with a fake Clef whose token labels give `fields` at
+ * probability `p`, every other question it is asked answered.
+ */
+async function runLabelled(line: string, fields: Fields = {}, p = 1) {
+  const requests: ClefRequest[] = []
+  const clef: ClefClient = {
+    ask: (request) => {
+      requests.push(request)
+      return Promise.resolve({
+        role: choiceAnswer('ingredient', ['header', 'ingredient', 'note']),
+        compound: choiceAnswer('single', ['single', 'compound', 'alternatives']),
+        kind: choiceAnswer('quantified', ['quantified', 'unquantified', 'not_ingredient']),
+        ...extractAnswers(line, fields, p),
+      })
+    },
+  }
+  // A UK site, so the unit system is the domain table's.
+  const source = sourceOf([line], { sourceDomain: 'bbcgoodfood.com' })
+  const output = await run(source, [], testDeps({ clef }))
   expect(EngineOutput.parse(output)).toEqual(output)
-  return output.lines[0]!.parts[0]!
+  const fieldOf = (f: (typeof output.flags)[number]) =>
+    f.target.scope === 'line' ? f.target.field : null
+  const extractFlags = output.flags.filter((f) => WORD_FIELDS.includes(fieldOf(f) ?? ''))
+  return { output, part: output.lines[0]!.parts[0]!, requests, extractFlags }
+}
+
+/** The line's part when Clef's labels agree with the expected `fields`. */
+async function partOf(line: string, fields: Fields = {}) {
+  const { part, extractFlags } = await runLabelled(line, fields)
+  expect(extractFlags).toEqual([])
+  return part
 }
 
 const textOf = (decided: { value: unknown }) =>
@@ -19,15 +52,12 @@ const textOf = (decided: { value: unknown }) =>
 describe('extract: words of the line by rule', () => {
   it('keeps each field with its original span', async () => {
     const line = '2 red onions, finely chopped'
-    const part = await partOf(line)
+    const part = await partOf(line, { ingredient: 'red onions', prep: 'finely chopped' })
 
-    expect(part.ingredient).toEqual({
-      source: 'rule',
-      value: { text: 'red onions', span: [2, 12] },
-    })
-    expect(part.prep).toEqual({ source: 'rule', value: { text: 'finely chopped', span: [14, 28] } })
-    expect(part.note).toEqual({ source: 'rule', value: null })
-    expect(part.size).toEqual({ source: 'rule', value: null })
+    expect(part.ingredient).toMatchObject({ value: { text: 'red onions', span: [2, 12] } })
+    expect(part.prep).toMatchObject({ value: { text: 'finely chopped', span: [14, 28] } })
+    expect(part.note).toMatchObject({ value: null })
+    expect(part.size).toMatchObject({ value: null })
     expect(part.optional).toEqual({ source: 'rule', value: false })
   })
 
@@ -42,7 +72,7 @@ describe('extract: words of the line by rule', () => {
       '(about 200g)',
     ],
     ['salt, to taste', null, 'salt', null, 'to taste'],
-    ['a splash of water', null, 'water', null, null],
+    ['a splash of milk', null, 'milk', null, null],
     ['1½ tsp ground cumin', null, 'ground cumin', null, null],
     ['2-3 fat garlic cloves, crushed', 'fat', 'garlic cloves', 'crushed', null],
     [
@@ -92,22 +122,18 @@ describe('extract: words of the line by rule', () => {
     // A bracketed pack size is the size, not a note.
     ['1 tin (400g) butter beans', '400g', 'butter beans', null, null],
   ])('reads "%s"', async (line, size, ingredient, prep, note) => {
-    const part = await partOf(line)
+    const part = await partOf(line, { size, ingredient, prep, note })
 
     expect(textOf(part.size)).toBe(size)
     expect(textOf(part.ingredient)).toBe(ingredient)
     expect(textOf(part.prep)).toBe(prep)
     expect(textOf(part.note)).toBe(note)
-    for (const field of [part.size, part.ingredient, part.prep, part.note]) {
-      expect(field.source).toBe('rule')
-    }
   })
 
   it('keeps a stated pack size on the size field, with its measure', async () => {
-    const part = await partOf('2 x 400g cans chickpeas')
+    const part = await partOf('2 x 400g cans chickpeas', { size: '400g', ingredient: 'chickpeas' })
 
-    expect(part.size).toEqual({
-      source: 'rule',
+    expect(part.size).toMatchObject({
       value: {
         text: '400g',
         span: [4, 8],
@@ -122,7 +148,8 @@ describe('extract: words of the line by rule', () => {
     ['a note after a comma', '2 tsp chilli flakes, optional'],
     ['a longer note', '1 tsp sugar, optional, to balance'],
   ])('marks a line optional from %s', async (_name, line) => {
-    expect((await partOf(line)).optional).toEqual({ source: 'rule', value: true })
+    const { part } = await runLabelled(line)
+    expect(part.optional).toEqual({ source: 'rule', value: true })
   })
 
   it('leaves the words to Clef when a clause has a shape the rules do not know', async () => {
@@ -145,6 +172,80 @@ describe('extract: words of the line by rule', () => {
     expect(part.quantity.source).toBe('rule')
     expect(part.prep).toEqual({ source: null, value: null })
     expect(part.ingredient).toEqual({ source: null, value: null })
+  })
+})
+
+describe("extract: Clef's token labels confirm the rules' words", () => {
+  const LINE = '2 red onions, finely chopped'
+  const AGREED = { ingredient: 'red onions', prep: 'finely chopped' }
+  const target = (field: string) => ({ scope: 'line', lineIndex: 0, partIndex: 0, field })
+
+  it('sends a line the rules read whole for token labels and the span pick', async () => {
+    const { requests } = await runLabelled(LINE, AGREED)
+
+    expect(Object.keys(requests[0]!.questions)).toEqual(
+      expect.arrayContaining(['tok_0', 'tok_1', 'tok_2', 'tok_4', 'tok_5', 'ingredient_span']),
+    )
+  })
+
+  it('applies the words silently when the labels agree at or above the 0.6 gate', async () => {
+    // Jev normalised over 7 labels: (0.7 - 1/7) / (1 - 1/7) = 0.65.
+    const { part, extractFlags } = await runLabelled(LINE, AGREED, 0.7)
+
+    expect(part.ingredient).toEqual({
+      source: 'model',
+      value: { text: 'red onions', span: [2, 12] },
+      answer: { text: 'red onions', span: [2, 12] },
+      confidence: expect.closeTo(0.65, 5) as unknown,
+      alternatives: [],
+    })
+    expect(extractFlags).toEqual([])
+    // The numbers stay the rules'.
+    expect(part.quantity.source).toBe('rule')
+  })
+
+  it('applies the words and flags each low_confidence when the labels agree below the gate', async () => {
+    const { part, extractFlags } = await runLabelled(LINE, AGREED, 0.6)
+
+    expect(part.prep).toMatchObject({ source: 'model', value: { text: 'finely chopped' } })
+    expect(extractFlags.map((f) => [f.target, f.code, f.severity])).toEqual(
+      WORD_FIELDS.map((field) => [target(field), 'low_confidence', 'check']),
+    )
+  })
+
+  it("keeps the rules' word and flags extract_disagreement, with Clef's reading, when a label disagrees", async () => {
+    const { part, extractFlags } = await runLabelled(LINE, {
+      ingredient: 'onions',
+      prep: 'finely chopped',
+    })
+
+    expect(part.ingredient).toMatchObject({
+      source: 'model',
+      value: { text: 'red onions', span: [2, 12] },
+      answer: { text: 'onions', span: [6, 12] },
+    })
+    expect(extractFlags).toEqual([
+      {
+        target: target('ingredient'),
+        code: 'extract_disagreement',
+        severity: 'check',
+        answer: { text: 'onions', span: [6, 12] },
+        alternatives: [],
+      },
+    ])
+  })
+
+  it("leaves the words unknown, and the numbers and optional mark the rules', while Clef is down", async () => {
+    const output = await run(sourceOf(['1 tbsp capers (optional)']), [], testDeps())
+
+    expect(output.runStatus).toBe('partial')
+    const part = output.lines[0]!.parts[0]!
+    expect(part.quantity.source).toBe('rule')
+    expect(part.unit.source).toBe('rule')
+    expect(part.optional).toEqual({ source: 'rule', value: true })
+    for (const field of [part.size, part.ingredient, part.prep, part.note]) {
+      expect(field).toEqual({ source: null, value: null })
+    }
   })
 })
 
