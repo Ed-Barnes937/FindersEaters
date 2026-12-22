@@ -76,11 +76,12 @@ it('links an opaque 180 px apple-touch-icon for the iPhone home screen', () => {
 
 it('links an SVG favicon with a 32 px fallback, each the type it declares', () => {
   const icons = links('icon')
-  expect(icons.map((l) => l.type).sort()).toEqual(['image/svg+xml', 'image/x-icon'])
+  expect(icons).toHaveLength(2)
   const svg = icons.find((l) => l.type === 'image/svg+xml')!
   expect(publicFile(svg.href!).toString('utf8')).toMatch(/^<svg [^>]*viewBox="0 0 \d+ \d+"/)
-  const ico = icons.find((l) => l.type === 'image/x-icon')!
-  expect(ico.sizes).toBe('32x32')
+  // No type on the ICO link: browsers disagree on its name, and all read it.
+  const ico = icons.find((l) => l.href === '/favicon.ico')!
+  expect(ico).toEqual({ rel: 'icon', href: '/favicon.ico', sizes: '32x32' })
   expect(readIcon(publicFile(ico.href!))).toMatchObject({
     type: 'image/x-icon',
     width: 32,
