@@ -158,7 +158,7 @@ p { margin: 0; }
 .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .what .t { font: var(--type-body); font-weight: 700; }
 .what .m { font: var(--type-body-sm); color: var(--color-text-muted); }
-.item .rm { margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0; color: var(--color-text-muted); }
+.item .rm { flex: none; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0; color: var(--color-text-muted); }
 .item-ctl { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 /* Day chip and stepper look 36 px tall; their tap areas are stretched to the 44 px minimum */
 .daychip { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-height: calc(var(--target-min) - var(--space-2)); padding: 0 var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: var(--type-body-sm); font-weight: 700; white-space: nowrap; }
@@ -166,6 +166,8 @@ p { margin: 0; }
 .daychip svg { width: 16px; height: 16px; }
 .daychip[aria-expanded="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
 .daychip::after, .stepper button::after, .chip::after { content: ""; position: absolute; left: 0; right: 0; top: calc(-1 * var(--space-1)); bottom: calc(-1 * var(--space-1)); }
+/* The stepper's 1 px border leaves its buttons 34 px tall, so they reach 1 px further each way */
+.stepper button::after { top: calc(-1 * var(--space-1) - 1px); bottom: calc(-1 * var(--space-1) - 1px); }
 .stepper { display: inline-flex; align-items: center; height: calc(var(--target-min) - var(--space-2)); border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-surface); }
 .stepper button { position: relative; width: var(--target-min); height: 100%; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; padding: 0; color: var(--color-text); border-radius: var(--radius-pill); }
 .stepper button svg { width: 18px; height: 18px; }
@@ -226,9 +228,10 @@ p { margin: 0; }
 .msg h2 { margin: 0; font: var(--type-heading); }
 .msg p { text-wrap: balance; }
 
-/* Bottom dock: toast above the footer and the tabs */
+/* Bottom dock: toast above the footer and the tabs. The toast takes its own row in the dock,
+   so it never covers the content above it (the inline note, the last card, the suggest bar). */
 .dock { margin-top: auto; position: relative; padding-top: var(--space-5); }
-.toast { position: absolute; left: var(--space-4); right: var(--space-4); bottom: calc(100% - var(--space-5) + var(--space-3)); z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); min-height: 52px; background: var(--color-surface-raised); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--elevation-2); font: var(--type-body-sm); }
+.toast { margin: 0 var(--space-4) var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); min-height: 52px; background: var(--color-surface-raised); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--elevation-2); font: var(--type-body-sm); }
 .toast .link-btn { flex: none; padding: 0 var(--space-3); }
 .foot { display: flex; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); background: var(--color-surface-raised); }
 .foot .btn-primary { flex: 1; }
@@ -268,6 +271,8 @@ p { margin: 0; }
 .track i { position: absolute; top: 0; bottom: 0; width: var(--w); border-radius: var(--radius-pill); }
 .for .track i { left: 50%; background: var(--color-reason-positive); }
 .against .track i { right: 50%; background: var(--color-reason-negative); }
+/* Nothing either way: the reason in words over an empty track, centred on the line */
+.bars li.none { text-align: center; }
 
 /* Fresh reason (zero contribution, "A first pick: nothing to match yet"): a neutral marker, not a plus */
 .reasons .zero { color: var(--color-text-muted); font-weight: 700; }
@@ -292,7 +297,8 @@ p { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip.on { background: var(--color-accent-subtle); border-color: var(--color-accent); color: var(--color-on-accent-subtle); }
 .field { display: flex; flex-direction: column; gap: var(--space-2); }
-.check { display: flex; gap: var(--space-3); align-items: flex-start; min-height: var(--target-min); }
+/* The whole Bring over row is the checkbox, not just its tick box */
+.check { display: flex; gap: var(--space-3); align-items: flex-start; width: 100%; min-height: var(--target-min); margin: 0; padding: 0; border: 0; background: none; text-align: left; }
 .check .box { flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: var(--color-accent); color: var(--color-on-accent); }
 .check .box svg { width: 18px; height: 18px; stroke-width: 2.5; }
 .check .txt { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -477,7 +483,7 @@ p { margin: 0; }
   <div data-t="t-plan-undated"></div>
   <div class="scrim"></div>
   <div class="sheet" role="dialog" aria-label="Why this?">
-    <div class="sheet-top"><div class="handle"></div><div class="sheet-head"><h2>Why Fennel, orange and chicken traybake?</h2><button class="link-btn">Close</button></div><p class="small muted">Longer bars count for more.</p></div>
+    <div class="sheet-top"><div class="handle"></div><div class="sheet-head"><h2>Why this?</h2><button class="link-btn">Close</button></div><p class="small"><b>Fennel, orange and chicken traybake</b></p><p class="small muted">Longer bars count for more.</p></div>
     <div class="sheet-body">
       <div class="axis" aria-hidden="true"><span>&larr; Against</span><span>For &rarr;</span></div>
       <ul class="bars">
@@ -485,6 +491,26 @@ p { margin: 0; }
         <li class="for" style="--w: 15%"><span>Easy</span><span class="track"><i></i></span></li>
         <li class="against" style="--w: 13%"><span>Had it 10 days ago</span><span class="track"><i></i></span></li>
         <li class="against" style="--w: 25%"><span>Another chicken dish</span><span class="track"><i></i></span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="screen fixed" data-state="why-this-first" data-group="Suggestions" data-name="Why this? Nothing either way" data-ref="planner-screen 3 (Why this?: when nothing pulled or pushed, it says so in words) and 7 (no anchors: A first pick: nothing to match yet); suggestion-scoring 5 (fresh reason, zero contribution); BRIEF 6.8 (with nothing either way it says so, A first pick: nothing to match yet). Opened from the Thai green curry card in First picks: an empty plan, so nothing pulled the recipe up or pushed it down. The centre line stays, with no bar either side, and the reason is said in words." hidden>
+  <div data-t="t-head"></div>
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <p class="muted">Nothing in the plan yet. Add a recipe you already want, or ask for suggestions.</p>
+    <div data-t="t-add"></div>
+  </section>
+  <div data-t="t-bar" data-v-count="3"></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Why this?">
+    <div class="sheet-top"><div class="handle"></div><div class="sheet-head"><h2>Why this?</h2><button class="link-btn">Close</button></div><p class="small"><b>Thai green curry</b></p></div>
+    <div class="sheet-body">
+      <div class="axis" aria-hidden="true"><span>&larr; Against</span><span>For &rarr;</span></div>
+      <ul class="bars">
+        <li class="none"><span>A first pick: nothing to match yet</span><span class="track"></span></li>
       </ul>
     </div>
   </div>
@@ -658,7 +684,7 @@ p { margin: 0; }
         <div class="chips"><button class="chip on" aria-pressed="true">This week</button><button class="chip" aria-pressed="false">Next 7 days</button><button class="chip" aria-pressed="false">Pick dates</button><button class="chip" aria-pressed="false">No dates</button></div>
         <span class="days-range">Mon 20 - Sun 26 Oct</span>
       </div>
-      <div class="check"><span class="box" role="checkbox" aria-checked="true" aria-labelledby="bring-n" tabindex="0"><svg class="i"><use href="#i-check"/></svg></span><span class="txt"><b id="bring-n">Bring over 2 recipes not cooked yet</b><span class="small muted">Shakshuka (Any day), Pasta e ceci (Any day). Their ticks come too, as &ldquo;Bought for last plan&rdquo;.</span></span></div>
+      <button type="button" class="check" role="checkbox" aria-checked="true" aria-labelledby="bring-n" aria-describedby="bring-d"><span class="box" aria-hidden="true"><svg class="i"><use href="#i-check"/></svg></span><span class="txt"><b id="bring-n">Bring over 2 recipes not cooked yet</b><span class="small muted" id="bring-d">Shakshuka (Any day), Pasta e ceci (Any day). Their ticks come too, as &ldquo;Bought for last plan&rdquo;.</span></span></button>
       <p class="small muted">Ticks on the shopping list start fresh.</p>
     </div>
     <div class="sheet-foot"><button class="btn btn-primary">Start new plan</button></div>
