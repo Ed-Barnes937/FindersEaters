@@ -110,9 +110,19 @@ export function snapshotFromArtifact(artifact: Artifact): KbSnapshot {
   // Name index: normalised name to the rows that carry it.
   const names = new Map<string, Artifact['names']>()
   for (const n of artifact.names) names.set(n.normalised, [...(names.get(n.normalised) ?? []), n])
+  // Stored names are also indexed under their singular forms, so a singular
+  // query finds a plural stored name ("lentil" -> "Lentils"). Consulted only
+  // when no stored name matches the form exactly.
+  const singularNames = new Map<string, Artifact['names']>()
+  for (const n of artifact.names) {
+    for (const form of nameForms(n.normalised).slice(1)) {
+      singularNames.set(form, [...(singularNames.get(form) ?? []), n])
+    }
+  }
   const lookupName = (text: string): NameCandidate[] => {
     for (const [index, form] of nameForms(text).entries()) {
-      const rows = names.get(form)
+      const exactRows = names.get(form)
+      const rows = exactRows ?? singularNames.get(form)
       if (!rows) continue
       const best = new Map<string, NameCandidate>()
       for (const r of rows) {
@@ -125,7 +135,7 @@ export function snapshotFromArtifact(artifact: Artifact): KbSnapshot {
             lang: r.lang,
             source: r.source,
             rank: r.rank,
-            form: index === 0 ? 'exact' : 'singular',
+            form: index === 0 && exactRows ? 'exact' : 'singular',
           })
         }
       }

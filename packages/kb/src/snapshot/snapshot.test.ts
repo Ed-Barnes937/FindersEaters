@@ -11,6 +11,12 @@ const own = {
   slug: chilli-flakes
   name: Chilli flakes
   parents: [vegetable]
+- key: lentils
+  slug: lentils
+  name: Lentils
+- key: brussels-sprouts
+  slug: brussels-sprouts
+  name: Brussels sprouts
 `,
   'dietary.yaml': `${ownFiles['dietary.yaml']}
 - ingredient: chicken-stock
@@ -54,6 +60,13 @@ describe('name index', () => {
     expect(kb.lookupName('onion powder')[0]!.form).toBe('exact')
     expect(kb.lookupName('yellow onions')[0]!.form).toBe('singular')
   })
+  it('finds a plural stored name from its singular query, after exact matches', () => {
+    expect(slugs('lentil')).toEqual(['lentils'])
+    expect(kb.lookupName('lentil')[0]!.form).toBe('singular')
+    expect(slugs('brussels sprout')).toEqual(['brussels-sprouts'])
+    expect(slugs('lentils')).toEqual(['lentils'])
+    expect(kb.lookupName('lentils')[0]!.form).toBe('exact')
+  })
   it('finds nothing for unknown text', () => {
     expect(kb.lookupName('unobtainium')).toEqual([])
     expect(kb.lookupName('   ')).toEqual([])
@@ -86,6 +99,13 @@ describe('ancestors', () => {
   it('answers is-a questions', () => {
     expect(kb.isA(id('cheddar'), id('cheese'))).toBe(true)
     expect(kb.isA(id('cheese'), id('cheddar'))).toBe(false)
+  })
+  it('agrees with ancestors() for every pair of ingredients', () => {
+    const ids = artifact.ingredients.map((i) => i.id)
+    for (const a of ids) {
+      const chain = new Set(kb.ancestors(a))
+      for (const b of ids) expect(kb.isA(a, b), `${a} isA ${b}`).toBe(chain.has(b))
+    }
   })
 })
 

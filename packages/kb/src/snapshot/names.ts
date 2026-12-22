@@ -9,8 +9,12 @@ function singulars(word: string): string[] {
   const out: string[] = []
   if (irregular[word]) out.push(irregular[word])
   if (word.length > 4 && word.endsWith('ies')) {
-    out.push(`${word.slice(0, -3)}y`, `${word.slice(0, -3)}i`)
-  } else if (/(oes|ches|shes|xes|sses|zes)$/.test(word) && word.length > 4) {
+    // The plain "s" strip too: cookies -> cookie, pot-pies -> pot-pie.
+    out.push(`${word.slice(0, -3)}y`, `${word.slice(0, -3)}i`, word.slice(0, -1))
+  } else if (/(ches|shes|xes)$/.test(word) && word.length > 4) {
+    // brioches -> brioch (peaches) and brioche
+    out.push(word.slice(0, -2), word.slice(0, -1))
+  } else if (/(oes|sses|zes)$/.test(word) && word.length > 4) {
     out.push(word.slice(0, -2))
   } else if (word.length > 3 && word.endsWith('s') && !/(ss|us|is)$/.test(word)) {
     out.push(word.slice(0, -1))

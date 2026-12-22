@@ -30,6 +30,7 @@ const fixed: Record<MassUnit | 'ml' | 'l' | 'tsp', UnitFact> = {
 
 /** Systems differ for the tablespoon, cup, fluid ounce and pint. */
 const bySystem: Record<'tbsp' | 'cup' | 'fl_oz' | 'pint', Record<UnitSystem, number>> = {
+  // The US tablespoon is 15 ml here but 16 of them are not a US cup (236.6 ml): keep the cup separate.
   tbsp: { uk: 15, us: 15, au: 20 },
   // The UK and Australia use the 250 ml metric cup; the US cup is 8 US fl oz.
   cup: { uk: 250, us: 8 * US_FL_OZ, au: 250 },
