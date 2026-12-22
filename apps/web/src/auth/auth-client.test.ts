@@ -100,7 +100,9 @@ describe('session', () => {
       const hang = vi.fn<typeof fetch>(
         (_url, init) =>
           new Promise((_resolve, reject) => {
-            init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('The operation was aborted.', 'AbortError')),
+            )
           }),
       )
       vi.stubGlobal('fetch', hang)
