@@ -8,8 +8,6 @@ import { unavailableClef } from '../testing.ts'
 import { loadGolden, type GoldenSet, type GoldenSetName } from './golden-set.ts'
 import { formatReport, runGolden, type GoldenReport } from './harness.ts'
 
-export type { GoldenSetName }
-
 export interface GoldenReportIo {
   stdout: (text: string) => void
   stderr: (text: string) => void

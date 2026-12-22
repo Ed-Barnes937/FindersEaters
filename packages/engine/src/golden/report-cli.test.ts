@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { GoldenSet } from './golden-set.ts'
-import type { GoldenReport } from './harness.ts'
-import { goldenReport, type GoldenReportIo, type GoldenSetName } from './report-cli.ts'
+import type { ClefClient } from '../clef.ts'
+import { GoldenSet, type GoldenSetName } from './golden-set.ts'
+import { runGolden, type GoldenReport } from './harness.ts'
+import { goldenReport, type GoldenReportIo } from './report-cli.ts'
 
 const fixture = GoldenSet.parse({
   lines: [
@@ -36,6 +37,7 @@ describe('golden report CLI', () => {
     expect(await goldenReport([], h.io, h.overrides)).toBe(0)
     expect(h.ran).toEqual(['dev'])
     expect(h.out.join('')).not.toMatch(/held-out set/)
+    expect(h.err).toEqual([])
   })
 
   it('refuses --set heldout without --allow-heldout and runs nothing', async () => {
@@ -78,5 +80,25 @@ describe('golden report CLI', () => {
     const h = harness()
     expect(await goldenReport(['--set', 'nope'], h.io, h.overrides)).toBe(2)
     expect(h.ran).toEqual([])
+  })
+
+  it('never hands a held-out line to the engine on a bare run', async () => {
+    const h = harness()
+    const asked: string[] = []
+    const recording: ClefClient = {
+      ask: (request) => {
+        asked.push(JSON.stringify(request))
+        return Promise.reject(new Error('Clef unavailable'))
+      },
+    }
+    const overrides = {
+      load: () => fixture,
+      run: (golden: GoldenSet, set: GoldenSetName, deps: Parameters<typeof runGolden>[2]) =>
+        runGolden(golden, set, { ...deps, clef: recording }),
+    }
+    expect(await goldenReport([], h.io, overrides)).toBe(0)
+    expect(asked.join('\n')).toContain('Marinade')
+    expect(asked.join('\n')).not.toContain('Heldout line one')
+    expect(h.out.join('')).not.toContain('Heldout line one')
   })
 })
