@@ -44,7 +44,15 @@ const HIERARCHY: Hierarchy = {
   food: [],
 }
 
-const RECIPES: FixtureRecipe[] = [
+/** A fixture plus what only the Postgres side stores: sort keys and how a line was parsed. */
+type SeedRecipe = FixtureRecipe & {
+  titleSort?: string | null
+  createdAt?: Date
+  /** by line index; the default line is quantified, not optional, part 0 */
+  shapes?: Record<number, { kind?: string; optional?: boolean; partIndex?: number }>
+}
+
+const RECIPES: SeedRecipe[] = [
   {
     key: 'lasagne',
     title: 'Lasagne',
@@ -58,6 +66,10 @@ const RECIPES: FixtureRecipe[] = [
       effort: ['medium'],
     },
     lines: ['beef', 'cheddar', 'tomato'],
+    titleSort: 'lasagne',
+    createdAt: new Date('2026-01-03T00:00:00Z'),
+    // `ing:` matches any line: unquantified and optional ones count too
+    shapes: { 1: { kind: 'unquantified' }, 0: { optional: true } },
   },
   {
     key: 'padthai',
@@ -71,8 +83,21 @@ const RECIPES: FixtureRecipe[] = [
       effort: ['easy'],
     },
     lines: ['chicken', 'tomato', null],
+    titleSort: 'pad thai',
+    createdAt: new Date('2026-01-05T00:00:00Z'),
+    shapes: { 1: { optional: true, kind: 'unquantified' } },
   },
-  { key: 'porridge', title: 'Porridge', totalMinutes: null, tags: {}, lines: ['oats'] },
+  {
+    key: 'porridge',
+    title: 'Porridge',
+    totalMinutes: null,
+    tags: {},
+    lines: ['oats'],
+    titleSort: 'porridge',
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+    // a later part of a line still counts
+    shapes: { 0: { partIndex: 1 } },
+  },
   {
     key: 'toastie',
     title: 'Cheese toastie',
@@ -86,8 +111,18 @@ const RECIPES: FixtureRecipe[] = [
     },
     // resolved to the parent node only (resolution: parent)
     lines: ['cheese'],
+    titleSort: 'cheese toastie',
+    createdAt: new Date('2026-01-04T00:00:00Z'),
   },
-  { key: 'rice', title: null, totalMinutes: 30, tags: {}, lines: [] },
+  {
+    key: 'rice',
+    title: null,
+    totalMinutes: 30,
+    tags: {},
+    lines: [],
+    titleSort: null,
+    createdAt: new Date('2026-01-02T00:00:00Z'),
+  },
 ]
 
 /** Rows that would match nearly everything but must never come back. */
@@ -229,12 +264,14 @@ async function seed(db: Db) {
   const ids = new Map<string, string>()
   const insert = async (
     householdId: string,
-    fixture: FixtureRecipe,
+    fixture: SeedRecipe,
     deletedAt: Date | null = null,
   ) => {
     const row = await createRecipe(db, householdId, {
       title: fixture.title,
       totalMinutes: fixture.totalMinutes,
+      titleSort: fixture.titleSort ?? null,
+      ...(fixture.createdAt ? { createdAt: fixture.createdAt } : {}),
       deletedAt,
     })
     const tags = Object.entries(fixture.tags).flatMap(([dimension, values]) =>
@@ -246,8 +283,9 @@ async function seed(db: Db) {
         fixture.lines.map((slug, lineIndex) => ({
           recipeId: row.id,
           lineIndex,
-          partIndex: 0,
-          kind: 'quantified',
+          partIndex: fixture.shapes?.[lineIndex]?.partIndex ?? 0,
+          kind: fixture.shapes?.[lineIndex]?.kind ?? 'quantified',
+          optional: fixture.shapes?.[lineIndex]?.optional ?? false,
           ingredientId: slug === null ? null : kbId(slug),
           resolution: slug === null ? ('unresolved' as const) : ('exact' as const),
         })),
@@ -259,7 +297,7 @@ async function seed(db: Db) {
 
   // Decoys that match almost any query but belong outside the result: a soft-deleted recipe
   // in the household and a live one in another household.
-  const decoy = (key: string): FixtureRecipe => ({
+  const decoy = (key: string): SeedRecipe => ({
     key,
     title: 'Lasagne decoy',
     totalMinutes: 20,
@@ -332,16 +370,73 @@ describe('compiled SQL on Postgres', () => {
     })
   })
 
-  dbTest('results sort by title then id, or newest first', async ({ db }) => {
+  dbTest('results sort by title_sort with NULL last, or newest first', async ({ db }) => {
     const { householdId, ids } = await seed(db)
-    const byTitle = await execute(db, parsed(''), householdId, 'title')
-    if (!byTitle.ok) throw new Error('expected to run')
     const keyOf = new Map([...ids].map(([key, id]) => [id, key]))
-    // title_sort is not filled by these fixtures, so ties fall to id: the order is stable
-    expect(byTitle.ids).toEqual([...byTitle.ids].sort())
-    expect(new Set(byTitle.ids.map((id) => keyOf.get(id)))).toEqual(new Set(ALL))
-    const added = await execute(db, parsed(''), householdId, 'added')
-    expect(added.ok && added.ids.length).toBe(ALL.length)
+    const order = async (sort?: 'title' | 'added') => {
+      const result = await execute(db, parsed(''), householdId, sort)
+      if (!result.ok) throw new Error('expected to run')
+      return result.ids.map((id) => keyOf.get(id))
+    }
+    expect(await order('title')).toEqual(['toastie', 'lasagne', 'padthai', 'porridge', 'rice'])
+    expect(await order('added')).toEqual(['padthai', 'toastie', 'lasagne', 'rice', 'porridge'])
+    // Recently added is the default (search-and-library.md)
+    expect(await order()).toEqual(['padthai', 'toastie', 'lasagne', 'rice', 'porridge'])
+  })
+
+  dbTest('a node with two parents is found through each parent', async ({ db }) => {
+    const { householdId } = await seed(db)
+    // cheesy-sausage is a cheese and a meat: food > dairy > cheese and food > meat
+    const node = newId()
+    await db
+      .insert(ingredient)
+      .values({ id: node, slug: 'cheesy-sausage', displayName: 'cheesy sausage', source: 'own' })
+    await db.insert(ingredientEdge).values(
+      ['cheese', 'meat'].map((parent) => ({
+        childId: node,
+        parentId: kbId(parent),
+        kind: 'is_a' as const,
+        source: 'own' as const,
+      })),
+    )
+    await db
+      .insert(ancestor)
+      .values(
+        ['cheesy-sausage', 'cheese', 'dairy', 'meat', 'food'].map((slug) => ({
+          nodeId: node,
+          ancestorId: slug === 'cheesy-sausage' ? node : kbId(slug),
+        })),
+      )
+    const sausage = await createRecipe(db, householdId, { title: 'Sausage melt' })
+    await db.insert(recipeLine).values({
+      recipeId: sausage.id,
+      lineIndex: 0,
+      partIndex: 0,
+      kind: 'quantified',
+      ingredientId: node,
+      resolution: 'exact',
+    })
+    const hierarchy: Hierarchy = { ...HIERARCHY, 'cheesy-sausage': ['cheese', 'meat'] }
+    const fixture: FixtureRecipe = {
+      key: 'sausage',
+      title: 'Sausage melt',
+      totalMinutes: null,
+      tags: {},
+      lines: ['cheesy-sausage'],
+    }
+    for (const [text, expected] of [
+      ['ing:cheese', true],
+      ['ing:dairy', true],
+      ['ing:meat', true],
+      ['ing:food', true],
+      ['ing:cheesy-sausage', true],
+      ['ing:veg', false],
+    ] as const) {
+      const result = await execute(db, parsed(text), householdId)
+      if (!result.ok) throw new Error('expected to run')
+      expect(result.ids.includes(sausage.id), text).toBe(expected)
+      expect(matches(parsed(text), fixture, hierarchy), `reference ${text}`).toBe(expected)
+    }
   })
 
   dbTest('hostile text matches nothing and damages nothing', async ({ db }) => {

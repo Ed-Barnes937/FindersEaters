@@ -48,7 +48,7 @@ export async function resolveQuery(db: Db, query: Query): Promise<ResolveResult>
   return errors.length > 0 ? { ok: false, errors } : { ok: true, resolved: { ingredients } }
 }
 
-/** `title`: title then id; `added`: newest first. Always ends on id so pages are stable. */
+/** `added` (the default, Recently added): newest first; `title`: title then id. Always ends on id so pages are stable. */
 export type Sort = 'title' | 'added'
 
 export type ExecuteResult = { ok: true; ids: string[] } | { ok: false; errors: ResolveError[] }
@@ -57,7 +57,7 @@ export async function execute(
   db: Db,
   query: Query,
   householdId: string,
-  sort: Sort = 'title',
+  sort: Sort = 'added',
 ): Promise<ExecuteResult> {
   const resolution = await resolveQuery(db, query)
   if (!resolution.ok) return resolution
