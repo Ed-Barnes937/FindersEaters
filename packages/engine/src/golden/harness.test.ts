@@ -133,6 +133,28 @@ describe('golden harness', () => {
     ])
   })
 
+  it('counts, per field, the model answers at or above the stage gate and how many were right', async () => {
+    // "Marinade" (labelled a header) is the one line Clef is asked the role of; it answers header at p 0.98.
+    const clef: ClefClient = {
+      ask: (request) =>
+        Promise.resolve(
+          Object.fromEntries(
+            Object.entries(request.questions).map(([id, question]) => {
+              const options = Object.keys(question.type === 'choice' ? question.criteria : {})
+              const top = id === 'role' ? 'header' : options[0]!
+              const probabilities = Object.fromEntries(options.map((o) => [o, o === top ? 0.98 : 0.01]))
+              return [id, { choice: top, probabilities }]
+            }),
+          ),
+        ),
+    }
+    const report = await runGolden(golden, 'dev', testDeps({ clef }))
+    const role = score(report, 'segment.role')
+    expect(role.bySource.model).toBe(1)
+    expect(role.atGate).toEqual({ n: 1, correct: 1 })
+    expect(score(report, 'segment.structure').atGate).toEqual({ n: 0, correct: 0 })
+  })
+
   it('records the engine version, model id, answer fingerprint and confidence formula', async () => {
     const report = await runGolden(golden, 'dev', testDeps())
     expect(report.engine).toEqual({
