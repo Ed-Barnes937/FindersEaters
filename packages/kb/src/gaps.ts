@@ -99,12 +99,15 @@ export function gapReport(
   return { results, counts, staleAccepted: [...new Set(stale)].sort(cmp) }
 }
 
-/** The report text: counts, then each gap (unresolved first), then warnings. */
+/** The report text: counts, each parent resolution, each gap (unresolved first), then warnings. */
 export function formatGapReport(report: GapReport): string[] {
   const { counts } = report
   const lines = [
     `kb gaps: ${report.results.length} ingredients: ${counts.exact} exact, ${counts.parent} parent, ${counts.accepted} accepted gaps, ${counts.unresolved} unresolved`,
   ]
+  for (const r of report.results.filter((x) => x.resolution === 'parent')) {
+    lines.push(`parent: ${r.name} -> ${r.slug} (${r.origins.join(', ')})`)
+  }
   for (const r of report.results.filter((x) => x.resolution === 'unresolved')) {
     lines.push(`unresolved: ${r.name} (${r.origins.join(', ')})`)
   }

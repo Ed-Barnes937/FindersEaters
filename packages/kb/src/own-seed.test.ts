@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest'
 import { AISLE_IDS } from './aisles.ts'
 import { DIETARY_PROPERTY_NAMES } from './snapshot/snapshot.ts'
-import { readFile } from 'node:fs/promises'
 import { readOwnLayer } from './own.ts'
 import { defaults } from './paths.ts'
 
@@ -86,16 +85,6 @@ describe('the committed own layer', () => {
     )
     const slugs = own.scaling.map((s) => s.ingredient)
     expect(slugs.filter((s, i) => slugs.indexOf(s) !== i)).toEqual([])
-  })
-
-  it('names only ingredients that exist, in scaling and dietary', async () => {
-    const own = await readOwnLayer(defaults.own)
-    const known = new Set([
-      ...(await readFile(new URL('../slugs.txt', import.meta.url), 'utf8')).split('\n'),
-      ...own.ingredients.map((i) => i.slug),
-    ])
-    const used = [...own.scaling, ...own.dietary].map((x) => x.ingredient)
-    expect(used.filter((s) => !known.has(s))).toEqual([])
   })
 
   it('gives every dietary property a valid tri-state, at most one entry per ingredient', async () => {

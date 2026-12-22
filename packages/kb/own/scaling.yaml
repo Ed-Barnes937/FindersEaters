@@ -17,6 +17,30 @@
 - { ingredient: stock-cube, whole_only: true }
 - { ingredient: chili-pepper, whole_only: true, seasoning: true } # every form: fresh, flakes, powder, paste
 
+# Non-counted forms under egg and chili-pepper: fish roe, meringue, powders, pastes, purees, flakes,
+# oil. The rule is "when counted" and #46 will not mark these lines as counted, but a branch flag
+# would otherwise reach them if a recipe line were ever counted ("1 meringue"), so they say no.
+- { ingredient: lumpfish-egg, whole_only: false }
+- { ingredient: tuna-egg, whole_only: false }
+- { ingredient: meringue, whole_only: false }
+- { ingredient: egg-derivatives, whole_only: false }
+- { ingredient: egg-protein, whole_only: false }
+- { ingredient: egg-powder, whole_only: false }
+- { ingredient: egg-yolk-powder, whole_only: false }
+- { ingredient: chicken-egg-yolk-powder, whole_only: false }
+- { ingredient: powdered-egg-white, whole_only: false }
+- { ingredient: whole-powdered-egg, whole_only: false }
+- { ingredient: chili-powder, whole_only: false }
+- { ingredient: korean-chili-powder, whole_only: false }
+- { ingredient: chili-paste, whole_only: false }
+- { ingredient: chili-puree, whole_only: false }
+- { ingredient: chili-in-vinegar, whole_only: false }
+- { ingredient: green-chili-paste, whole_only: false }
+- { ingredient: red-chili-paste, whole_only: false }
+- { ingredient: red-chili-puree, whole_only: false }
+- { ingredient: pounded-red-chili-pepper, whole_only: false }
+- { ingredient: chilli-flakes, whole_only: false }
+
 # ---- seasoning: salt, pepper, ground and whole spices, spice blends and curry powders, dried
 # herbs, chilli in every form, curry and spice pastes, fish sauce, soy sauce, Worcestershire
 # sauce, MSG.
@@ -39,8 +63,20 @@
 - { ingredient: friggitello, seasoning: false }
 - { ingredient: hungarian-peppers, seasoning: false }
 - { ingredient: pimiento, seasoning: false }
-- { ingredient: canned-pimiento, seasoning: false }
-- { ingredient: red-pepper-seed-oil, seasoning: false }
+- { ingredient: canned-pimiento, seasoning: false, whole_only: false }
+- { ingredient: red-pepper-seed-oil, seasoning: false, whole_only: false }
+# Whole and ground spices OFF files under seed, herb or the vegetable branches rather than spice.
+- { ingredient: cumin, seasoning: true }
+- { ingredient: coriander-seed, seasoning: true }
+- { ingredient: fennel-seed, seasoning: true }
+- { ingredient: aniseed, seasoning: true }
+- { ingredient: celery-seed, seasoning: true }
+- { ingredient: dill-seed, seasoning: true }
+- { ingredient: sumac, seasoning: true }
+- { ingredient: garlic-powder, seasoning: true }
+- { ingredient: onion-powder, seasoning: true }
+- { ingredient: dried-garlic, seasoning: true }
+- { ingredient: dehydrated-onion, seasoning: true }
 # Dried herbs. Fresh leafy herbs (parsley, coriander, basil, mint, chives, dill) are not flagged;
 # the dried-* entries and the herbs UK recipes mostly use dried are.
 - { ingredient: dried-basil, seasoning: true }

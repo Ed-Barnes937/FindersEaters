@@ -49,6 +49,7 @@
 - { ingredient: almond-milk, aisle: dairy-and-eggs }
 - { ingredient: oat-milk, aisle: dairy-and-eggs }
 - { ingredient: rice-milk, aisle: dairy-and-eggs }
+- { ingredient: soy-milk, aisle: dairy-and-eggs }
 - { ingredient: soy-base, aisle: dairy-and-eggs }
 - { ingredient: tofu, aisle: dairy-and-eggs }
 - { ingredient: margarine, aisle: dairy-and-eggs }
@@ -64,6 +65,8 @@
 - { ingredient: added-sugar, aisle: cupboard }
 - { ingredient: starch, aisle: cupboard }
 - { ingredient: dried-fruit, aisle: cupboard }
+- { ingredient: sultana, aisle: cupboard } # dried fruit, but OFF files it under fruit
+- { ingredient: prune, aisle: cupboard }
 - { ingredient: coconut, aisle: cupboard }
 - { ingredient: broth, aisle: cupboard }
 - { ingredient: chicken-broth, aisle: cupboard }

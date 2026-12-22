@@ -116,3 +116,25 @@ fails on any that neither resolves nor is in `own/accepted-gaps.yaml`. Judged:
   yogurt, "all-purpose flour" to flour, which is a broad parent for a US name of plain flour).
 - Only the dev split is read; held-out lines are never opened, so `prawn` and `parmesan` rest on
   `docs/research/seed-coverage.md`, not on a check.
+
+## Fix round 1 (#39 review)
+
+- **Seasoning on spices OFF files elsewhere**: cumin, coriander-seed, fennel-seed, aniseed, celery-seed,
+  dill-seed, sumac, garlic-powder, onion-powder, dried-garlic and dehydrated-onion are `seasoning: true`
+  (scaling.md section 6 says "ground and whole spices"). `own-artifact.test.ts` fails for any Spices-aisle
+  ingredient left false, except fresh herbs (under `herb`) and a short listed set: curing salts (a
+  preserving agent, not seasoned to taste) and hemp or perilla oils, hemp flour and herbal tea (OFF
+  files them under herb).
+- **"coriander"**: OFF's `coriander` is the plant (shopped dried); recipes mean the leaf. Rather than
+  move the aisle of the whole branch, "coriander" is a UK name of `coriander-leaf`, which has the
+  Fruit & veg aisle and the 30 g pack. Ground coriander and seed still resolve by their own names.
+- **Plant milk and dried fruit**: soy-milk is Dairy & eggs like the other plant milks; sultana and
+  prune are Cupboard, matching the dried-fruit rule.
+- **whole_only false overrides** on non-counted forms under egg and chili-pepper: fish roe, meringue,
+  egg powders and derivatives, chilli powders, pastes, purees, flakes, chilli in vinegar and the seed oil.
+  Liquid egg, egg white and egg yolk stay inherited (recipes count them: "2 egg whites"). The #46
+  counted-line dependency still stands: the scale module only rounds a counted line, so these
+  overrides are a second guard, not the only one.
+- **Gap list** prints a `parent: <name> -> <slug> (origins)` line per parent resolution.
+- Deleted the `slugs.txt`, `tree.txt` and `roots.txt` OFF dumps; `build.test.ts` covers own-layer
+  slugs that do not exist.

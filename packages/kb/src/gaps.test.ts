@@ -44,6 +44,22 @@ describe('gapReport', () => {
     ])
   })
 
+  it('lists each parent resolution with its slug and origins, sorted, after the counts', () => {
+    const subjects = [
+      { origin: 'golden L9', names: ['zesty onion'] },
+      { origin: 'golden L3', names: ['sweet onion'] },
+      { origin: 'golden L5', names: ['sweet onion'] },
+      { origin: 'golden L1', names: ['onion'] },
+    ]
+    const lines = formatGapReport(gapReport(snapshot, subjects, []))
+    expect(lines).toEqual([
+      'kb gaps: 3 ingredients: 1 exact, 2 parent, 0 accepted gaps, 0 unresolved',
+      'parent: sweet onion -> onion (golden L3, golden L5)',
+      'parent: zesty onion -> onion (golden L9)',
+    ])
+    expect(formatGapReport(gapReport(snapshot, [...subjects].reverse(), []))).toEqual(lines)
+  })
+
   it('warns about accepted entries that now resolve or match nothing', () => {
     const report = gapReport(
       snapshot,
