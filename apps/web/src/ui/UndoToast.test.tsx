@@ -27,31 +27,34 @@ function advance(ms: number) {
   })
 }
 
-it('offers Undo for 4 seconds, the spec undo window', () => {
-  expect(UNDO_TOAST_MS).toBe(4000)
+/** The spec undo window (docs/spec/v0.1.md), stated here rather than read from the code. */
+const SPEC_UNDO_WINDOW_MS = 4000
+
+it('names the spec undo window', () => {
+  expect(UNDO_TOAST_MS).toBe(SPEC_UNDO_WINDOW_MS)
 })
 
-it('undoes once when Undo is pressed inside the window, and goes', () => {
+it('undoes once when Undo is pressed in the last moment of the window, and goes', () => {
   const { onUndo } = setup()
   fireEvent.click(screen.getByRole('button', { name: 'Tick' }))
   expect(screen.getByText('Ticked Onions')).toBeTruthy()
 
-  advance(3900)
+  advance(SPEC_UNDO_WINDOW_MS - 1)
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-  advance(1000)
+  advance(1)
 
   expect(onUndo).toHaveBeenCalledTimes(1)
   expect(screen.queryByText('Ticked Onions')).toBeNull()
 })
 
-it('is still offered just before the window ends and gone after it, without undoing', () => {
+it('is still offered 1 ms before the window ends and gone when it ends, without undoing', () => {
   const { onUndo } = setup()
   fireEvent.click(screen.getByRole('button', { name: 'Tick' }))
 
-  advance(UNDO_TOAST_MS - 100)
+  advance(SPEC_UNDO_WINDOW_MS - 1)
   expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
 
-  advance(1100)
+  advance(1)
   expect(screen.queryByText('Ticked Onions')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   expect(onUndo).not.toHaveBeenCalled()
