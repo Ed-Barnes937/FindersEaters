@@ -8,3 +8,6 @@
   lang: en-gb
   display_name: Cornflour
   names: [cornflour]
+- ingredient: monosodium-glutamate
+  lang: en-gb
+  names: [msg, mono sodium glutamate]

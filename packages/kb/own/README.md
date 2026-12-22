@@ -11,6 +11,7 @@ Reviewed YAML kept in the product repo, curated through pull requests (`docs/spe
 | `measures.yaml`         | canonical measure, item weights and density with `quality`      |
 | `packs.yaml`            | typical packs (`tube` 200 g)                                    |
 | `aisles.yaml`           | aisles on high "is a" branches                                  |
+| `scaling.yaml`          | `whole_only` and `seasoning` flags on high "is a" branches      |
 | `links.yaml`            | an ingredient's Intake24 food code and USDA FDC id              |
 | `protein-branches.yaml` | the hierarchy nodes each `protein` tag gates on                 |
 | `retired.yaml`          | an ingredient that is gone, with `replaced_by`                  |

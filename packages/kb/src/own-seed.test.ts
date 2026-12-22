@@ -2,6 +2,8 @@
 // against the pinned sources runs in CI (`kb build`), which needs the network.
 import { describe, expect, it } from 'vitest'
 import { AISLE_IDS } from './aisles.ts'
+import { DIETARY_PROPERTY_NAMES } from './snapshot/snapshot.ts'
+import { readFile } from 'node:fs/promises'
 import { readOwnLayer } from './own.ts'
 import { defaults } from './paths.ts'
 
@@ -49,5 +51,69 @@ describe('the committed own layer', () => {
       'vegetable-oil',
       'plain-flour',
     ])
+  })
+
+  it('seeds whole_only and seasoning from the scaling spec lists, on branches', async () => {
+    const own = await readOwnLayer(defaults.own)
+    const flag = (flag: 'whole_only' | 'seasoning') =>
+      own.scaling.filter((s) => s[flag] === true).map((s) => s.ingredient)
+    // docs/spec/scaling.md section 6, written out here rather than read from the seed.
+    expect(flag('whole_only')).toEqual(
+      expect.arrayContaining([
+        'egg',
+        'bay-leaf',
+        'cinnamon-stick',
+        'star-anise',
+        'cardamom-pod',
+        'clove',
+        'vanilla-pod',
+        'stock-cube',
+        'chili-pepper',
+      ]),
+    )
+    expect(flag('seasoning')).toEqual(
+      expect.arrayContaining([
+        'salt',
+        'pepper',
+        'spice',
+        'curry-paste',
+        'chili-pepper',
+        'fish-sauce',
+        'soy-sauce',
+        'worcestershire-sauce',
+        'monosodium-glutamate',
+      ]),
+    )
+    const slugs = own.scaling.map((s) => s.ingredient)
+    expect(slugs.filter((s, i) => slugs.indexOf(s) !== i)).toEqual([])
+  })
+
+  it('names only ingredients that exist, in scaling and dietary', async () => {
+    const own = await readOwnLayer(defaults.own)
+    const known = new Set([
+      ...(await readFile(new URL('../slugs.txt', import.meta.url), 'utf8')).split('\n'),
+      ...own.ingredients.map((i) => i.slug),
+    ])
+    const used = [...own.scaling, ...own.dietary].map((x) => x.ingredient)
+    expect(used.filter((s) => !known.has(s))).toEqual([])
+  })
+
+  it('gives every dietary property a valid tri-state, at most one entry per ingredient', async () => {
+    const own = await readOwnLayer(defaults.own)
+    const slugs = own.dietary.map((d) => d.ingredient)
+    expect(slugs.filter((s, i) => slugs.indexOf(s) !== i)).toEqual([])
+    const named = own.dietary.flatMap((d) => Object.keys(d.properties))
+    expect(new Set(named)).toEqual(new Set(DIETARY_PROPERTY_NAMES))
+  })
+
+  it('seeds brand-variable and mixed items conservatively', async () => {
+    const own = await readOwnLayer(defaults.own)
+    const props = (slug: string) => own.dietary.find((d) => d.ingredient === slug)?.properties
+    // Stock cubes and curry paste vary by brand: every property is explicitly unknown.
+    for (const slug of ['stock-cube', 'curry-paste']) {
+      expect(Object.values(props(slug)!)).toEqual(Array(7).fill('unknown'))
+    }
+    expect(props('worcestershire-sauce')).toMatchObject({ contains_fish_shellfish: 'yes' })
+    expect(props('soy-sauce')).toMatchObject({ contains_gluten: 'yes' })
   })
 })

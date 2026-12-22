@@ -53,3 +53,50 @@ milk, bread, spices, jars of sauce, bunch of coriander (no weight source), rice 
 
 Always-have suggestions (`always-have.yaml`): salt, black pepper, olive oil, vegetable oil,
 plain flour, exactly the spec's list.
+
+## Scaling flags and dietary properties (#39 part 2)
+
+`scaling.yaml` holds `whole_only` and `seasoning`; the lists are the spec's (scaling.md section 6),
+put on high branches. Judged:
+
+- **whole_only on `chili-pepper` and `egg`** covers every descendant (egg powder, chilli flakes).
+  The spec says "chillies when counted", and the scale module only rounds a counted line, so no
+  per-form `false` overrides were added. QUESTION for the scale module (#46): check the line is a count.
+- **`clove`** is the spice (OFF's `garlic-clove` is separate); `cardamom-pod`, `green-cardamom` and
+  `black-cardamom` all flagged because OFF files the colours beside the pod, not under it.
+- **bay leaf** is both flags (a herb, but counted in leaves; the note shown is whole-only first).
+- **seasoning on `spice`** takes in curry powders, curry and spice pastes, garam masala and other blends.
+  Fresh ginger (also under `spice` in OFF) and the mild peppers OFF files under chilli (banana,
+  friggitello, Hungarian, pimiento) are `false`; ground ginger `true`.
+- **Dried herbs**: the `dried-*` entries and oregano, marjoram, thyme, rosemary, sage, za'atar and
+  herbes de Provence are flagged (thyme, rosemary and sage are fresh or dried, a guess, so fresh
+  thyme gets the note too). Fresh parsley, coriander, basil, mint, chives, dill, chervil and tarragon are not.
+- **MSG** is not in OFF: added as an own ingredient (`monosodium-glutamate`, name "MSG", Spices aisle).
+
+Dietary properties (`dietary.yaml`): "no" only where a whole branch is plain, "unknown" where it is
+mixed. Judged:
+
+- **Plain branches** `vegetable`, `fruit`, `mushroom`, `legume`, `salt`, `herb`, `pepper`: no on all seven
+  (peanut and `nut` override to yes for nuts; coconut is no). A chocolate and coconut filling OFF
+  files under fruit is explicitly unknown. `spice` is no on the animal and milk and egg properties but
+  not gluten or nuts; `mixed-spices` gluten and `curry-paste` and `stock-cube` everything are unknown.
+- **Animal branches**: meat and poultry yes for meat; fish and shellfish yes for fish; egg and dairy
+  yes with other animal product yes (as the OFF seeding in the build does); honey and gelatin other
+  animal product yes. Animal fat (lard, suet, tallow) counts as meat for the vegetarian tags.
+  `prawn` is not in OFF, so there is no prawn ingredient yet; shrimp, crab, mussel and squid are fish and shellfish yes via `shellfish`.
+- **Gluten**: yes on wheat, barley, rye, spelt, standard oat, gluten, wheat flour, bread, pasta,
+  biscuit, cake, seitan and own egg noodles; no on rice, corn, buckwheat, quinoa, corn starch. Gluten-free
+  variants of bread or pasta would need a child with an explicit no. Naan's milk is left unknown (vegan
+  naan exists); parmesan is not in OFF so it has no value.
+- **Brand-variable**: soy sauce gluten yes (tamari unknown), Worcestershire sauce fish yes and gluten unknown
+  (malt vinegar), fish sauce fish yes, mayonnaise egg yes. Stock cubes unknown except the meat and
+  poultry facts of beef, chicken and vegetable cubes; broths named for a meat are meat yes.
+- Not set at all (reads unknown): chocolate, margarine, pastry, wine, beer, ready sauces, pasta and noodles
+  other than egg noodles, cheese rennet.
+
+### Not fixed
+
+- **Retired ids**: measures, aisle and dietary on a retired id do not follow `replaced_by`. The specs
+  only ask for `replaced_by` to be followed when re-resolving a recipe line or a correction
+  (food-knowledge-base.md section 8), not for facts, and retired ingredients are not resolved to, so
+  nothing reads their facts. Left as is.

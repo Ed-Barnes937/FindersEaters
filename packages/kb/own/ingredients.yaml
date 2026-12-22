@@ -112,3 +112,6 @@
   slug: frozen-peas
   name: Frozen peas
   parents: [pea]
+- key: monosodium-glutamate
+  slug: monosodium-glutamate
+  name: Monosodium glutamate

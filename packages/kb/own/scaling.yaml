@@ -1,0 +1,58 @@
+# Scaling notes (docs/spec/scaling.md section 6): `whole_only` and `seasoning` are set on high
+# "is a" branches and inherited down them; the nearest explicit value wins and missing means
+# false. The lists are the spec's, verbatim. Judged calls are in CURATION-NOTES.md.
+
+# ---- whole_only: eggs, bay leaves, cinnamon sticks, star anise, cardamom pods, cloves (spice),
+# vanilla pods, stock cubes, chillies when counted. The scale module only rounds a counted line,
+# so a gram or spoon amount of a descendant (egg powder, ground clove, chilli flakes) is unaffected.
+- { ingredient: egg, whole_only: true }
+- { ingredient: bay-leaf, whole_only: true, seasoning: true } # a herb, but counted in leaves
+- { ingredient: cinnamon-stick, whole_only: true }
+- { ingredient: star-anise, whole_only: true }
+- { ingredient: cardamom-pod, whole_only: true }
+- { ingredient: green-cardamom, whole_only: true }
+- { ingredient: black-cardamom, whole_only: true }
+- { ingredient: clove, whole_only: true }
+- { ingredient: vanilla-pod, whole_only: true }
+- { ingredient: stock-cube, whole_only: true }
+- { ingredient: chili-pepper, whole_only: true, seasoning: true } # every form: fresh, flakes, powder, paste
+
+# ---- seasoning: salt, pepper, ground and whole spices, spice blends and curry powders, dried
+# herbs, chilli in every form, curry and spice pastes, fish sauce, soy sauce, Worcestershire
+# sauce, MSG.
+- { ingredient: salt, seasoning: true }
+- { ingredient: pepper, seasoning: true }
+- { ingredient: spice, seasoning: true } # ground and whole spices, curry powders, spice blends, curry paste
+- { ingredient: curry-paste, seasoning: true }
+- { ingredient: spice-paste, seasoning: true }
+- { ingredient: harissa, seasoning: true }
+- { ingredient: sambal, seasoning: true }
+- { ingredient: fish-sauce, seasoning: true }
+- { ingredient: soy-sauce, seasoning: true }
+- { ingredient: worcestershire-sauce, seasoning: true }
+- { ingredient: monosodium-glutamate, seasoning: true }
+# Fresh ginger is a vegetable in the shop and sits under OFF's "spice"; it is used by the thumb.
+- { ingredient: ginger, seasoning: false }
+- { ingredient: ginger-powder, seasoning: true }
+# Mild peppers OFF files under chilli are eaten as vegetables, not used as seasoning.
+- { ingredient: banana-pepper, seasoning: false }
+- { ingredient: friggitello, seasoning: false }
+- { ingredient: hungarian-peppers, seasoning: false }
+- { ingredient: pimiento, seasoning: false }
+- { ingredient: canned-pimiento, seasoning: false }
+- { ingredient: red-pepper-seed-oil, seasoning: false }
+# Dried herbs. Fresh leafy herbs (parsley, coriander, basil, mint, chives, dill) are not flagged;
+# the dried-* entries and the herbs UK recipes mostly use dried are.
+- { ingredient: dried-basil, seasoning: true }
+- { ingredient: dried-chervil, seasoning: true }
+- { ingredient: dried-coriander-leaf, seasoning: true }
+- { ingredient: dried-fenugreek-leaf, seasoning: true }
+- { ingredient: dried-lovage, seasoning: true }
+- { ingredient: dried-spearmint, seasoning: true }
+- { ingredient: oregano, seasoning: true }
+- { ingredient: marjoram, seasoning: true }
+- { ingredient: thyme, seasoning: true }
+- { ingredient: rosemary, seasoning: true }
+- { ingredient: sage, seasoning: true }
+- { ingredient: za-atar, seasoning: true }
+- { ingredient: herbes-de-provence, seasoning: true }
