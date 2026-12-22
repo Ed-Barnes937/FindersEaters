@@ -88,6 +88,101 @@ describe('the session ends while changes are queued (auth.md section 6)', () => 
     ])
     expect(events).toEqual([{ type: 'unauthorized' }])
   })
+
+  /** The server as the queue meets it: who holds the session, and what it received as whom. */
+  function server(initial: string | null) {
+    const state = { session: initial, received: [] as { as: string; vars: unknown }[] }
+    const probe = (vars: unknown) => {
+      if (state.session === null) return unauthorized()
+      state.received.push({ as: state.session, vars })
+      return Promise.resolve()
+    }
+    return { state, probe }
+  }
+
+  it('replays the queue once when the same user signs in again', async () => {
+    const { state, probe } = server('ann')
+    const ann = await app('u2', probe)
+    const events: unknown[] = []
+    ann.subscribe((e) => events.push(e))
+    state.session = null // the session ends
+
+    queue(ann, { n: 1 })
+    await vi.waitFor(() => expect(events).toEqual([{ type: 'unauthorized' }]))
+    state.session = 'ann'
+    await ann.signedInAs('ann')
+
+    await vi.waitFor(() => expect(state.received).toEqual([{ as: 'ann', vars: { n: 1 } }]))
+    await vi.waitFor(async () => expect(await persistedQueue(ann.persister)).toEqual([]))
+    expect(state.received).toHaveLength(1)
+    expect(events).toEqual([{ type: 'unauthorized' }])
+  })
+
+  it('discards the queue and says how many when a different user signs in, sending nothing as them', async () => {
+    const { state, probe } = server('ann')
+    const client = await app('u3', probe)
+    const events: unknown[] = []
+    client.subscribe((e) => events.push(e))
+    client.queryClient.setQueryData(['recipes'], ["Ann's library"])
+    state.session = null
+
+    queue(client, { n: 1 })
+    queue(client, { n: 2 })
+    await vi.waitFor(() => expect(events).toEqual([{ type: 'unauthorized' }]))
+    state.session = 'bob'
+    await client.signedInAs('bob')
+
+    expect(events).toEqual([{ type: 'unauthorized' }, { type: 'discarded', count: 2 }])
+    expect(await persistedQueue(client.persister)).toEqual([])
+    expect(client.queryClient.getQueryData(['recipes'])).toBeUndefined()
+    // Bob's own changes go through; Ann's never do.
+    queue(client, { n: 3 })
+    await vi.waitFor(() => expect(state.received).toEqual([{ as: 'bob', vars: { n: 3 } }]))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([{ as: 'bob', vars: { n: 3 } }])
+  })
+
+  it("after a reload, sends nothing until the server confirms who is signed in, and never another account's changes", async () => {
+    const { state, probe } = server('ann')
+    const first = await app('u4', probe)
+    onlineManager.setOnline(false)
+    queue(first, { n: 1 })
+    await vi.waitFor(async () => expect(await persistedQueue(first.persister)).toEqual([{ n: 1 }]))
+    first.stopPersisting() // the page goes away
+    first.queryClient.clear()
+
+    // Bob signed in somewhere the queue did not see: the session is his.
+    state.session = 'bob'
+    onlineManager.setOnline(true)
+    const second = await app('u4', probe, { as: null }) // the session check has not answered
+    const events: unknown[] = []
+    second.subscribe((e) => events.push(e))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+
+    await second.signedInAs('bob')
+
+    expect(events).toEqual([{ type: 'discarded', count: 1 }])
+    expect(await persistedQueue(second.persister)).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+  })
+
+  it('after a reload, replays once when the server confirms the same user', async () => {
+    const { state, probe } = server('ann')
+    const first = await app('u5', probe)
+    onlineManager.setOnline(false)
+    queue(first, { n: 1 })
+    await vi.waitFor(async () => expect(await persistedQueue(first.persister)).toEqual([{ n: 1 }]))
+    first.stopPersisting()
+    first.queryClient.clear()
+
+    onlineManager.setOnline(true)
+    const second = await app('u5', probe, { as: null })
+    await second.signedInAs('ann')
+
+    await vi.waitFor(() => expect(state.received).toEqual([{ as: 'ann', vars: { n: 1 } }]))
+  })
 })
 
 describe('offline mutation queue', () => {
@@ -182,6 +277,28 @@ describe('sign out', () => {
     expect(a.queryClient.getQueryData(['recipes'])).toBeUndefined()
     expect(a.queryClient.getMutationCache().getAll()).toEqual([])
     expect(await a.persister.restoreClient()).toBeUndefined()
+  })
+
+  it('a change waiting for sign-in when the device signs out is never sent, even to the same user', async () => {
+    let session: string | null = null
+    const received: unknown[] = []
+    const a = await app('g', (vars) => {
+      if (session === null) return unauthorized()
+      received.push(vars)
+      return Promise.resolve()
+    })
+    const events: unknown[] = []
+    a.subscribe((e) => events.push(e))
+    queue(a, { n: 1 })
+    await vi.waitFor(() => expect(events).toEqual([{ type: 'unauthorized' }]))
+
+    await clearOfflineState(a)
+    session = 'ann'
+    await a.signedInAs('ann')
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(received).toEqual([])
+    expect(events).toEqual([{ type: 'unauthorized' }])
   })
 })
 

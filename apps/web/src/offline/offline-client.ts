@@ -120,8 +120,15 @@ export function createOfflineClient({
   let confirmed: string | null = null
   /** Who made each queued change, keyed by its variables. */
   let madeAs = new WeakMap<object, string | null>()
+  /** Settles when the next account is confirmed; changes waiting to be sent wait on it. */
   let wake: () => void = () => {}
   let confirmation = new Promise<void>((resolve) => (wake = resolve))
+  /** No account is confirmed until the next sign-in or session check. */
+  const unconfirm = () => {
+    if (confirmed === null) return
+    confirmed = null
+    confirmation = new Promise<void>((resolve) => (wake = resolve))
+  }
   const listeners = new Set<(event: QueueEvent) => void>()
   const emit = (event: QueueEvent) => listeners.forEach((listener) => listener(event))
 
@@ -187,8 +194,7 @@ export function createOfflineClient({
           if (!isUnauthorized(error)) throw error
           // Pause, unless another account has been confirmed meanwhile.
           if (confirmed === owner) {
-            confirmed = null
-            confirmation = new Promise<void>((resolve) => (wake = resolve))
+            unconfirm()
             emit({ type: 'unauthorized' })
           }
         }
@@ -233,10 +239,9 @@ export function createOfflineClient({
     },
     forgetAccount() {
       account = null
-      confirmed = null
-      // A change already handed to the retry loop can no longer be sent.
+      unconfirm()
+      // A change still waiting to be sent now belongs to no one, so it never is.
       madeAs = new WeakMap()
-      confirmation = new Promise<void>((resolve) => (wake = resolve))
     },
   }
 }
