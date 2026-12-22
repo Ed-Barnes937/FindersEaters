@@ -6,5 +6,5 @@
     "types": ["vite/client", "node"]
   },
   "exclude": ["src/sw"],
-  "include": ["src", "e2e", "manifest.ts", "*.ts", "eslint.config.js"]
+  "include": ["src", "e2e", "scripts", "manifest.ts", "*.ts", "eslint.config.js"]
 }
