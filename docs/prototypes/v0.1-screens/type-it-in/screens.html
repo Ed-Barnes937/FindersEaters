@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: Type it in and the import states</title>
+<link rel="stylesheet" href="fonts.css">
+<!-- The tokens below are docs/design-reference/tokens.css copied byte for byte. They are inlined (not linked)
+     so the theme switch can force light or dark: browsers block script access to a linked stylesheet's rules
+     on file:// pages. Do not edit values here; change tokens.css and copy it again. -->
+<style id="tokens">
+/* Finders Eaters V0.1 design tokens. Fonts: https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next, https://fonts.google.com/specimen/Newsreader */
+:root {
+  --color-bg: #F6F3EE;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-sunken: #EEEAE3;
+  --color-text: #1E1C19;
+  --color-text-muted: #5F5A52;
+  --color-border: #DCD5CA;
+  --color-border-strong: #8F8678;
+  --color-accent: #2F5D46;
+  --color-on-accent: #FFFFFF;
+  --color-accent-subtle: #E2ECE5;
+  --color-on-accent-subtle: #1E4231;
+  --color-focus: #2C5FD8;
+  --color-info-bg: #E5ECF5;
+  --color-info-text: #213F6B;
+  --color-warning-bg: #FBEBC6;
+  --color-warning-text: #5C3B00;
+  --color-warning-border: #D9A441;
+  --color-success-bg: #E0EEE4;
+  --color-success-text: #1E5132;
+  --color-danger: #A3302A;
+  --color-highlight: #F9DE8C;
+  --color-on-highlight: #1E1C19;
+  --color-reason-positive: #3F7A5A;
+  --color-reason-negative: #B0582F;
+  --color-reason-track: #EEEAE3;
+  --color-scrim: rgba(30, 28, 25, .45);
+
+  --font-ui: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-title: 'Newsreader', Georgia, serif;
+  --type-title-screen: 600 30px/36px var(--font-title);
+  --type-title-sheet: 600 22px/28px var(--font-title);
+  --type-heading: 700 18px/24px var(--font-ui);
+  --type-body: 400 17px/24px var(--font-ui);
+  --type-body-sm: 400 15px/20px var(--font-ui);
+  --type-label: 700 13px/16px var(--font-ui); /* uppercase, letter-spacing .06em */
+  --type-amount: 500 17px/24px var(--font-ui); /* font-variant-numeric: tabular-nums */
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 18px; --radius-pill: 999px;
+  --elevation-1: 0 1px 2px rgba(30,28,25,.08), 0 2px 6px rgba(30,28,25,.06);
+  --elevation-2: 0 -2px 8px rgba(30,28,25,.08), 0 8px 28px rgba(30,28,25,.16);
+
+  --motion-press: 150ms ease-out;
+  --motion-sheet: 240ms cubic-bezier(.2,.8,.2,1);
+  --motion-settle: 1300ms;
+  --target-min: 44px;
+  --target-shopping-row: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #161513;
+    --color-surface: #1F1D1A;
+    --color-surface-raised: #2A2723;
+    --color-surface-sunken: #121110;
+    --color-text: #EEEAE3;
+    --color-text-muted: #ADA69B;
+    --color-border: #3A3631;
+    --color-border-strong: #7A7368;
+    --color-accent: #8CC4A2;
+    --color-on-accent: #10241A;
+    --color-accent-subtle: #213A2C;
+    --color-on-accent-subtle: #BFE3CC;
+    --color-focus: #8DB0FF;
+    --color-info-bg: #1E2A3B;
+    --color-info-text: #B9CDEB;
+    --color-warning-bg: #3B2D10;
+    --color-warning-text: #F4D18A;
+    --color-warning-border: #7A5A1C;
+    --color-success-bg: #1B3325;
+    --color-success-text: #A9DBBB;
+    --color-danger: #F0918A;
+    --color-highlight: #5A4712;
+    --color-on-highlight: #FFF3CF;
+    --color-reason-positive: #7DBE97;
+    --color-reason-negative: #E09468;
+    --color-reason-track: #121110;
+    --color-scrim: rgba(0, 0, 0, .6);
+    --elevation-1: none;
+    --elevation-2: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-press: 0ms; --motion-sheet: 0ms; --motion-settle: 0ms; }
+}
+</style>
+<style>
+/* Prototype styles. Colour, type, spacing, radius and elevation come only from the tokens above. */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; }
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; background: var(--color-surface-sunken); color: var(--color-text); font: var(--type-body); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+button, input, textarea { font: inherit; color: inherit; }
+svg.i { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 20px; height: 20px; }
+
+/* Layout: phone beside the control panel on a wide window, panel below on a narrow one */
+.layout { display: flex; flex-wrap: wrap; gap: var(--space-6); justify-content: center; align-items: flex-start; padding: var(--space-6) var(--space-4); }
+.phone { width: 390px; flex: none; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--elevation-1); }
+.bare body, html.bare { background: var(--color-bg); }
+.bare .layout { padding: 0; display: block; }
+.bare .phone { border: 0; border-radius: 0; box-shadow: none; width: 100%; max-width: 390px; }
+.bare .panel { display: none; }
+.shot *, .shot *::before, .shot *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
+
+/* A screen fills a 390 x 844 phone and grows when its content is longer */
+.screen { position: relative; min-height: 844px; display: flex; flex-direction: column; }
+.screen[hidden] { display: none; }
+
+/* Top bar */
+.top { padding: var(--space-3) var(--space-4) var(--space-2); display: flex; flex-direction: column; gap: var(--space-1); }
+.top-row { display: flex; align-items: center; justify-content: space-between; min-height: var(--target-min); gap: var(--space-2); }
+.top h1 { margin: 0; font: var(--type-title-screen); }
+.top .sub { font: var(--type-body-sm); color: var(--color-text-muted); }
+.top-actions { display: flex; gap: var(--space-1); }
+.icon-btn { width: var(--target-min); height: var(--target-min); display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; border-radius: var(--radius-pill); color: var(--color-text); padding: 0; }
+.back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent); font: var(--type-body); font-weight: 700; text-decoration: none; }
+
+/* Recipes screen shown behind sheets */
+.lib { flex: 1; display: flex; flex-direction: column; }
+.lib-head { display: flex; align-items: flex-end; justify-content: space-between; }
+.search { margin: var(--space-2) var(--space-4) var(--space-3); min-height: 48px; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border-strong); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); color: var(--color-text-muted); }
+.rows { list-style: none; margin: 0; padding: 0; flex: 1; }
+.rows li { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
+.rows .t { font: var(--type-heading); }
+.rows .m { font: var(--type-body-sm); color: var(--color-text-muted); margin-top: 2px; }
+.nav { display: flex; border-top: 1px solid var(--color-border); background: var(--color-surface); padding-bottom: var(--space-4); }
+.nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--space-2) 0; min-height: 56px; color: var(--color-text-muted); text-decoration: none; font: var(--type-body-sm); }
+.nav a.on { color: var(--color-accent); font-weight: 700; }
+
+/* Bottom sheet */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--elevation-2); padding: var(--space-2) var(--space-4) var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
+.handle { align-self: center; width: 36px; height: 4px; border-radius: var(--radius-pill); background: var(--color-border-strong); margin-bottom: var(--space-1); }
+.sheet h2 { margin: 0; font: var(--type-title-sheet); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sheet-head .icon-btn { margin-right: calc(-1 * var(--space-2)); }
+.stack { display: flex; flex-direction: column; gap: var(--space-3); }
+
+/* Text */
+p { margin: 0; }
+.muted { color: var(--color-text-muted); }
+.small { font: var(--type-body-sm); }
+.label { font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); display: flex; align-items: baseline; gap: var(--space-2); }
+.label .opt { font: var(--type-label); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.hint { font: var(--type-body-sm); color: var(--color-text-muted); }
+.url { font: var(--type-body-sm); color: var(--color-text-muted); overflow-wrap: anywhere; display: flex; gap: var(--space-2); align-items: flex-start; }
+.url svg { margin-top: 0; }
+
+/* Buttons */
+.btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid transparent; font: var(--type-body); font-weight: 700; text-decoration: none; cursor: pointer; }
+.btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
+.btn[disabled], .btn.is-disabled { background: var(--color-surface-sunken); color: var(--color-text-muted); border-color: var(--color-border); cursor: not-allowed; }
+.btn.is-busy { opacity: 1; }
+.spinner { width: 20px; height: 20px; border-radius: var(--radius-pill); border: 3px solid currentColor; border-right-color: transparent; animation: spin 900ms linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+/* Fields */
+.field { display: flex; flex-direction: column; gap: var(--space-2); }
+.input { width: 100%; min-height: 48px; padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: var(--type-body); }
+.input::placeholder { color: var(--color-text-muted); opacity: 1; }
+.input:focus, .input.is-focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
+.input[readonly] { background: var(--color-surface-sunken); }
+textarea.input { resize: vertical; display: block; line-height: 24px; }
+.with-suffix { position: relative; }
+.with-suffix .input { padding-right: 56px; }
+.with-suffix .suffix { position: absolute; right: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
+.input.is-error { border: 2px solid var(--color-danger); padding: calc(var(--space-3) - 1px); }
+.error { display: flex; gap: var(--space-2); align-items: flex-start; color: var(--color-danger); font: var(--type-body-sm); font-weight: 700; }
+.row { display: flex; gap: var(--space-3); align-items: flex-end; }
+.row.mid { align-items: center; }
+.row > .grow { flex: 1; min-width: 0; }
+
+/* Segmented choice: selected option has a tick as well as the fill, so colour is not the only signal */
+.seg { display: flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-md); background: var(--color-surface-sunken); border: 1px solid var(--color-border); }
+.seg button { flex: 1; min-height: var(--target-min); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: var(--type-body-sm); font-weight: 700; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); border-color: var(--color-accent); }
+.seg button svg { width: 16px; height: 16px; }
+
+/* Banners and cards */
+.banner { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border-radius: var(--radius-md); font: var(--type-body-sm); font-weight: 700; }
+.banner svg { width: 20px; height: 20px; }
+.banner-info { background: var(--color-info-bg); color: var(--color-info-text); }
+.banner-warning { background: var(--color-warning-bg); color: var(--color-warning-text); border: 1px solid var(--color-warning-border); }
+.card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
+.card .t { font: var(--type-heading); }
+
+/* Progress */
+.progress { height: 8px; border-radius: var(--radius-pill); background: var(--color-surface-sunken); border: 1px solid var(--color-border); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--color-accent); border-radius: var(--radius-pill); }
+
+/* Full screen body and sticky footer */
+.body { flex: 1; padding: var(--space-3) var(--space-4) var(--space-6); display: flex; flex-direction: column; gap: var(--space-5); }
+.centre { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: stretch; text-align: center; gap: var(--space-3); padding: 0 var(--space-4) var(--space-7); }
+.centre h2 { margin: 0; font: var(--type-heading); }
+.centre p, .centre h2 { text-wrap: balance; }
+.foot { position: sticky; bottom: 0; background: var(--color-bg); border-top: 1px solid var(--color-border); padding: var(--space-3) var(--space-4) var(--space-5); }
+
+/* Recipe view while still being read */
+.prov { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-accent); font-weight: 700; text-decoration: none; }
+.sec { font: var(--type-heading); margin: 0; }
+.lines { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border); }
+.lines li { padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+.lines li.head { font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); padding-top: var(--space-4); }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: var(--space-4); }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 32px 1fr; gap: var(--space-2); }
+.steps li::before { content: counter(s); font: var(--type-heading); color: var(--color-accent); }
+
+/* Control panel (prototype chrome, not part of the design) */
+.panel { width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: var(--space-5); }
+.panel h1 { margin: 0; font: var(--type-title-sheet); }
+.panel a { color: var(--color-accent); }
+#state-nav { display: flex; flex-direction: column; gap: var(--space-4); }
+.panel section { display: flex; flex-direction: column; gap: var(--space-2); }
+.panel ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.panel li a { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); color: var(--color-text); text-decoration: none; font: var(--type-body-sm); }
+.panel li a[aria-current="true"] { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); font-weight: 700; }
+.panel .note { font: var(--type-body-sm); color: var(--color-text-muted); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); }
+.panel .note strong { color: var(--color-text); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></symbol>
+    <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3 3l18 18M8.6 16.4a5 5 0 0 1 6.8 0M5.2 13a9.8 9.8 0 0 1 4.6-2.6M18.8 13a9.8 9.8 0 0 0-2.3-1.6M2 9.4a15 15 0 0 1 4-2.5M22 9.4A15 15 0 0 0 11 5.6M12 20h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-recipes" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7.5h6"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 8h16l-1.5 11a1.5 1.5 0 0 1-1.5 1.3H7a1.5 1.5 0 0 1-1.5-1.3zM8.5 8a3.5 3.5 0 0 1 7 0"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01"/></symbol>
+  </defs>
+</svg>
+
+<div class="layout">
+<main class="phone" id="phone" aria-label="Phone, 390 px">
+
+<!-- Recipes screen behind every sheet. Cloned into each sheet state by the script, so it is written once. -->
+<template id="library">
+  <div class="lib" aria-hidden="true">
+    <div class="top">
+      <div class="lib-head">
+        <div><h1>Recipes</h1><div class="sub">124 recipes</div></div>
+        <div class="top-actions">
+          <span class="icon-btn"><svg class="i"><use href="#i-plus"/></svg></span>
+          <span class="icon-btn"><svg class="i"><use href="#i-gear"/></svg></span>
+        </div>
+      </div>
+    </div>
+    <div class="search"><svg class="i sm"><use href="#i-search"/></svg>Search recipes</div>
+    <ul class="rows">
+      <li><div class="t">Chicken tikka masala</div><div class="m">1 hr 10 min &middot; BBC Good Food</div></li>
+      <li><div class="t">Chilli con carne</div><div class="m">1 hr 30 min &middot; BBC Good Food</div></li>
+      <li><div class="t">Tarka dal</div><div class="m">40 min &middot; RecipeTin Eats</div></li>
+      <li><div class="t">Lemon roast chicken</div><div class="m">1 hr 30 min &middot; Our recipe</div></li>
+      <li><div class="t">Pasta e ceci</div><div class="m">35 min &middot; Jamie Oliver</div></li>
+      <li><div class="t">Fennel and sausage pasta</div><div class="m">30 min &middot; Weeknight Kitchen, page 112</div></li>
+      <li><div class="t">Fish tacos</div><div class="m">25 min &middot; RecipeTin Eats</div></li>
+      <li><div class="t">Thai green curry</div><div class="m">35 min &middot; RecipeTin Eats</div></li>
+      <li><div class="t">Shakshuka</div><div class="m">30 min &middot; BBC Good Food</div></li>
+    </ul>
+    <nav class="nav">
+      <a class="on"><svg class="i"><use href="#i-recipes"/></svg>Recipes</a>
+      <a><svg class="i"><use href="#i-plan"/></svg>Plan</a>
+      <a><svg class="i"><use href="#i-shop"/></svg>Shopping</a>
+    </nav>
+  </div>
+  <div class="scrim"></div>
+</template>
+
+<!-- ============ Add a recipe ============ -->
+<section class="screen" data-state="add-a-recipe" data-group="Add a recipe" data-name="Routes sheet" data-ref="BRIEF 6.5; wireframe 21" hidden>
+  <div data-library></div>
+  <div class="sheet" role="dialog" aria-label="Add a recipe">
+    <div class="handle"></div>
+    <h2>Add a recipe</h2>
+    <div class="stack">
+      <a class="btn btn-primary" href="?state=paste-empty"><svg class="i sm"><use href="#i-link"/></svg>Paste a link</a>
+      <a class="btn btn-secondary" href="?state=type-empty">Type one in</a>
+    </div>
+    <p class="small muted">Or share a recipe page to Finders Eaters from your browser. On iPhone, set up the Shortcut once in Settings.</p>
+  </div>
+</section>
+
+<!-- ============ Paste a link ============ -->
+<section class="screen" data-state="paste-empty" data-group="Paste a link" data-name="Empty" data-ref="BRIEF 6.5; wireframe 22" hidden>
+  <div data-library></div>
+  <div class="sheet" role="dialog" aria-label="Paste a link">
+    <div class="handle"></div>
+    <h2>Paste a link</h2>
+    <div class="field">
+      <input class="input is-focus" type="url" inputmode="url" aria-label="Link" placeholder="https://">
+    </div>
+    <button class="btn btn-primary" disabled>Import</button>
+  </div>
+</section>
+
+<section class="screen" data-state="paste-filled" data-group="Paste a link" data-name="Link pasted" data-ref="BRIEF 6.5; wireframe 22" hidden>
+  <div data-library></div>
+  <div class="sheet" role="dialog" aria-label="Paste a link">
+    <div class="handle"></div>
+    <h2>Paste a link</h2>
+    <div class="field">
+      <input class="input is-focus" type="url" inputmode="url" aria-label="Link" value="https://www.bbcgoodfood.com/recipes/chicken-tikka-masala">
+    </div>
+    <a class="btn btn-primary" href="?state=reading">Import</a>
+  </div>
+</section>
+
+<section class="screen" data-state="paste-importing" data-group="Paste a link" data-name="Opening the page" data-ref="import-capture 4.1 (server fetch, up to 8 s)" hidden>
+  <div data-library></div>
+  <div class="sheet" role="dialog" aria-label="Paste a link" aria-busy="true">
+    <div class="handle"></div>
+    <h2>Paste a link</h2>
+    <div class="field">
+      <input class="input" type="url" readonly aria-label="Link" value="https://www.bbcgoodfood.com/recipes/chicken-tikka-masala">
+    </div>
+    <button class="btn btn-primary is-busy" aria-disabled="true"><span class="spinner" aria-hidden="true"></span>Opening that page...</button>
+  </div>
+</section>
+
+<section class="screen" data-state="paste-invalid" data-group="Paste a link" data-name="Not a link" data-ref="import-capture 3 (url must be http or https)" hidden>
+  <div data-library></div>
+  <div class="sheet" role="dialog" aria-label="Paste a link">
+    <div class="handle"></div>
+    <h2>Paste a link</h2>
+    <div class="field">
+      <input class="input is-error" type="url" aria-label="Link" aria-invalid="true" aria-describedby="paste-err" value="chicken tikka masala bbc">
+      <p class="error" id="paste-err"><svg class="i sm"><use href="#i-alert"/></svg>That isn't a link. Paste the address of the recipe page, starting https://</p>
+    </div>
+    <button class="btn btn-primary">Import</button>
+  </div>
+</section>
+
+<!-- ============ Reading ============ -->
+<section class="screen" data-state="reading" data-group="After import" data-name="Reading the recipe" data-ref="BRIEF 6.5; wireframe 23" hidden>
+  <div class="top">
+    <div class="top-row"><a class="back" href="?state=add-a-recipe"><svg class="i"><use href="#i-back"/></svg>Recipes</a></div>
+    <h1>Chicken tikka masala</h1>
+    <div class="sub">From BBC Good Food</div>
+  </div>
+  <div class="centre" role="status">
+    <h2>Reading the recipe...</h2>
+    <p class="muted">It's already saved in your library.</p>
+    <div class="progress" role="progressbar" aria-label="Reading the recipe" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55"><i style="width:55%"></i></div>
+  </div>
+</section>
+
+<section class="screen" data-state="still-being-read" data-group="After import" data-name="Still being read" data-ref="BRIEF 6.5; wireframe 24" hidden>
+  <div class="top">
+    <div class="top-row">
+      <a class="back" href="?state=add-a-recipe"><svg class="i"><use href="#i-back"/></svg>Recipes</a>
+      <div class="top-actions">
+        <span class="icon-btn" role="button" aria-label="Favourite"><svg class="i"><use href="#i-heart"/></svg></span>
+        <span class="icon-btn" role="button" aria-label="More"><svg class="i"><use href="#i-more"/></svg></span>
+      </div>
+    </div>
+    <h1>Chicken tikka masala</h1>
+  </div>
+  <div class="body">
+    <a class="prov" href="#">From BBC Good Food<svg class="i sm"><use href="#i-out"/></svg></a>
+    <div class="banner banner-info" role="status"><svg class="i"><use href="#i-info"/></svg><span>Still being read. Lines show as written for now.</span></div>
+    <div class="stack">
+      <h2 class="sec">Ingredients</h2>
+      <ul class="lines">
+        <li class="head">For the marinade</li>
+        <li>4 skinless chicken breasts, cut into chunks</li>
+        <li>150g natural yogurt</li>
+        <li>1 tbsp garam masala</li>
+        <li>a thumb-sized piece ginger, grated</li>
+        <li>3 garlic cloves, crushed</li>
+        <li class="head">For the sauce</li>
+        <li>25g butter</li>
+        <li>2 onions, finely chopped</li>
+        <li>2 x 400g cans chopped tomatoes</li>
+        <li>coriander, to serve</li>
+        <li>salt and pepper, to taste</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <h2 class="sec">Method</h2>
+      <ol class="steps">
+        <li>Mix the yogurt, garam masala, ginger and garlic. Stir in the chicken and leave for at least 30 mins.</li>
+        <li>Melt the butter in a large pan and fry the onions until soft and golden.</li>
+        <li>Add the tomatoes and simmer for 15 mins, then add the chicken and its marinade and cook for 20 mins more.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Couldn't read that page: one state per reason ============ -->
+<section class="screen" data-state="unreadable-blocked" data-group="Couldn't read that page" data-name="blocked" data-ref="import-capture 4.4" hidden>
+  <div data-library></div>
+  <div class="sheet" role="alertdialog" aria-label="Couldn't read that page">
+    <div class="handle"></div>
+    <h2>Couldn't read that page</h2>
+    <p class="url"><svg class="i sm"><use href="#i-link"/></svg>https://www.seriouseats.com/the-food-lab-best-chocolate-chip-cookie-recipe</p>
+    <p>This site won't let Finders Eaters read it. On iPhone, share it from Safari with the Shortcut; or type it in.</p>
+    <p class="small muted">Nothing was saved.</p>
+    <div class="stack">
+      <a class="btn btn-primary" href="?state=type-from-link">Type it in</a>
+      <a class="btn btn-secondary" href="?state=add-a-recipe">Close</a>
+    </div>
+  </div>
+</section>
+
+<section class="screen" data-state="unreadable-fetch-failed" data-group="Couldn't read that page" data-name="fetch_failed" data-ref="import-capture 4.4" hidden>
+  <div data-library></div>
+  <div class="sheet" role="alertdialog" aria-label="Couldn't read that page">
+    <div class="handle"></div>
+    <h2>Couldn't read that page</h2>
+    <p class="url"><svg class="i sm"><use href="#i-link"/></svg>https://www.recipetineat.com/fish-tacos/</p>
+    <p>Couldn't open that page. Check the link, or type the recipe in.</p>
+    <p class="small muted">Nothing was saved.</p>
+    <div class="stack">
+      <a class="btn btn-primary" href="?state=type-from-link">Type it in</a>
+      <a class="btn btn-secondary" href="?state=add-a-recipe">Close</a>
+    </div>
+  </div>
+</section>
+
+<section class="screen" data-state="unreadable-no-recipe" data-group="Couldn't read that page" data-name="no_recipe" data-ref="import-capture 4.4" hidden>
+  <div data-library></div>
+  <div class="sheet" role="alertdialog" aria-label="Couldn't read that page">
+    <div class="handle"></div>
+    <h2>Couldn't read that page</h2>
+    <p class="url"><svg class="i sm"><use href="#i-link"/></svg>https://www.theguardian.com/food/2026/nov/14/how-to-cook-the-perfect-dal</p>
+    <p>Couldn't find a recipe on that page. You can type it in.</p>
+    <p class="small muted">Nothing was saved.</p>
+    <div class="stack">
+      <a class="btn btn-primary" href="?state=type-from-link">Type it in</a>
+      <a class="btn btn-secondary" href="?state=add-a-recipe">Close</a>
+    </div>
+  </div>
+</section>
+
+<section class="screen" data-state="unreadable-recipe-list" data-group="Couldn't read that page" data-name="recipe_list" data-ref="import-capture 4.4" hidden>
+  <div data-library></div>
+  <div class="sheet" role="alertdialog" aria-label="Couldn't read that page">
+    <div class="handle"></div>
+    <h2>Couldn't read that page</h2>
+    <p class="url"><svg class="i sm"><use href="#i-link"/></svg>https://www.bbcgoodfood.com/recipes/collection/curry-recipes</p>
+    <p>That page lists several recipes. Open the one you want and share that.</p>
+    <p class="small muted">Nothing was saved.</p>
+    <div class="stack">
+      <a class="btn btn-primary" href="?state=type-from-link">Type it in</a>
+      <a class="btn btn-secondary" href="?state=add-a-recipe">Close</a>
+    </div>
+  </div>
+</section>
+
+<section class="screen" data-state="unreadable-too-large" data-group="Couldn't read that page" data-name="too_large" data-ref="import-capture 4.4" hidden>
+  <div data-library></div>
+  <div class="sheet" role="alertdialog" aria-label="Couldn't read that page">
+    <div class="handle"></div>
+    <h2>Couldn't read that page</h2>
+    <p class="url"><svg class="i sm"><use href="#i-link"/></svg>https://www.example-food-forum.co.uk/threads/sunday-roast-ideas.48213/</p>
+    <p>That page didn't look like one recipe. You can type it in.</p>
+    <p class="small muted">Nothing was saved.</p>
+    <div class="stack">
+      <a class="btn btn-primary" href="?state=type-from-link">Type it in</a>
+      <a class="btn btn-secondary" href="?state=add-a-recipe">Close</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Already in your library ============ -->
+<section class="screen" data-state="already-in-library" data-group="Already in your library" data-name="Open it or Import again" data-ref="import-capture 5; wireframe 26" hidden>
+  <div data-library></div>
+  <div class="sheet" role="dialog" aria-label="Already in your library">
+    <div class="handle"></div>
+    <h2>Already in your library</h2>
+    <div class="card">
+      <div class="t">Chilli con carne</div>
+      <div class="small muted">BBC Good Food &middot; Cooked 3 weeks ago</div>
+    </div>
+    <div class="stack">
+      <a class="btn btn-primary" href="#">Open it</a>
+      <a class="btn btn-secondary" href="?state=reading">Import again</a>
+    </div>
+    <p class="small muted">Import again saves a second copy.</p>
+  </div>
+</section>
+
+<!-- ============ Type one in ============ -->
+<section class="screen" data-state="type-empty" data-group="Type one in" data-name="Empty" data-ref="v0.1 17.3; import-capture 6; wireframe 29" hidden>
+  <div class="top">
+    <div class="top-row"><a class="back" href="?state=add-a-recipe"><svg class="i"><use href="#i-x"/></svg>Cancel</a></div>
+    <h1>Type one in</h1>
+  </div>
+  <form class="body" onsubmit="return false">
+    <div class="field"><label class="label" for="te-title">Title</label><input class="input" id="te-title"></div>
+    <div class="field">
+      <span class="label">Where it's from</span>
+      <div class="seg" role="group" aria-label="Where it's from"><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>A book</button><button type="button" aria-pressed="false">Our recipe</button></div>
+      <div class="row">
+        <div class="field grow"><label class="label" for="te-book">Book title</label><input class="input" id="te-book"></div>
+        <div class="field" style="width:112px"><label class="label" for="te-page">Page <span class="opt">optional</span></label><input class="input" id="te-page" inputmode="numeric"></div>
+      </div>
+    </div>
+    <div class="field">
+      <span class="label">Serves or makes <span class="opt">optional</span></span>
+      <div class="row mid">
+        <div class="seg grow" role="group" aria-label="Serves or makes"><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Serves</button><button type="button" aria-pressed="false">Makes</button></div>
+        <input class="input" style="width:80px" inputmode="numeric" aria-label="How many">
+      </div>
+    </div>
+    <div class="field" style="width:160px"><label class="label" for="te-time">Total time <span class="opt">optional</span></label><div class="with-suffix"><input class="input" id="te-time" inputmode="numeric"><span class="suffix">min</span></div></div>
+    <div class="field"><label class="label" for="te-ing">Ingredients</label><span class="hint">One per line</span><textarea class="input" id="te-ing" rows="7"></textarea></div>
+    <div class="field"><label class="label" for="te-method">Method <span class="opt">optional</span></label><span class="hint">One step per paragraph</span><textarea class="input" id="te-method" rows="6"></textarea></div>
+  </form>
+  <div class="foot"><a class="btn btn-primary" href="?state=type-errors">Save recipe</a></div>
+</section>
+
+<section class="screen" data-state="type-filled-book" data-group="Type one in" data-name="Filled: a book" data-ref="v0.1 17.3; import-capture 6; wireframe 29" hidden>
+  <div class="top">
+    <div class="top-row"><a class="back" href="?state=add-a-recipe"><svg class="i"><use href="#i-x"/></svg>Cancel</a></div>
+    <h1>Type one in</h1>
+  </div>
+  <form class="body" onsubmit="return false">
+    <div class="field"><label class="label" for="tb-title">Title</label><input class="input" id="tb-title" value="Fennel and sausage pasta"></div>
+    <div class="field">
+      <span class="label">Where it's from</span>
+      <div class="seg" role="group" aria-label="Where it's from"><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>A book</button><button type="button" aria-pressed="false">Our recipe</button></div>
+      <div class="row">
+        <div class="field grow"><label class="label" for="tb-book">Book title</label><input class="input" id="tb-book" value="Weeknight Kitchen"></div>
+        <div class="field" style="width:112px"><label class="label" for="tb-page">Page <span class="opt">optional</span></label><input class="input" id="tb-page" inputmode="numeric" value="112"></div>
+      </div>
+    </div>
+    <div class="field">
+      <span class="label">Serves or makes <span class="opt">optional</span></span>
+      <div class="row mid">
+        <div class="seg grow" role="group" aria-label="Serves or makes"><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Serves</button><button type="button" aria-pressed="false">Makes</button></div>
+        <input class="input" style="width:80px" inputmode="numeric" aria-label="How many" value="4">
+      </div>
+    </div>
+    <div class="field" style="width:160px"><label class="label" for="tb-time">Total time <span class="opt">optional</span></label><div class="with-suffix"><input class="input" id="tb-time" inputmode="numeric" value="30"><span class="suffix">min</span></div></div>
+    <div class="field"><label class="label" for="tb-ing">Ingredients</label><span class="hint">One per line</span><textarea class="input" id="tb-ing" rows="7">6 pork sausages, skins removed
+1 fennel bulb, finely sliced
+2 garlic cloves, crushed
+350g rigatoni
+100ml double cream
+a handful of parmesan, to serve</textarea></div>
+    <div class="field"><label class="label" for="tb-method">Method <span class="opt">optional</span></label><span class="hint">One step per paragraph</span><textarea class="input" id="tb-method" rows="9">Fry the sausage meat until golden, breaking it up with a wooden spoon.
+
+Add the fennel and garlic and cook for 8 mins until soft.
+
+Cook the rigatoni, then stir it through the sauce with the cream and a splash of the pasta water. Serve with the parmesan.</textarea></div>
+  </form>
+  <div class="foot"><a class="btn btn-primary" href="?state=reading">Save recipe</a></div>
+</section>
+
+<section class="screen" data-state="type-filled-own" data-group="Type one in" data-name="Filled: Our recipe, makes" data-ref="v0.1 17.3; import-capture 6" hidden>
+  <div class="top">
+    <div class="top-row"><a class="back" href="?state=add-a-recipe"><svg class="i"><use href="#i-x"/></svg>Cancel</a></div>
+    <h1>Type one in</h1>
+  </div>
+  <form class="body" onsubmit="return false">
+    <div class="field"><label class="label" for="to-title">Title</label><input class="input" id="to-title" value="Cheese scones"></div>
+    <div class="field">
+      <span class="label">Where it's from</span>
+      <div class="seg" role="group" aria-label="Where it's from"><button type="button" aria-pressed="false">A book</button><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Our recipe</button></div>
+    </div>
+    <div class="field">
+      <span class="label">Serves or makes <span class="opt">optional</span></span>
+      <div class="row mid">
+        <div class="seg grow" role="group" aria-label="Serves or makes"><button type="button" aria-pressed="false">Serves</button><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Makes</button></div>
+        <input class="input" style="width:80px" inputmode="numeric" aria-label="How many" value="8">
+      </div>
+    </div>
+    <div class="field" style="width:160px"><label class="label" for="to-time">Total time <span class="opt">optional</span></label><div class="with-suffix"><input class="input" id="to-time" inputmode="numeric" value="35"><span class="suffix">min</span></div></div>
+    <div class="field"><label class="label" for="to-ing">Ingredients</label><span class="hint">One per line</span><textarea class="input" id="to-ing" rows="9">225g self-raising flour
+1 tsp baking powder
+55g cold butter, cubed
+100g mature cheddar, grated
+150ml milk
+For the topping:
+1 egg, beaten
+25g cheddar, grated</textarea></div>
+    <div class="field"><label class="label" for="to-method">Method <span class="opt">optional</span></label><span class="hint">One step per paragraph</span><textarea class="input" id="to-method" rows="6">Heat the oven to 220C. Rub the butter into the flour and baking powder, then stir in the cheese.
+
+Add the milk and bring together into a soft dough. Pat out 2cm thick and cut 8 rounds.
+
+Brush with egg, scatter over the cheese and bake for 12 mins.</textarea></div>
+  </form>
+  <div class="foot"><a class="btn btn-primary" href="?state=reading">Save recipe</a></div>
+</section>
+
+<section class="screen" data-state="type-from-link" data-group="Type one in" data-name="From a link that couldn't be read" data-ref="import-capture 4.4 and 6 (url provenance)" hidden>
+  <div class="top">
+    <div class="top-row"><a class="back" href="?state=unreadable-blocked"><svg class="i"><use href="#i-x"/></svg>Cancel</a></div>
+    <h1>Type one in</h1>
+  </div>
+  <form class="body" onsubmit="return false">
+    <div class="banner banner-info"><svg class="i"><use href="#i-info"/></svg><span>Copy the ingredients and method from the page into the fields below.</span></div>
+    <div class="field"><label class="label" for="tl-title">Title</label><input class="input is-focus" id="tl-title"></div>
+    <div class="field">
+      <span class="label">Where it's from</span>
+      <div class="seg" role="group" aria-label="Where it's from"><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>A link</button><button type="button" aria-pressed="false">A book</button><button type="button" aria-pressed="false">Our recipe</button></div>
+      <div class="field"><label class="label" for="tl-url">Link</label><input class="input" id="tl-url" type="url" value="https://www.seriouseats.com/the-food-lab-best-chocolate-chip-cookie-recipe"></div>
+    </div>
+    <div class="field">
+      <span class="label">Serves or makes <span class="opt">optional</span></span>
+      <div class="row mid">
+        <div class="seg grow" role="group" aria-label="Serves or makes"><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Serves</button><button type="button" aria-pressed="false">Makes</button></div>
+        <input class="input" style="width:80px" inputmode="numeric" aria-label="How many">
+      </div>
+    </div>
+    <div class="field" style="width:160px"><label class="label" for="tl-time">Total time <span class="opt">optional</span></label><div class="with-suffix"><input class="input" id="tl-time" inputmode="numeric"><span class="suffix">min</span></div></div>
+    <div class="field"><label class="label" for="tl-ing">Ingredients</label><span class="hint">One per line</span><textarea class="input" id="tl-ing" rows="7"></textarea></div>
+    <div class="field"><label class="label" for="tl-method">Method <span class="opt">optional</span></label><span class="hint">One step per paragraph</span><textarea class="input" id="tl-method" rows="6"></textarea></div>
+  </form>
+  <div class="foot"><a class="btn btn-primary" href="?state=type-errors">Save recipe</a></div>
+</section>
+
+<section class="screen" data-state="type-errors" data-group="Type one in" data-name="Save with title and ingredients missing" data-ref="import-capture 6 (title required; at least one ingredient line)" hidden>
+  <div class="top">
+    <div class="top-row"><a class="back" href="?state=add-a-recipe"><svg class="i"><use href="#i-x"/></svg>Cancel</a></div>
+    <h1>Type one in</h1>
+  </div>
+  <form class="body" onsubmit="return false">
+    <div class="field"><label class="label" for="tx-title">Title</label><input class="input is-error" id="tx-title" aria-invalid="true" aria-describedby="tx-title-err"><p class="error" id="tx-title-err"><svg class="i sm"><use href="#i-alert"/></svg>Add a title</p></div>
+    <div class="field">
+      <span class="label">Where it's from</span>
+      <div class="seg" role="group" aria-label="Where it's from"><button type="button" aria-pressed="false">A book</button><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Our recipe</button></div>
+    </div>
+    <div class="field">
+      <span class="label">Serves or makes <span class="opt">optional</span></span>
+      <div class="row mid">
+        <div class="seg grow" role="group" aria-label="Serves or makes"><button type="button" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Serves</button><button type="button" aria-pressed="false">Makes</button></div>
+        <input class="input" style="width:80px" inputmode="numeric" aria-label="How many" value="4">
+      </div>
+    </div>
+    <div class="field" style="width:160px"><label class="label" for="tx-time">Total time <span class="opt">optional</span></label><div class="with-suffix"><input class="input" id="tx-time" inputmode="numeric" value="50"><span class="suffix">min</span></div></div>
+    <div class="field"><label class="label" for="tx-ing">Ingredients</label><span class="hint">One per line</span><textarea class="input is-error" id="tx-ing" rows="7" aria-invalid="true" aria-describedby="tx-ing-err"></textarea><p class="error" id="tx-ing-err"><svg class="i sm"><use href="#i-alert"/></svg>Add at least one ingredient, one per line</p></div>
+    <div class="field"><label class="label" for="tx-method">Method <span class="opt">optional</span></label><span class="hint">One step per paragraph</span><textarea class="input" id="tx-method" rows="6">Soften the leeks and potatoes in the butter for 10 mins.
+
+Add the stock, simmer for 20 mins, then blend.</textarea></div>
+  </form>
+  <div class="foot"><a class="btn btn-primary" href="?state=type-errors">Save recipe</a></div>
+</section>
+
+<!-- ============ Share landing (Android) ============ -->
+<section class="screen" data-state="share-link" data-group="Share landing (Android)" data-name="Link found, opening the page" data-ref="import-capture 2 (/share)" hidden>
+  <div class="top">
+    <div class="top-row"><span></span></div>
+    <h1>Add a recipe</h1>
+  </div>
+  <div class="centre" role="status">
+    <div class="card" style="text-align:left">
+      <div class="t">recipetineats.com</div>
+      <p class="url"><svg class="i sm"><use href="#i-link"/></svg>https://www.recipetineats.com/fish-tacos/</p>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:var(--space-2);color:var(--color-text-muted)"><span class="spinner" aria-hidden="true"></span><span>Opening that page...</span></div>
+  </div>
+</section>
+
+<section class="screen" data-state="share-no-link" data-group="Share landing (Android)" data-name="No link in the share" data-ref="import-capture 2; wireframe 27" hidden>
+  <div class="top">
+    <div class="top-row"><span></span></div>
+    <h1>Add a recipe</h1>
+  </div>
+  <div class="centre">
+    <h2>That share didn't include a link</h2>
+    <p class="muted">Share the recipe page itself, or type the recipe in.</p>
+    <div class="stack" style="margin-top:var(--space-3)">
+      <a class="btn btn-primary" href="?state=type-empty">Type it in</a>
+      <a class="btn btn-secondary" href="?state=add-a-recipe">Go to Recipes</a>
+    </div>
+  </div>
+</section>
+
+<section class="screen" data-state="share-offline" data-group="Share landing (Android)" data-name="Offline: link kept in Paste a link" data-ref="import-capture 2; wireframe 28" hidden>
+  <div data-library></div>
+  <div class="sheet" role="dialog" aria-label="Paste a link">
+    <div class="handle"></div>
+    <div class="banner banner-warning" role="status"><svg class="i"><use href="#i-offline"/></svg><span>You're offline</span></div>
+    <h2>Paste a link</h2>
+    <div class="field">
+      <input class="input" type="url" aria-label="Link" value="https://www.recipetineats.com/fish-tacos/">
+      <p class="hint">We kept the link. Import it when you're back online.</p>
+    </div>
+    <button class="btn btn-primary" disabled>Import</button>
+  </div>
+</section>
+
+</main>
+
+<aside class="panel" aria-label="Prototype controls">
+  <div class="stack">
+    <h1>Type it in and the import states</h1>
+    <p class="small muted">Prototype for issue #81. States only, no working logic. <a href="index.html">All states</a></p>
+  </div>
+  <section>
+    <span class="label">Theme</span>
+    <div class="seg" role="group" aria-label="Theme" id="theme-seg">
+      <button type="button" data-theme-set="system">System</button>
+      <button type="button" data-theme-set="light">Light</button>
+      <button type="button" data-theme-set="dark">Dark</button>
+    </div>
+  </section>
+  <p class="note" id="state-note"></p>
+  <nav id="state-nav" aria-label="States"></nav>
+</aside>
+</div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var root = document.documentElement;
+  if (params.get('bare') === '1') root.classList.add('bare');
+  if (params.get('shot') === '1') root.classList.add('shot');
+
+  // Theme: tokens.css switches on prefers-color-scheme. To force a theme, rewrite that one media rule.
+  var tokenSheet = document.getElementById('tokens').sheet;
+  var darkRule = null;
+  for (var i = 0; i < tokenSheet.cssRules.length; i++) {
+    var r = tokenSheet.cssRules[i];
+    if (r.media && /prefers-color-scheme:\s*dark/.test(r.media.mediaText)) darkRule = r;
+  }
+  var originalMedia = darkRule ? darkRule.media.mediaText : '';
+  function setTheme(t) {
+    if (darkRule) darkRule.media.mediaText = t === 'dark' ? 'all' : t === 'light' ? 'not all' : originalMedia;
+    if (t === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+    document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+      var on = b.getAttribute('data-theme-set') === t;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    try { localStorage.setItem('fe-proto-theme', t); } catch (e) {}
+  }
+  var theme = params.get('theme');
+  if (!theme) { try { theme = localStorage.getItem('fe-proto-theme'); } catch (e) {} }
+  setTheme(theme === 'light' || theme === 'dark' ? theme : 'system');
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-set')); });
+  });
+
+  // The Recipes screen behind each sheet
+  var lib = document.getElementById('library');
+  document.querySelectorAll('[data-library]').forEach(function (slot) {
+    slot.replaceWith(lib.content.cloneNode(true));
+  });
+
+  // State switcher
+  var screens = Array.prototype.slice.call(document.querySelectorAll('.screen'));
+  var want = params.get('state');
+  var current = screens.filter(function (s) { return s.dataset.state === want; })[0] || screens[0];
+  current.hidden = false;
+  document.title = current.dataset.group + ': ' + current.dataset.name + ' - prototype #81';
+  document.getElementById('state-note').innerHTML = '<strong>' + current.dataset.group + ': ' + current.dataset.name + '</strong><br>From ' + current.dataset.ref;
+
+  var nav = document.getElementById('state-nav');
+  var groups = {};
+  screens.forEach(function (s) {
+    var g = s.dataset.group;
+    if (!groups[g]) {
+      var sec = document.createElement('section');
+      sec.innerHTML = '<span class="label"></span><ul></ul>';
+      sec.firstChild.textContent = g;
+      nav.appendChild(sec);
+      groups[g] = sec.querySelector('ul');
+    }
+    var li = document.createElement('li');
+    var a = document.createElement('a');
+    a.href = '?state=' + s.dataset.state;
+    a.textContent = s.dataset.name;
+    if (s === current) a.setAttribute('aria-current', 'true');
+    li.appendChild(a);
+    groups[g].appendChild(li);
+  });
+
+  // Keep the bare and shot flags when following links inside the prototype
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="?state="]');
+    if (!a) return;
+    var next = new URLSearchParams(a.getAttribute('href').slice(1));
+    ['bare', 'shot'].forEach(function (k) { if (params.get(k)) next.set(k, params.get(k)); });
+    e.preventDefault();
+    location.search = next.toString();
+  });
+})();
+</script>
+</body>
+</html>

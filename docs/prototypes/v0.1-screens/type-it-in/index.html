@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype #81: Type it in and the import states</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--type-body); -webkit-font-smoothing: antialiased; }
+main { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-7); display: flex; flex-direction: column; gap: var(--space-5); }
+h1 { margin: 0; font: var(--type-title-screen); }
+h2 { margin: 0 0 var(--space-2); font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+p { margin: 0; }
+.muted { color: var(--color-text-muted); font: var(--type-body-sm); }
+ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border); }
+li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); min-height: var(--target-min); }
+li > a:first-child { flex: 1; color: var(--color-text); font-weight: 700; text-decoration: none; }
+li .ref { display: block; font: var(--type-body-sm); color: var(--color-text-muted); font-weight: 400; }
+li .theme { font: var(--type-body-sm); color: var(--color-accent); }
+a { color: var(--color-accent); }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Type it in and the import states</h1>
+    <p class="muted">Prototype for issue #81. Every state of getting a recipe in, at 390 px, in light and dark. States only, no working logic. Each state opens in <a href="screens.html">screens.html</a>, which has a state list and a System, Light and Dark switch beside the phone. Pages open straight from the file system with no network.</p>
+  </div>
+
+  <section>
+    <h2>Add a recipe</h2>
+    <ul>
+      <li><a href="screens.html?state=add-a-recipe">Routes sheet<span class="ref">BRIEF 6.5, wireframe 21</span></a><a class="theme" href="screens.html?state=add-a-recipe&amp;theme=light">Light</a><a class="theme" href="screens.html?state=add-a-recipe&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Paste a link</h2>
+    <ul>
+      <li><a href="screens.html?state=paste-empty">Empty<span class="ref">BRIEF 6.5, wireframe 22</span></a><a class="theme" href="screens.html?state=paste-empty&amp;theme=light">Light</a><a class="theme" href="screens.html?state=paste-empty&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=paste-filled">Link pasted<span class="ref">BRIEF 6.5, wireframe 22</span></a><a class="theme" href="screens.html?state=paste-filled&amp;theme=light">Light</a><a class="theme" href="screens.html?state=paste-filled&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=paste-importing">Opening the page<span class="ref">import-capture 4.1, server fetch up to 8 s</span></a><a class="theme" href="screens.html?state=paste-importing&amp;theme=light">Light</a><a class="theme" href="screens.html?state=paste-importing&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=paste-invalid">Not a link<span class="ref">import-capture 3, url must be http or https</span></a><a class="theme" href="screens.html?state=paste-invalid&amp;theme=light">Light</a><a class="theme" href="screens.html?state=paste-invalid&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>After import</h2>
+    <ul>
+      <li><a href="screens.html?state=reading">Reading the recipe<span class="ref">BRIEF 6.5, wireframe 23</span></a><a class="theme" href="screens.html?state=reading&amp;theme=light">Light</a><a class="theme" href="screens.html?state=reading&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=still-being-read">Still being read<span class="ref">BRIEF 6.5, wireframe 24</span></a><a class="theme" href="screens.html?state=still-being-read&amp;theme=light">Light</a><a class="theme" href="screens.html?state=still-being-read&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Couldn't read that page</h2>
+    <ul>
+      <li><a href="screens.html?state=unreadable-blocked">blocked<span class="ref">import-capture 4.4</span></a><a class="theme" href="screens.html?state=unreadable-blocked&amp;theme=light">Light</a><a class="theme" href="screens.html?state=unreadable-blocked&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=unreadable-fetch-failed">fetch_failed<span class="ref">import-capture 4.4</span></a><a class="theme" href="screens.html?state=unreadable-fetch-failed&amp;theme=light">Light</a><a class="theme" href="screens.html?state=unreadable-fetch-failed&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=unreadable-no-recipe">no_recipe<span class="ref">import-capture 4.4</span></a><a class="theme" href="screens.html?state=unreadable-no-recipe&amp;theme=light">Light</a><a class="theme" href="screens.html?state=unreadable-no-recipe&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=unreadable-recipe-list">recipe_list<span class="ref">import-capture 4.4</span></a><a class="theme" href="screens.html?state=unreadable-recipe-list&amp;theme=light">Light</a><a class="theme" href="screens.html?state=unreadable-recipe-list&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=unreadable-too-large">too_large<span class="ref">import-capture 4.4</span></a><a class="theme" href="screens.html?state=unreadable-too-large&amp;theme=light">Light</a><a class="theme" href="screens.html?state=unreadable-too-large&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Already in your library</h2>
+    <ul>
+      <li><a href="screens.html?state=already-in-library">Open it or Import again<span class="ref">import-capture 5, wireframe 26</span></a><a class="theme" href="screens.html?state=already-in-library&amp;theme=light">Light</a><a class="theme" href="screens.html?state=already-in-library&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Type one in</h2>
+    <ul>
+      <li><a href="screens.html?state=type-empty">Empty<span class="ref">v0.1 17.3, import-capture 6, wireframe 29</span></a><a class="theme" href="screens.html?state=type-empty&amp;theme=light">Light</a><a class="theme" href="screens.html?state=type-empty&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=type-filled-book">Filled: a book<span class="ref">v0.1 17.3, wireframe 29</span></a><a class="theme" href="screens.html?state=type-filled-book&amp;theme=light">Light</a><a class="theme" href="screens.html?state=type-filled-book&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=type-filled-own">Filled: Our recipe, makes<span class="ref">v0.1 17.3, import-capture 6</span></a><a class="theme" href="screens.html?state=type-filled-own&amp;theme=light">Light</a><a class="theme" href="screens.html?state=type-filled-own&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=type-from-link">From a link that couldn't be read<span class="ref">import-capture 4.4 and 6</span></a><a class="theme" href="screens.html?state=type-from-link&amp;theme=light">Light</a><a class="theme" href="screens.html?state=type-from-link&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=type-errors">Save with title and ingredients missing<span class="ref">import-capture 6</span></a><a class="theme" href="screens.html?state=type-errors&amp;theme=light">Light</a><a class="theme" href="screens.html?state=type-errors&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Share landing (Android)</h2>
+    <ul>
+      <li><a href="screens.html?state=share-link">Link found, opening the page<span class="ref">import-capture 2</span></a><a class="theme" href="screens.html?state=share-link&amp;theme=light">Light</a><a class="theme" href="screens.html?state=share-link&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=share-no-link">No link in the share<span class="ref">import-capture 2, wireframe 27</span></a><a class="theme" href="screens.html?state=share-no-link&amp;theme=light">Light</a><a class="theme" href="screens.html?state=share-no-link&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=share-offline">Offline: link kept in Paste a link<span class="ref">import-capture 2, wireframe 28</span></a><a class="theme" href="screens.html?state=share-offline&amp;theme=light">Light</a><a class="theme" href="screens.html?state=share-offline&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <p class="muted">Fonts are embedded in fonts.css (SIL Open Font License). tokens.css is a byte-for-byte copy of docs/design-reference/tokens.css; screens.html carries the same tokens inline so its theme switch works from the file system.</p>
+</main>
+</body>
+</html>
