@@ -1,0 +1,60 @@
+.viewport {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-3));
+  left: var(--space-4);
+  z-index: 1;
+  outline: 0;
+}
+
+.toast {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: var(--elevation-2);
+  transition:
+    opacity var(--motion-sheet),
+    transform var(--motion-sheet);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    transform: translateY(var(--space-4));
+  }
+
+  &[data-limited] {
+    opacity: 0;
+  }
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: var(--type-body);
+}
+
+.undo {
+  flex-shrink: 0;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-accent);
+  font: var(--type-button);
+  cursor: pointer;
+}
