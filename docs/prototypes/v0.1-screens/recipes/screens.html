@@ -141,7 +141,8 @@ svg.i.xs { width: 16px; height: 16px; }
 .search-wrap { position: relative; margin: var(--space-2) var(--space-4) 0; }
 .search { min-height: 48px; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border-strong); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); color: var(--color-text); white-space: nowrap; overflow: hidden; }
 .search .ph { color: var(--color-text-muted); }
-.search .q { overflow: hidden; text-overflow: clip; }
+/* Room above and below the text so the wavy error underline is not clipped */
+.search .q { overflow: hidden; text-overflow: clip; padding: var(--space-2) 0; }
 .search.is-focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
 .search.is-error { border: 2px solid var(--color-danger); padding: 0 calc(var(--space-3) - 1px); }
 .search.is-disabled { background: var(--color-surface-sunken); border-color: var(--color-border); color: var(--color-text-muted); }
@@ -172,10 +173,12 @@ u.bad { text-decoration: underline wavy var(--color-danger); text-decoration-thi
 /* Exclude: outlined, a minus and a struck-through label */
 .chip.exc { background: transparent; border: 2px dashed var(--color-text); padding: 0 calc(var(--space-3) - 1px); }
 .chip.exc .lbl { text-decoration: line-through; text-decoration-thickness: 2px; }
-.chip.more { border-color: transparent; background: none; color: var(--color-accent); padding: 0 var(--space-2); }
+/* No left padding, so "More" lines up with the chips above when it wraps to its own line */
+.chip.more { border: 0; background: none; color: var(--color-accent); padding: 0 var(--space-2) 0 0; }
 /* Active chip with a remove control: body opens the sheet at its row, the x removes */
 .achip { position: relative; display: inline-flex; align-items: stretch; min-height: calc(var(--target-min) - var(--space-2)); border-radius: var(--radius-sm); background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); border: 1px solid var(--color-accent); font: var(--type-body-sm); font-weight: 700; }
-.achip .body, .achip .x { position: relative; z-index: 1; }
+/* The buttons sit over the chip's 1 px border, so they are 36 px like a chip and their tap areas reach 44 px */
+.achip .body, .achip .x { position: relative; z-index: 1; margin-top: -1px; margin-bottom: -1px; }
 .achip .body { display: inline-flex; align-items: center; padding: 0 var(--space-1) 0 var(--space-3); border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; }
 .achip .x { display: inline-flex; align-items: center; justify-content: center; width: var(--target-min); margin-left: calc(-1 * var(--space-2)); border: 0; background: none; color: inherit; padding: 0; }
 .achip .x svg { width: 16px; height: 16px; }
@@ -200,7 +203,7 @@ u.bad { text-decoration: underline wavy var(--color-danger); text-decoration-thi
 /* Result list: text-only rows */
 .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border); }
 .rows.grow { flex: 1; }
-.rrow { display: flex; gap: var(--space-2); padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
+.rrow { position: relative; display: flex; gap: var(--space-2); padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
 .rbody { flex: 1; min-width: 0; color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: var(--space-1); }
 .rbody .t { font: var(--type-heading); font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rbody .t b { font-weight: 800; }
@@ -212,7 +215,15 @@ u.bad { text-decoration: underline wavy var(--color-danger); text-decoration-thi
 .heart[disabled] { opacity: .5; cursor: not-allowed; }
 .marker { margin-right: var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--color-warning-bg); color: var(--color-warning-text); border: 1px solid var(--color-warning-border); font: var(--type-label); }
 .rows.dimmed { opacity: .45; }
-.pick { align-self: center; margin-right: var(--space-2); }
+.pick { width: var(--pick-w); }
+/* The heart, or the pick button, sits top right beside the title and facts; the provenance line runs on under it
+   to the row's edge. A row with a Review marker keeps its side column: the marker shares the provenance line (wireframe 05). */
+.rows { --pick-w: calc(2 * var(--target-min) + var(--space-4)); }
+.rrow:not(:has(.marker)) .raside { position: absolute; top: var(--space-3); right: var(--space-2); }
+/* Inset 16 px, in line with the Done button and the sort select above */
+.rrow .pick { position: absolute; top: var(--space-2); right: var(--space-4); }
+.rrow:not(:has(.marker)) .rbody > .t, .rrow:not(:has(.marker)) .rbody > .m:not(:last-child) { padding-right: calc(var(--target-min) + var(--space-2)); }
+.rrow:has(.pick) .rbody > .t, .rrow:has(.pick) .rbody > .m:not(:last-child) { padding-right: calc(var(--pick-w) + var(--space-4)); }
 
 /* Skeleton rows: the shape of the three-line row */
 .skel { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); background: var(--color-surface); display: flex; flex-direction: column; gap: var(--space-2); }
@@ -262,11 +273,11 @@ p { margin: 0; }
 
 /* Full-height filter sheet: header, scrolling rows, sticky footer */
 .scrim { position: absolute; inset: 0; background: var(--color-scrim); z-index: 4; }
-.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: var(--space-6); z-index: 5; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--elevation-2); display: flex; flex-direction: column; overflow: hidden; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: var(--space-2); z-index: 5; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--elevation-2); display: flex; flex-direction: column; overflow: hidden; }
 .sheet-top { padding: var(--space-2) var(--space-4) var(--space-3); display: flex; flex-direction: column; border-bottom: 1px solid var(--color-border); }
 .handle { align-self: center; width: 36px; height: 4px; border-radius: var(--radius-pill); background: var(--color-border-strong); margin-bottom: var(--space-2); }
 .sheet h2 { margin: 0; font: var(--type-title-sheet); }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--target-min); }
 .sheet-head .link-btn { margin-right: calc(-1 * var(--space-2)); }
 .sheet-body { flex: 1; overflow: hidden; padding: var(--space-4) var(--space-4) 0; display: flex; flex-direction: column; gap: var(--space-5); }
 .sheet-body .banner { padding: var(--space-2) var(--space-3); }
@@ -685,7 +696,8 @@ p { margin: 0; }
 <section class="screen fixed" data-state="filters-not-flat" data-group="Filters sheet" data-name="Not flat form" data-ref="search-and-library: Empty, error, loading and offline states (Not flat form); query-model: the sheet shows the canonical text read-only with a clear action instead of chips." hidden>
   <div data-t="t-behind" data-sub-text="31 of 124"></div>
   <div class="sheet" role="dialog" aria-label="Filters">
-    <div data-t="t-sheet-top"></div>
+    <!-- No "Clear all" here: the Clear under the read-only text is the one clear action (query-model: read-only text with a clear action) -->
+    <div class="sheet-top"><div class="handle"></div><div class="sheet-head"><h2>Filters</h2></div></div>
     <div class="sheet-body">
       <div class="frow">
         <p class="ro-text">cuisine:thai OR time:&lt;=20</p>
