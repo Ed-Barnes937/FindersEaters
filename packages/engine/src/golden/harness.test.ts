@@ -142,7 +142,9 @@ describe('golden harness', () => {
             Object.entries(request.questions).map(([id, question]) => {
               const options = Object.keys(question.type === 'choice' ? question.criteria : {})
               const top = id === 'role' ? 'header' : options[0]!
-              const probabilities = Object.fromEntries(options.map((o) => [o, o === top ? 0.98 : 0.01]))
+              const probabilities = Object.fromEntries(
+                options.map((o) => [o, o === top ? 0.98 : 0.01]),
+              )
               return [id, { choice: top, probabilities }]
             }),
           ),

@@ -213,7 +213,7 @@ async function changedAnswers(
     const hash = requestHash(request)
     const now = live.get(hash)
     if (!now) continue
-    let before: Record<string, unknown> | null = null
+    let before: Record<string, unknown> | null
     try {
       before = await baseline.ask(request)
     } catch {

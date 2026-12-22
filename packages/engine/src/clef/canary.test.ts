@@ -62,7 +62,10 @@ describe('canaryFingerprint', () => {
   it('formats floats to a fixed width, so float noise below it does not matter and 0.8 is 0.800000000', () => {
     const noisy = [
       base[0]!,
-      entry('b', { ...answer, probabilities: { header: 0.05, ingredient: 0.15, note: 0.8 + 1e-12 } }),
+      entry('b', {
+        ...answer,
+        probabilities: { header: 0.05, ingredient: 0.15, note: 0.8 + 1e-12 },
+      }),
     ]
     expect(canaryFingerprint(noisy)).toBe(canaryFingerprint(base))
   })
@@ -96,7 +99,13 @@ function answering(lean = 0.8) {
     const answers = Object.fromEntries(
       Object.entries(questions).map(([id, q]) => {
         const [a, b, c] = Object.keys(q.criteria)
-        return [id, { choice: a, probabilities: { [a!]: lean, [b!]: (1 - lean) * 0.75, [c!]: (1 - lean) * 0.25 } }]
+        return [
+          id,
+          {
+            choice: a,
+            probabilities: { [a!]: lean, [b!]: (1 - lean) * 0.75, [c!]: (1 - lean) * 0.25 },
+          },
+        ]
       }),
     )
     json(res, 200, envelope(answers))
@@ -176,8 +185,8 @@ describe('runCanary', () => {
     expect(drifted.status).toBe('mismatch')
     expect(drifted.changed.length).toBeGreaterThan(0)
     expect(drifted.changed[0]).toMatchObject({
-      before: { probabilities: expect.any(Object) },
-      after: { probabilities: expect.any(Object) },
+      before: { probabilities: expect.any(Object) as object },
+      after: { probabilities: expect.any(Object) as object },
     })
     const body = formatIssueBody(drifted)
     expect(body).toContain(first.fingerprint!)

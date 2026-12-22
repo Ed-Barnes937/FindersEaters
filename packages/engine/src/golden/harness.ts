@@ -92,7 +92,10 @@ export async function runGolden(
 ): Promise<GoldenReport> {
   const lines = linesOf(golden, set)
   const scores = new Map<Field, FieldScore>(
-    FIELDS.map((field) => [field, { field, n: 0, correct: 0, wrong: 0, unknown: 0, bySource: {}, atGate: { n: 0, correct: 0 } }]),
+    FIELDS.map((field) => [
+      field,
+      { field, n: 0, correct: 0, wrong: 0, unknown: 0, bySource: {}, atGate: { n: 0, correct: 0 } },
+    ]),
   )
   const misses: Miss[] = []
   const runs = { complete: 0, partial: 0 }
