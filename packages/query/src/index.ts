@@ -1,3 +1,20 @@
-// The query model: parse, print, flat form, compile and execute, one field registry.
-// Stub from the walking skeleton; built out per docs/spec/query-model.md.
-export {}
+// The query module's pure shared half: parse, print, flat form and the one field
+// registry (docs/spec/query-model.md). Compile and execute are the server's (#95).
+export { parse } from './parse.ts'
+export { print } from './print.ts'
+export { normalise, normaliseNode, countPredicates } from './normalise.ts'
+export { fields, fieldNames, fieldOf, lookupField, isLeaf, resolveDimensionValue } from './registry.ts'
+export type { Field, FieldUi, DimensionDef } from './registry.ts'
+export { DIMENSIONS, MAX_PREDICATES, MAX_TEXT_LENGTH } from './types.ts'
+export type {
+  CookedOp,
+  DimensionField,
+  FieldName,
+  Leaf,
+  Node,
+  ParseError,
+  ParseResult,
+  Query,
+  SetField,
+  TimeOp,
+} from './types.ts'
