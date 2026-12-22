@@ -101,7 +101,7 @@ requests count against the Clef spend cap: the output states how many were
 sent.
 
 `rebaseline` takes the held-out numbers from a report file (the output of
-`golden --json` for the held-out rerun), because held-out lines are never sent
+`golden --set heldout --allow-heldout --json <file>`, the held-out rerun), because held-out lines are never sent
 by this command. The pass rule per auto stage: held-out accuracy within 5
 points of the live dev accuracy and acc@gate at least 0.95. Extract (`auto`
 at 0.6 by owner decision) is held to acc@0.6 of at least 0.95 instead, and a
