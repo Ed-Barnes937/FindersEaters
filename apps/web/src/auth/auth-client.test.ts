@@ -93,6 +93,32 @@ describe('session', () => {
     expect(await session.status()).toBe('signed-in')
   })
 
+  it('is unknown when the server does not answer within a few seconds', async () => {
+    vi.useFakeTimers()
+    try {
+      // A weak connection: the request neither answers nor fails until aborted.
+      const hang = vi.fn<typeof fetch>(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+          }),
+      )
+      vi.stubGlobal('fetch', hang)
+      let status: string | undefined
+      void createSession()
+        .status()
+        .then((s) => (status = s))
+
+      await vi.advanceTimersByTimeAsync(2_900)
+      expect(status).toBeUndefined()
+
+      await vi.advanceTimersByTimeAsync(200)
+      expect(status).toBe('unknown')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('remembers a signed-in answer, and a sign-in on this device', async () => {
     const fetch = answer(200, {}, 'null')
     vi.stubGlobal('fetch', fetch)

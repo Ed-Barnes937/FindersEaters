@@ -37,7 +37,14 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   return { kind: 'unreachable' }
 }
 
-/** Unknown is a network or server failure: the app may be offline. */
+/**
+ * How long every screen waits for the session check. On a weak connection a
+ * request can hang for a minute or more; past this the device is let in as
+ * unknown, as when it is offline.
+ */
+const SESSION_CHECK_TIMEOUT_MS = 3_000
+
+/** Unknown is a network or server failure, or no answer in time: the app may be offline. */
 export type SessionStatus = 'signed-in' | 'signed-out' | 'unknown'
 
 export interface Session {
@@ -59,12 +66,19 @@ export function createSession(): Session {
       // Signed out is a 200 with a null body, so a signed-out start logs no
       // failed request in the browser console.
       let body: unknown
+      const abort = new AbortController()
+      const timer = setTimeout(() => abort.abort(), SESSION_CHECK_TIMEOUT_MS)
       try {
-        const res = await fetch('/api/auth/get-session', { credentials: 'same-origin' })
+        const res = await fetch('/api/auth/get-session', {
+          credentials: 'same-origin',
+          signal: abort.signal,
+        })
         if (!res.ok) return 'unknown'
         body = await res.json()
       } catch {
         return 'unknown'
+      } finally {
+        clearTimeout(timer)
       }
       if (body === null) return 'signed-out'
       known = true
