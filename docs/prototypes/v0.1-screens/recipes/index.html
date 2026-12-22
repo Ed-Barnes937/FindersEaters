@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype #83: Recipes screen and filter sheet</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--type-body); -webkit-font-smoothing: antialiased; }
+main { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-7); display: flex; flex-direction: column; gap: var(--space-5); }
+h1 { margin: 0; font: var(--type-title-screen); }
+h2 { margin: 0 0 var(--space-2); font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+p { margin: 0; }
+.muted { color: var(--color-text-muted); font: var(--type-body-sm); }
+ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border); }
+li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); min-height: var(--target-min); }
+li > a:first-child { flex: 1; color: var(--color-text); font-weight: 700; text-decoration: none; }
+li .ref { display: block; font: var(--type-body-sm); color: var(--color-text-muted); font-weight: 400; }
+li .theme { font: var(--type-body-sm); color: var(--color-accent); }
+a { color: var(--color-accent); }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Recipes screen and filter sheet</h1>
+    <p class="muted">Prototype for issue #83. The Recipes screen (library and search in one), its query states, pick mode for the planner and the Filters sheet, at 390 px, in light and dark. States only, no working logic. Each state opens in <a href="screens.html">screens.html</a>, which has a state list and a System, Light and Dark switch beside the phone. Pages open straight from the file system with no network.</p>
+  </div>
+
+  <section>
+    <h2>Recipes list</h2>
+    <ul>
+      <li><a href="screens.html?state=library">Library<span class="ref">search-and-library: The Recipes screen, List row, Provenance display, BRIEF 6.2, wireframe 05</span></a><a class="theme" href="screens.html?state=library&amp;theme=light">Light</a><a class="theme" href="screens.html?state=library&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=typeahead">Typeahead<span class="ref">search-and-library: The Recipes screen 3, BRIEF 6.2, wireframe 06</span></a><a class="theme" href="screens.html?state=typeahead&amp;theme=light">Light</a><a class="theme" href="screens.html?state=typeahead&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=filtered">Active chips (filtered)<span class="ref">search-and-library: The Recipes screen 4 and 5, BRIEF 6.2, wireframe 07</span></a><a class="theme" href="screens.html?state=filtered&amp;theme=light">Light</a><a class="theme" href="screens.html?state=filtered&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=title-match">Title words in bold<span class="ref">search-and-library: The Recipes screen 4 (chip &quot;Title: lasagne&quot; pattern), Behaviour (matched title words emboldened), BRIEF 6.2 rows</span></a><a class="theme" href="screens.html?state=title-match&amp;theme=light">Light</a><a class="theme" href="screens.html?state=title-match&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=sort-open">Sort open<span class="ref">search-and-library: Sort, BRIEF 6.2 controls row</span></a><a class="theme" href="screens.html?state=sort-open&amp;theme=light">Light</a><a class="theme" href="screens.html?state=sort-open&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=refreshing">Loading after a change<span class="ref">search-and-library: Behaviour (previous results stay, dimmed, so the list does not flash empty), BRIEF 6.2 states</span></a><a class="theme" href="screens.html?state=refreshing&amp;theme=light">Light</a><a class="theme" href="screens.html?state=refreshing&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Query states</h2>
+    <ul>
+      <li><a href="screens.html?state=parse-error">Parse error, did you mean<span class="ref">search-and-library: Empty, error, loading and offline states (Parse error), query-model: Errors, BRIEF 6.2, wireframe 09</span></a><a class="theme" href="screens.html?state=parse-error&amp;theme=light">Light</a><a class="theme" href="screens.html?state=parse-error&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=too-many">Too many filters<span class="ref">search-and-library: Empty, error, loading and offline states (over 500 characters or 32 predicates: a parse error at the first predicate past the limit)</span></a><a class="theme" href="screens.html?state=too-many&amp;theme=light">Light</a><a class="theme" href="screens.html?state=too-many&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=no-matches">No matches<span class="ref">search-and-library: Empty, error, loading and offline states (No matches), BRIEF 6.2, wireframe 08</span></a><a class="theme" href="screens.html?state=no-matches&amp;theme=light">Light</a><a class="theme" href="screens.html?state=no-matches&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=not-flat">Not flat form (typed OR)<span class="ref">search-and-library: Empty, error, loading and offline states (Not flat form), The Recipes screen 4, query-model: flat form</span></a><a class="theme" href="screens.html?state=not-flat&amp;theme=light">Light</a><a class="theme" href="screens.html?state=not-flat&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Pick mode</h2>
+    <ul>
+      <li><a href="screens.html?state=pick-mode">Add to plan (planner picker)<span class="ref">search-and-library: Screen map (pick mode), BRIEF 6.2, wireframe 13</span></a><a class="theme" href="screens.html?state=pick-mode&amp;theme=light">Light</a><a class="theme" href="screens.html?state=pick-mode&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Filters sheet</h2>
+    <ul>
+      <li><a href="screens.html?state=filters-top">Top rows<span class="ref">search-and-library: The filter sheet, rows 1 to 6, BRIEF 6.3, wireframe 14</span></a><a class="theme" href="screens.html?state=filters-top&amp;theme=light">Light</a><a class="theme" href="screens.html?state=filters-top&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=filters-diet">Scrolled to diet and ingredients<span class="ref">search-and-library: The filter sheet, rows 7 to 10, the dietary note, ingredient autocomplete, BRIEF 6.3, wireframe 15</span></a><a class="theme" href="screens.html?state=filters-diet&amp;theme=light">Light</a><a class="theme" href="screens.html?state=filters-diet&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=filters-bottom">Scrolled to the end<span class="ref">search-and-library: The filter sheet, rows 9 to 12, BRIEF 6.3</span></a><a class="theme" href="screens.html?state=filters-bottom&amp;theme=light">Light</a><a class="theme" href="screens.html?state=filters-bottom&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=filters-none">No recipes match<span class="ref">search-and-library: The filter sheet (footer says &quot;No recipes&quot; at zero, still tappable), BRIEF 6.3</span></a><a class="theme" href="screens.html?state=filters-none&amp;theme=light">Light</a><a class="theme" href="screens.html?state=filters-none&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=filters-not-flat">Not flat form<span class="ref">search-and-library: Empty, error, loading and offline states (Not flat form), query-model: the sheet shows the canonical text read-only with a clear action instead of chips.</span></a><a class="theme" href="screens.html?state=filters-not-flat&amp;theme=light">Light</a><a class="theme" href="screens.html?state=filters-not-flat&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Consistency (built elsewhere)</h2>
+    <ul>
+      <li><a href="screens.html?state=empty-library">Empty library<span class="ref">Built in #32. search-and-library: Empty, error, loading and offline states (Empty library), BRIEF 6.2, wireframe 12</span></a><a class="theme" href="screens.html?state=empty-library&amp;theme=light">Light</a><a class="theme" href="screens.html?state=empty-library&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=first-load">First load<span class="ref">search-and-library: Empty, error, loading and offline states (Loading, first load: skeleton rows), BRIEF 6.2, wireframe 10</span></a><a class="theme" href="screens.html?state=first-load&amp;theme=light">Light</a><a class="theme" href="screens.html?state=first-load&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=offline">Offline<span class="ref">Offline indicator built in #33. search-and-library: Empty, error, loading and offline states (Offline), BRIEF 6.2, wireframe 11</span></a><a class="theme" href="screens.html?state=offline&amp;theme=light">Light</a><a class="theme" href="screens.html?state=offline&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

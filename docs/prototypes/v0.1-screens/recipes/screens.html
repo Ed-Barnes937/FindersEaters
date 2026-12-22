@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: Recipes screen and filter sheet</title>
+<link rel="stylesheet" href="fonts.css">
+<!-- The tokens below are docs/design-reference/tokens.css copied byte for byte. They are inlined (not linked)
+     so the theme switch can force light or dark: browsers block script access to a linked stylesheet's rules
+     on file:// pages. Do not edit values here; change tokens.css and copy it again. -->
+<style id="tokens">
+/* Finders Eaters V0.1 design tokens. Fonts: https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next, https://fonts.google.com/specimen/Newsreader */
+:root {
+  --color-bg: #F6F3EE;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-sunken: #EEEAE3;
+  --color-text: #1E1C19;
+  --color-text-muted: #5F5A52;
+  --color-border: #DCD5CA;
+  --color-border-strong: #8F8678;
+  --color-accent: #2F5D46;
+  --color-on-accent: #FFFFFF;
+  --color-accent-subtle: #E2ECE5;
+  --color-on-accent-subtle: #1E4231;
+  --color-focus: #2C5FD8;
+  --color-info-bg: #E5ECF5;
+  --color-info-text: #213F6B;
+  --color-warning-bg: #FBEBC6;
+  --color-warning-text: #5C3B00;
+  --color-warning-border: #D9A441;
+  --color-success-bg: #E0EEE4;
+  --color-success-text: #1E5132;
+  --color-danger: #A3302A;
+  --color-highlight: #F9DE8C;
+  --color-on-highlight: #1E1C19;
+  --color-reason-positive: #3F7A5A;
+  --color-reason-negative: #B0582F;
+  --color-reason-track: #EEEAE3;
+  --color-scrim: rgba(30, 28, 25, .45);
+
+  --font-ui: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-title: 'Newsreader', Georgia, serif;
+  --type-title-screen: 600 30px/36px var(--font-title);
+  --type-title-sheet: 600 22px/28px var(--font-title);
+  --type-heading: 700 18px/24px var(--font-ui);
+  --type-body: 400 17px/24px var(--font-ui);
+  --type-body-sm: 400 15px/20px var(--font-ui);
+  --type-label: 700 13px/16px var(--font-ui); /* uppercase, letter-spacing .06em */
+  --type-amount: 500 17px/24px var(--font-ui); /* font-variant-numeric: tabular-nums */
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 18px; --radius-pill: 999px;
+  --elevation-1: 0 1px 2px rgba(30,28,25,.08), 0 2px 6px rgba(30,28,25,.06);
+  --elevation-2: 0 -2px 8px rgba(30,28,25,.08), 0 8px 28px rgba(30,28,25,.16);
+
+  --motion-press: 150ms ease-out;
+  --motion-sheet: 240ms cubic-bezier(.2,.8,.2,1);
+  --motion-settle: 1300ms;
+  --target-min: 44px;
+  --target-shopping-row: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #161513;
+    --color-surface: #1F1D1A;
+    --color-surface-raised: #2A2723;
+    --color-surface-sunken: #121110;
+    --color-text: #EEEAE3;
+    --color-text-muted: #ADA69B;
+    --color-border: #3A3631;
+    --color-border-strong: #7A7368;
+    --color-accent: #8CC4A2;
+    --color-on-accent: #10241A;
+    --color-accent-subtle: #213A2C;
+    --color-on-accent-subtle: #BFE3CC;
+    --color-focus: #8DB0FF;
+    --color-info-bg: #1E2A3B;
+    --color-info-text: #B9CDEB;
+    --color-warning-bg: #3B2D10;
+    --color-warning-text: #F4D18A;
+    --color-warning-border: #7A5A1C;
+    --color-success-bg: #1B3325;
+    --color-success-text: #A9DBBB;
+    --color-danger: #F0918A;
+    --color-highlight: #5A4712;
+    --color-on-highlight: #FFF3CF;
+    --color-reason-positive: #7DBE97;
+    --color-reason-negative: #E09468;
+    --color-reason-track: #121110;
+    --color-scrim: rgba(0, 0, 0, .6);
+    --elevation-1: none;
+    --elevation-2: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-press: 0ms; --motion-sheet: 0ms; --motion-settle: 0ms; }
+}
+</style>
+<style>
+/* Prototype styles. Colour, type, spacing, radius and elevation come only from the tokens above.
+   Shared look with prototype #81 (type-it-in): header, search box, sheet, 48 px pill buttons and fields. */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; }
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; background: var(--color-surface-sunken); color: var(--color-text); font: var(--type-body); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+svg.i { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 20px; height: 20px; }
+svg.i.xs { width: 16px; height: 16px; }
+
+/* Layout: phone beside the control panel on a wide window, panel below on a narrow one */
+.layout { display: flex; flex-wrap: wrap; gap: var(--space-6); justify-content: center; align-items: flex-start; padding: var(--space-6) var(--space-4); }
+.phone { width: 390px; flex: none; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--elevation-1); }
+.bare body, html.bare { background: var(--color-bg); }
+.bare .layout { padding: 0; display: block; }
+.bare .phone { border: 0; border-radius: 0; box-shadow: none; width: 100%; max-width: 390px; }
+.bare .panel { display: none; }
+.shot *, .shot *::before, .shot *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
+
+/* A screen fills a 390 x 844 phone and grows when its content is longer */
+.screen { position: relative; min-height: 844px; display: flex; flex-direction: column; }
+.screen[hidden] { display: none; }
+.screen.fixed { height: 844px; overflow: hidden; }
+
+/* Top bar */
+.top { padding: var(--space-3) var(--space-4) var(--space-2); display: flex; flex-direction: column; gap: var(--space-1); }
+.top h1 { margin: 0; font: var(--type-title-screen); }
+.top .sub { font: var(--type-body-sm); color: var(--color-text-muted); min-height: 20px; }
+.lib-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-2); }
+.top-actions { display: flex; gap: var(--space-1); }
+.icon-btn { width: var(--target-min); height: var(--target-min); display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; border-radius: var(--radius-pill); color: var(--color-text); padding: 0; }
+.icon-btn[disabled] { color: var(--color-text-muted); opacity: .5; cursor: not-allowed; }
+.back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent); font: var(--type-body); font-weight: 700; }
+
+/* Search box (looks like the #81 field; a div so a span can be underlined) */
+.search-wrap { position: relative; margin: var(--space-2) var(--space-4) 0; }
+.search { min-height: 48px; border-radius: var(--radius-md); background: var(--color-surface); border: 1px solid var(--color-border-strong); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); color: var(--color-text); white-space: nowrap; overflow: hidden; }
+.search .ph { color: var(--color-text-muted); }
+.search .q { overflow: hidden; text-overflow: clip; }
+.search.is-focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
+.search.is-error { border: 2px solid var(--color-danger); padding: 0 calc(var(--space-3) - 1px); }
+.search.is-disabled { background: var(--color-surface-sunken); border-color: var(--color-border); color: var(--color-text-muted); }
+.search > svg { color: var(--color-text-muted); }
+.caret { display: inline-block; width: 2px; height: 22px; background: var(--color-accent); vertical-align: middle; margin-left: 1px; }
+u.bad { text-decoration: underline wavy var(--color-danger); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+/* Typeahead suggestions */
+.suggest { position: absolute; left: 0; right: 0; top: calc(100% + var(--space-1)); z-index: 3; list-style: none; margin: 0; padding: var(--space-1) 0; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--elevation-2); }
+.suggest li { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-3); }
+.suggest li > svg { color: var(--color-text-muted); }
+.suggest li .what { flex: 1; min-width: 0; }
+.suggest li .dim { color: var(--color-text-muted); }
+.suggest li b { font-weight: 700; }
+.suggest li[aria-selected="true"] { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); }
+.suggest li[aria-selected="true"] .dim, .suggest li[aria-selected="true"] > svg { color: var(--color-on-accent-subtle); }
+.suggest .tag { font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; }
+
+/* Active chips under the box, and chips in the sheet. Chips use --radius-sm (component sheet: "sm 6 - chips"). */
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.chip-row { margin: var(--space-3) var(--space-4) 0; }
+.chip { position: relative; display: inline-flex; align-items: center; gap: var(--space-1); min-height: calc(var(--target-min) - var(--space-2)); padding: 0 var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: var(--type-body-sm); font-weight: 700; white-space: nowrap; }
+.chip svg { width: 16px; height: 16px; }
+/* Chips look 36 px tall; the tap target is stretched to the 44 px minimum, filling the 8 px gap between rows */
+.chip::after, .achip .body::after, .achip .x::after { content: ""; position: absolute; left: 0; right: 0; top: calc(-1 * var(--space-1)); bottom: calc(-1 * var(--space-1)); }
+/* Include: filled, with a tick so colour is not the only signal */
+.chip.inc { background: var(--color-accent-subtle); border-color: var(--color-accent); color: var(--color-on-accent-subtle); }
+/* Exclude: outlined, a minus and a struck-through label */
+.chip.exc { background: transparent; border: 2px dashed var(--color-text); padding: 0 calc(var(--space-3) - 1px); }
+.chip.exc .lbl { text-decoration: line-through; text-decoration-thickness: 2px; }
+.chip.more { border-color: transparent; background: none; color: var(--color-accent); padding: 0 var(--space-2); }
+/* Active chip with a remove control: body opens the sheet at its row, the x removes */
+.achip { position: relative; display: inline-flex; align-items: stretch; min-height: calc(var(--target-min) - var(--space-2)); border-radius: var(--radius-sm); background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); border: 1px solid var(--color-accent); font: var(--type-body-sm); font-weight: 700; }
+.achip .body, .achip .x { position: relative; z-index: 1; }
+.achip .body { display: inline-flex; align-items: center; padding: 0 var(--space-1) 0 var(--space-3); border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; }
+.achip .x { display: inline-flex; align-items: center; justify-content: center; width: var(--target-min); margin-left: calc(-1 * var(--space-2)); border: 0; background: none; color: inherit; padding: 0; }
+.achip .x svg { width: 16px; height: 16px; }
+.achip.ro { background: var(--color-surface-sunken); border-color: var(--color-border-strong); color: var(--color-text); max-width: 100%; }
+.achip.ro .body { padding-right: var(--space-3); white-space: normal; text-align: left; }
+.link-btn { display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent); font: var(--type-body-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Controls row: Filters with a count, and the sort select. Compact pills at the 44 px target. */
+.controls { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: var(--space-3) var(--space-4) var(--space-2); position: relative; }
+.ctl { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-min); padding: 0 var(--space-4); border-radius: var(--radius-pill); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: var(--type-body-sm); font-weight: 700; }
+.ctl .n { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 var(--space-1); border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font: var(--type-label); }
+.ctl.sort { padding-right: var(--space-3); }
+.ctl[aria-expanded="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
+.ctl[disabled] { background: var(--color-surface-sunken); color: var(--color-text-muted); border-color: var(--color-border); cursor: not-allowed; }
+.ctl[disabled] .n { background: var(--color-border-strong); }
+
+/* Sort menu */
+.menu { position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 3; width: 240px; list-style: none; margin: 0; padding: var(--space-1) 0; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--elevation-2); }
+.menu li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-4); }
+.menu li[aria-selected="true"] { font-weight: 700; color: var(--color-accent); }
+
+/* Result list: text-only rows */
+.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border); }
+.rows.grow { flex: 1; }
+.rrow { display: flex; gap: var(--space-2); padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
+.rbody { flex: 1; min-width: 0; color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: var(--space-1); }
+.rbody .t { font: var(--type-heading); font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rbody .t b { font-weight: 800; }
+.rbody .m { font: var(--type-body-sm); color: var(--color-text-muted); }
+.raside { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: var(--space-1); flex: none; }
+.heart { width: var(--target-min); height: var(--target-min); margin-top: calc(-1 * var(--space-2)); display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; padding: 0; color: var(--color-text-muted); border-radius: var(--radius-pill); }
+.heart[aria-pressed="true"] { color: var(--color-accent); }
+.heart[aria-pressed="true"] svg { fill: currentColor; }
+.heart[disabled] { opacity: .5; cursor: not-allowed; }
+.marker { margin-right: var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--color-warning-bg); color: var(--color-warning-text); border: 1px solid var(--color-warning-border); font: var(--type-label); }
+.rows.dimmed { opacity: .45; }
+.pick { align-self: center; margin-right: var(--space-2); }
+
+/* Skeleton rows: the shape of the three-line row */
+.skel { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); background: var(--color-surface); display: flex; flex-direction: column; gap: var(--space-2); }
+.skel i { display: block; height: 14px; border-radius: var(--radius-sm); background: var(--color-surface-sunken); }
+.skel i:nth-child(1) { width: 62%; height: 18px; }
+.skel i:nth-child(2) { width: 44%; }
+.skel i:nth-child(3) { width: 56%; }
+
+/* Bottom navigation */
+.nav { display: flex; border-top: 1px solid var(--color-border); background: var(--color-surface); padding-bottom: var(--space-4); margin-top: auto; }
+.nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0; min-height: 56px; color: var(--color-text-muted); text-decoration: none; font: var(--type-body-sm); }
+.nav a.on { color: var(--color-accent); font-weight: 700; }
+
+/* Text */
+p { margin: 0; }
+.muted { color: var(--color-text-muted); }
+.small { font: var(--type-body-sm); }
+.label { font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+
+/* Buttons (as #81: 48 px, pill) */
+.btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-pill); border: 1px solid transparent; font: var(--type-body); font-weight: 700; text-decoration: none; }
+.btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
+.btn.sm { width: auto; min-height: var(--target-min); padding: 0 var(--space-4); font: var(--type-body-sm); font-weight: 700; }
+
+/* Messages in the list area */
+.msg { padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-3); }
+.msg h2 { margin: 0; font: var(--type-heading); }
+.msg p { text-wrap: balance; }
+.msg .chips { justify-content: center; }
+.msg .btn { margin-top: var(--space-2); }
+.qerr { margin: var(--space-3) var(--space-4) 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.qerr p { display: flex; gap: var(--space-2); align-items: flex-start; font: var(--type-body-sm); color: var(--color-text); }
+.qerr p svg { color: var(--color-danger); width: 20px; height: 20px; }
+
+/* Banners */
+.banner { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border-radius: var(--radius-md); font: var(--type-body-sm); font-weight: 700; }
+.banner svg { width: 20px; height: 20px; }
+.banner-info { background: var(--color-info-bg); color: var(--color-info-text); font-weight: 400; }
+.banner-warning { background: var(--color-warning-bg); color: var(--color-warning-text); border: 1px solid var(--color-warning-border); }
+.page-banner { margin: 0 var(--space-4) var(--space-1); }
+
+/* Empty library */
+.centre { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: stretch; text-align: center; gap: var(--space-3); padding: 0 var(--space-4) var(--space-7); }
+.centre h2 { margin: 0; font: var(--type-title-sheet); }
+.centre p { text-wrap: balance; margin-bottom: var(--space-2); }
+
+/* Full-height filter sheet: header, scrolling rows, sticky footer */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); z-index: 4; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: var(--space-6); z-index: 5; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--elevation-2); display: flex; flex-direction: column; overflow: hidden; }
+.sheet-top { padding: var(--space-2) var(--space-4) var(--space-3); display: flex; flex-direction: column; border-bottom: 1px solid var(--color-border); }
+.handle { align-self: center; width: 36px; height: 4px; border-radius: var(--radius-pill); background: var(--color-border-strong); margin-bottom: var(--space-2); }
+.sheet h2 { margin: 0; font: var(--type-title-sheet); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sheet-head .link-btn { margin-right: calc(-1 * var(--space-2)); }
+.sheet-body { flex: 1; overflow: hidden; padding: var(--space-4) var(--space-4) 0; display: flex; flex-direction: column; gap: var(--space-5); }
+.sheet-body .banner { padding: var(--space-2) var(--space-3); }
+.sheet-body.scrolled { justify-content: flex-start; }
+.frow { display: flex; flex-direction: column; gap: var(--space-2); }
+.frow h3 { margin: 0; font: var(--type-heading); }
+.frow .note { display: flex; gap: var(--space-2); align-items: flex-start; font: var(--type-body-sm); color: var(--color-text-muted); }
+.frow .note svg { width: 20px; height: 20px; color: var(--color-info-text); }
+.sub-label { font: var(--type-body-sm); font-weight: 700; margin-top: var(--space-1); }
+.input { width: 100%; min-height: 48px; padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: var(--type-body); display: flex; align-items: center; }
+.input .ph { color: var(--color-text-muted); }
+.input.is-focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
+.ac { list-style: none; margin: var(--space-1) 0 0; padding: var(--space-1) 0; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--elevation-2); }
+.ac li { min-height: 48px; display: flex; align-items: center; padding: 0 var(--space-3); }
+.ac li .dim { color: var(--color-text-muted); }
+.ro-text { padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-surface-sunken); overflow-wrap: anywhere; }
+.sheet-foot { border-top: 1px solid var(--color-border); background: var(--color-surface-raised); padding: var(--space-3) var(--space-4) var(--space-5); }
+.sheet-body .cut { flex: none; }
+
+/* Control panel (prototype chrome, not part of the design) */
+.panel { width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: var(--space-5); }
+.panel h1 { margin: 0; font: var(--type-title-sheet); }
+.panel a { color: var(--color-accent); }
+.panel .stack { display: flex; flex-direction: column; gap: var(--space-3); }
+#state-nav { display: flex; flex-direction: column; gap: var(--space-4); }
+.panel section { display: flex; flex-direction: column; gap: var(--space-2); }
+.panel ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.panel li a { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); color: var(--color-text); text-decoration: none; font: var(--type-body-sm); }
+.panel li a[aria-current="true"] { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); font-weight: 700; }
+.panel .note { font: var(--type-body-sm); color: var(--color-text-muted); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); }
+.panel .note strong { color: var(--color-text); }
+.seg { display: flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-md); background: var(--color-surface-sunken); border: 1px solid var(--color-border); }
+.seg button { flex: 1; min-height: var(--target-min); display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: var(--type-body-sm); font-weight: 700; }
+.seg button[aria-pressed="true"] { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); border-color: var(--color-accent); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></symbol>
+    <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3 3l18 18M8.6 16.4a5 5 0 0 1 6.8 0M5.2 13a9.8 9.8 0 0 1 4.6-2.6M18.8 13a9.8 9.8 0 0 0-2.3-1.6M2 9.4a15 15 0 0 1 4-2.5M22 9.4A15 15 0 0 0 11 5.6M12 20h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="i-enter" viewBox="0 0 24 24"><path d="M19 5v7a3 3 0 0 1-3 3H6M10 11l-4 4 4 4"/></symbol>
+    <symbol id="i-recipes" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7.5h6"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 8h16l-1.5 11a1.5 1.5 0 0 1-1.5 1.3H7a1.5 1.5 0 0 1-1.5-1.3zM8.5 8a3.5 3.5 0 0 1 7 0"/></symbol>
+  </defs>
+</svg>
+
+<div class="layout">
+<main class="phone" id="phone" aria-label="Phone, 390 px">
+
+<!-- Reusable bits, cloned by the script so each is written once -->
+<template id="t-head"><div class="top"><div class="lib-head"><div><h1>Recipes</h1><div class="sub" data-sub></div></div><div class="top-actions"><button class="icon-btn" aria-label="Add a recipe"><svg class="i"><use href="#i-plus"/></svg></button><button class="icon-btn" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button></div></div></div></template>
+<template id="t-nav"><nav class="nav"><a class="on"><svg class="i"><use href="#i-recipes"/></svg>Recipes</a><a><svg class="i"><use href="#i-plan"/></svg>Plan</a><a><svg class="i"><use href="#i-shop"/></svg>Shopping</a></nav></template>
+<template id="t-search"><div class="search-wrap"><div class="search" role="searchbox" aria-label="Search recipes"><svg class="i sm"><use href="#i-search"/></svg><span class="ph">Search recipes</span></div></div></template>
+<template id="t-heart-off"><button class="heart" aria-pressed="false" aria-label="Favourite"><svg class="i"><use href="#i-heart"/></svg></button></template>
+<template id="t-heart-on"><button class="heart" aria-pressed="true" aria-label="Favourite"><svg class="i"><use href="#i-heart"/></svg></button></template>
+<template id="t-x"><svg class="i"><use href="#i-x"/></svg></template>
+
+<!-- The full library, newest import first (Recently added). Rows cover every variant: Review marker, favourite on
+     and off, cuisine missing, time missing, no facts at all, never cooked (line omitted), book, own and site provenance,
+     and a title long enough to truncate at two lines. -->
+<template id="t-library">
+  <ul class="rows grow">
+    <li class="rrow"><a class="rbody"><span class="t">Chicken tikka masala</span><span class="m">1 hr 10 min &middot; Medium &middot; Indian</span><span class="m">BBC Good Food &middot; Cooked 5 weeks ago</span></a><span class="raside"><span data-heart="off"></span><span class="marker">Review</span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Slow-roast pork shoulder with fennel, apples, cider gravy and crushed new potatoes</span><span class="m">4 hr 30 min &middot; Medium &middot; British</span><span class="m">Weeknight Kitchen</span></a><span class="raside"><span data-heart="off"></span><span class="marker">Review</span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Pasta e ceci</span><span class="m">35 min &middot; Easy</span><span class="m">Jamie Oliver</span></a><span class="raside"><span data-heart="off"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Chicken, leek and tarragon pie</span><span class="m">45 min &middot; Medium &middot; British</span><span class="m">BBC Good Food &middot; Cooked 3 weeks ago</span></a><span class="raside"><span data-heart="on"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Fennel and sausage pasta</span><span class="m">30 min &middot; Easy &middot; Italian</span><span class="m">Weeknight Kitchen, page 112 &middot; Cooked 2 weeks ago</span></a><span class="raside"><span data-heart="on"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Granny's flapjack</span><span class="m">Easy</span><span class="m">Our recipe &middot; Cooked today</span></a><span class="raside"><span data-heart="on"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Tarka dal</span><span class="m">40 min &middot; Easy &middot; Indian</span><span class="m">RecipeTin Eats &middot; Cooked 10 days ago</span></a><span class="raside"><span data-heart="off"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Lemon roast chicken</span><span class="m">1 hr 30 min &middot; Easy &middot; British</span><span class="m">Our recipe &middot; Cooked 6 weeks ago</span></a><span class="raside"><span data-heart="on"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Rhubarb and ginger crumble</span><span class="m">cooksmagazine.co.uk</span></a><span class="raside"><span data-heart="off"></span><span class="marker">Review</span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Shakshuka</span><span class="m">30 min &middot; Easy &middot; Middle Eastern</span><span class="m">BBC Good Food &middot; Cooked 9 weeks ago</span></a><span class="raside"><span data-heart="off"></span></span></li>
+  </ul>
+</template>
+
+<!-- ============ Recipes list ============ -->
+<section class="screen" data-state="library" data-group="Recipes list" data-name="Library" data-ref="search-and-library: The Recipes screen, List row, Provenance display; BRIEF 6.2; wireframe 05. Rows show every variant: Review marker, heart on and off, missing cuisine (Pasta e ceci), missing time (Granny's flapjack), no facts line (Rhubarb crumble), never cooked (no cooked text), book, own and site provenance, and a two-line truncated title." hidden>
+  <div data-t="t-head" data-sub-text="124 recipes"></div>
+  <div data-t="t-search"></div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters</button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="false">Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <div data-t="t-library"></div>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="typeahead" data-group="Recipes list" data-name="Typeahead" data-ref="search-and-library: The Recipes screen 3; BRIEF 6.2; wireframe 06. The highlighted first line is the default that Enter keeps. Picking any line turns the word into a chip." hidden>
+  <div data-t="t-head" data-sub-text="124 recipes"></div>
+  <div class="search-wrap">
+    <div class="search is-focus" role="searchbox" aria-label="Search recipes"><svg class="i sm"><use href="#i-search"/></svg><span class="q">chick<span class="caret"></span></span></div>
+    <ul class="suggest" role="listbox" aria-label="Suggestions">
+      <li role="option" aria-selected="true"><svg class="i sm"><use href="#i-search"/></svg><span class="what">Title contains <b>chick</b></span><span class="tag">default</span><svg class="i sm"><use href="#i-enter"/></svg></li>
+      <li role="option"><svg class="i sm"><use href="#i-plus"/></svg><span class="what"><span class="dim">Main protein:</span> <b>Chick</b>en</span></li>
+      <li role="option"><svg class="i sm"><use href="#i-plus"/></svg><span class="what"><span class="dim">Ingredient:</span> <b>chick</b>en</span></li>
+      <li role="option"><svg class="i sm"><use href="#i-plus"/></svg><span class="what"><span class="dim">Ingredient:</span> <b>chick</b>peas</span></li>
+      <li role="option"><svg class="i sm"><use href="#i-plus"/></svg><span class="what"><span class="dim">Tag:</span> <b>chick</b>en nights</span></li>
+    </ul>
+  </div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters</button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="false">Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <div data-t="t-library"></div>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="filtered" data-group="Recipes list" data-name="Active chips (filtered)" data-ref="search-and-library: The Recipes screen 4 and 5; BRIEF 6.2; wireframe 07. Tapping a chip body opens the filter sheet at its row; the x removes it. Clear shows because two or more chips are active." hidden>
+  <div data-t="t-head" data-sub-text="12 of 124"></div>
+  <div data-t="t-search"></div>
+  <div class="chips chip-row">
+    <span class="achip"><button class="body">Italian or Thai</button><button class="x" aria-label="Remove Italian or Thai" data-t="t-x"></button></span>
+    <span class="achip"><button class="body">Not pork</button><button class="x" aria-label="Remove Not pork" data-t="t-x"></button></span>
+    <span class="achip"><button class="body">Under 30 min</button><button class="x" aria-label="Remove Under 30 min" data-t="t-x"></button></span>
+    <span class="achip"><button class="body">With fennel</button><button class="x" aria-label="Remove With fennel" data-t="t-x"></button></span>
+    <button class="link-btn">Clear</button>
+  </div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters<span class="n">4</span></button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="false">Quickest<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <ul class="rows grow">
+    <li class="rrow"><a class="rbody"><span class="t">Thai fennel slaw with prawns</span><span class="m">20 min &middot; Easy &middot; Thai</span><span class="m">RecipeTin Eats &middot; Cooked 5 weeks ago</span></a><span class="raside"><span data-heart="off"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Fennel, orange and chicken traybake</span><span class="m">25 min &middot; Easy &middot; Italian</span><span class="m">BBC Good Food</span></a><span class="raside"><span data-heart="off"></span><span class="marker">Review</span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Fennel and sausage pasta</span><span class="m">30 min &middot; Easy &middot; Italian</span><span class="m">Weeknight Kitchen, page 112 &middot; Cooked 2 weeks ago</span></a><span class="raside"><span data-heart="on"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Shaved fennel, lemon and parmesan linguine</span><span class="m">30 min &middot; Easy &middot; Italian</span><span class="m">Jamie Oliver &middot; Cooked 8 weeks ago</span></a><span class="raside"><span data-heart="off"></span></span></li>
+  </ul>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="title-match" data-group="Recipes list" data-name="Title words in bold" data-ref="search-and-library: The Recipes screen 4 (chip &quot;Title: lasagne&quot; pattern), Behaviour (matched title words emboldened); BRIEF 6.2 rows. Enter kept the default, so the bare word became a Title chip." hidden>
+  <div data-t="t-head" data-sub-text="6 of 124"></div>
+  <div data-t="t-search"></div>
+  <div class="chips chip-row">
+    <span class="achip"><button class="body">Title: pasta</button><button class="x" aria-label="Remove Title: pasta" data-t="t-x"></button></span>
+  </div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters<span class="n">1</span></button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="false">Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <ul class="rows grow">
+    <li class="rrow"><a class="rbody"><span class="t"><b>Pasta</b> e ceci</span><span class="m">35 min &middot; Easy</span><span class="m">Jamie Oliver</span></a><span class="raside"><span data-heart="off"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Fennel and sausage <b>pasta</b></span><span class="m">30 min &middot; Easy &middot; Italian</span><span class="m">Weeknight Kitchen, page 112 &middot; Cooked 2 weeks ago</span></a><span class="raside"><span data-heart="on"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Creamy mushroom and spinach <b>pasta</b> bake</span><span class="m">50 min &middot; Easy &middot; Italian</span><span class="m">BBC Good Food &middot; Cooked 4 weeks ago</span></a><span class="raside"><span data-heart="off"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t"><b>Pasta</b> alla Norma</span><span class="m">40 min &middot; Easy &middot; Italian</span><span class="m">RecipeTin Eats &middot; Cooked 3 weeks ago</span></a><span class="raside"><span data-heart="on"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Midweek tuna <b>pasta</b></span><span class="m">20 min &middot; Easy</span><span class="m">Our recipe &middot; Cooked today</span></a><span class="raside"><span data-heart="off"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Fresh egg <b>pasta</b></span><span class="m">1 hr 20 min &middot; Hard &middot; Italian</span><span class="m">Weeknight Kitchen, page 40</span></a><span class="raside"><span data-heart="off"></span><span class="marker">Review</span></span></li>
+  </ul>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="sort-open" data-group="Recipes list" data-name="Sort open" data-ref="search-and-library: Sort; BRIEF 6.2 controls row. A select showing the current sort's label; Recently added is the default." hidden>
+  <div data-t="t-head" data-sub-text="124 recipes"></div>
+  <div data-t="t-search"></div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters</button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="true">Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+    <ul class="menu" role="listbox" aria-label="Sort">
+      <li role="option" aria-selected="true">Recently added<svg class="i sm"><use href="#i-check"/></svg></li>
+      <li role="option">A to Z</li>
+      <li role="option">Quickest</li>
+      <li role="option">Longest since cooked</li>
+    </ul>
+  </div>
+  <div data-t="t-library"></div>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="refreshing" data-group="Recipes list" data-name="Loading after a change" data-ref="search-and-library: Behaviour (previous results stay, dimmed, so the list does not flash empty); BRIEF 6.2 states. A chip was just added; the count and rows update when the results arrive." hidden>
+  <div data-t="t-head" data-sub-text="124 recipes"></div>
+  <div data-t="t-search"></div>
+  <div class="chips chip-row">
+    <span class="achip"><button class="body">Under 30 min</button><button class="x" aria-label="Remove Under 30 min" data-t="t-x"></button></span>
+  </div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters<span class="n">1</span></button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="false">Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <div data-t="t-library" data-dim aria-busy="true"></div>
+  <div data-t="t-nav"></div>
+</section>
+
+<!-- ============ Query states ============ -->
+<section class="screen" data-state="parse-error" data-group="Query states" data-name="Parse error, did you mean" data-ref="search-and-library: Empty, error, loading and offline states (Parse error); query-model: Errors; BRIEF 6.2; wireframe 09. The span is underlined, the fix rewrites just that span, and no results show." hidden>
+  <div data-t="t-head" data-sub-text="124 recipes"></div>
+  <div class="search-wrap">
+    <div class="search is-error" role="searchbox" aria-label="Search recipes" aria-invalid="true"><svg class="i sm"><use href="#i-search"/></svg><span class="q">cuisine:<u class="bad">itallian</u> fennel</span></div>
+  </div>
+  <div class="qerr" role="alert">
+    <p><svg class="i"><use href="#i-alert"/></svg><span>There's no cuisine called "itallian".</span></p>
+    <button class="btn btn-secondary sm">Did you mean Italian?</button>
+  </div>
+  <div class="msg"><p class="muted">No results shown until the search makes sense.</p></div>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="too-many" data-group="Query states" data-name="Too many filters" data-ref="search-and-library: Empty, error, loading and offline states (over 500 characters or 32 predicates: a parse error at the first predicate past the limit). The box shows the end of the typed text." hidden>
+  <div data-t="t-head" data-sub-text="124 recipes"></div>
+  <div class="search-wrap">
+    <div class="search is-error" role="searchbox" aria-label="Search recipes" aria-invalid="true"><svg class="i sm"><use href="#i-search"/></svg><span class="q">&hellip; ing:lemon <u class="bad">-ing:capers</u> ing:basil</span></div>
+  </div>
+  <div class="qerr" role="alert">
+    <p><svg class="i"><use href="#i-alert"/></svg><span>Too many filters. Remove some to search.</span></p>
+  </div>
+  <div class="msg"><p class="muted">No results shown until the search makes sense.</p></div>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="no-matches" data-group="Query states" data-name="No matches" data-ref="search-and-library: Empty, error, loading and offline states (No matches); BRIEF 6.2; wireframe 08. The chips stay, each is repeated as a remove button, and nothing is guessed." hidden>
+  <div data-t="t-head" data-sub-text="0 of 124"></div>
+  <div data-t="t-search"></div>
+  <div class="chips chip-row">
+    <span class="achip"><button class="body">Thai</button><button class="x" aria-label="Remove Thai" data-t="t-x"></button></span>
+    <span class="achip"><button class="body">Without dairy</button><button class="x" aria-label="Remove Without dairy" data-t="t-x"></button></span>
+    <span class="achip"><button class="body">Under 15 min</button><button class="x" aria-label="Remove Under 15 min" data-t="t-x"></button></span>
+    <button class="link-btn">Clear</button>
+  </div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters<span class="n">3</span></button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="false">Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <div class="msg" style="border-top:1px solid var(--color-border)">
+    <h2>No recipes match these filters</h2>
+    <p class="muted">Remove one to see more.</p>
+    <div class="chips">
+      <button class="btn btn-secondary sm"><svg class="i xs"><use href="#i-x"/></svg>Remove "Thai"</button>
+      <button class="btn btn-secondary sm"><svg class="i xs"><use href="#i-x"/></svg>Remove "Without dairy"</button>
+      <button class="btn btn-secondary sm"><svg class="i xs"><use href="#i-x"/></svg>Remove "Under 15 min"</button>
+    </div>
+    <button class="btn btn-secondary">Clear all</button>
+  </div>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="not-flat" data-group="Query states" data-name="Not flat form (typed OR)" data-ref="search-and-library: Empty, error, loading and offline states (Not flat form); The Recipes screen 4; query-model: flat form. Results show normally; the chip row shows the canonical text as one read-only chip with Clear." hidden>
+  <div data-t="t-head" data-sub-text="31 of 124"></div>
+  <div data-t="t-search"></div>
+  <div class="chips chip-row">
+    <span class="achip ro"><button class="body">cuisine:thai OR time:&lt;=20</button></span>
+    <button class="link-btn">Clear</button>
+  </div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters</button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="false">Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <ul class="rows grow">
+    <li class="rrow"><a class="rbody"><span class="t">Midweek tuna pasta</span><span class="m">20 min &middot; Easy</span><span class="m">Our recipe &middot; Cooked today</span></a><span class="raside"><span data-heart="off"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Thai green curry</span><span class="m">35 min &middot; Medium &middot; Thai</span><span class="m">RecipeTin Eats &middot; Cooked 4 weeks ago</span></a><span class="raside"><span data-heart="on"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Thai fennel slaw with prawns</span><span class="m">20 min &middot; Easy &middot; Thai</span><span class="m">RecipeTin Eats &middot; Cooked 5 weeks ago</span></a><span class="raside"><span data-heart="off"></span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Pad kra pao</span><span class="m">15 min &middot; Easy &middot; Thai</span><span class="m">RecipeTin Eats</span></a><span class="raside"><span data-heart="off"></span><span class="marker">Review</span></span></li>
+    <li class="rrow"><a class="rbody"><span class="t">Eggs on toast with chilli butter</span><span class="m">10 min &middot; Easy</span><span class="m">Our recipe &middot; Cooked 2 weeks ago</span></a><span class="raside"><span data-heart="on"></span></span></li>
+  </ul>
+  <div data-t="t-nav"></div>
+</section>
+
+<!-- ============ Pick mode ============ -->
+<section class="screen" data-state="pick-mode" data-group="Pick mode" data-name="Add to plan (planner picker)" data-ref="search-and-library: Screen map (pick mode); BRIEF 6.2; wireframe 13. Rows gain an add control; tapping the row body still opens the recipe. No bottom navigation." hidden>
+  <div class="top">
+    <div><button class="back"><svg class="i sm"><use href="#i-x"/></svg>Cancel</button></div>
+    <div class="lib-head">
+      <div><h1>Add to plan</h1><div class="sub">124 recipes &middot; 2 added</div></div>
+      <button class="btn btn-primary sm">Done</button>
+    </div>
+  </div>
+  <div data-t="t-search"></div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters</button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="false">Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <ul class="rows grow">
+    <li class="rrow"><a class="rbody"><span class="t">Chicken tikka masala</span><span class="m">1 hr 10 min &middot; Medium &middot; Indian</span><span class="m">BBC Good Food &middot; Cooked 5 weeks ago</span></a><button class="btn btn-secondary sm pick"><svg class="i xs"><use href="#i-plus"/></svg>Add</button></li>
+    <li class="rrow"><a class="rbody"><span class="t">Fennel and sausage pasta</span><span class="m">30 min &middot; Easy &middot; Italian</span><span class="m">Weeknight Kitchen, page 112 &middot; Cooked 2 weeks ago</span></a><button class="btn btn-primary sm pick" aria-pressed="true"><svg class="i xs"><use href="#i-check"/></svg>Added</button></li>
+    <li class="rrow"><a class="rbody"><span class="t">Tarka dal</span><span class="m">40 min &middot; Easy &middot; Indian</span><span class="m">RecipeTin Eats &middot; Cooked 10 days ago</span></a><button class="btn btn-primary sm pick" aria-pressed="true"><svg class="i xs"><use href="#i-check"/></svg>Added</button></li>
+    <li class="rrow"><a class="rbody"><span class="t">Fish tacos</span><span class="m">25 min &middot; Easy &middot; Mexican</span><span class="m">RecipeTin Eats &middot; Cooked 7 weeks ago</span></a><button class="btn btn-secondary sm pick"><svg class="i xs"><use href="#i-plus"/></svg>Add</button></li>
+    <li class="rrow"><a class="rbody"><span class="t">Mushroom risotto</span><span class="m">45 min &middot; Medium &middot; Italian</span><span class="m">Jamie Oliver</span></a><button class="btn btn-secondary sm pick"><svg class="i xs"><use href="#i-plus"/></svg>Add</button></li>
+    <li class="rrow"><a class="rbody"><span class="t">Chilli con carne</span><span class="m">1 hr 30 min &middot; Easy &middot; Mexican</span><span class="m">BBC Good Food &middot; Cooked 3 weeks ago</span></a><button class="btn btn-secondary sm pick"><svg class="i xs"><use href="#i-plus"/></svg>Add</button></li>
+    <li class="rrow"><a class="rbody"><span class="t">Thai green curry</span><span class="m">35 min &middot; Medium &middot; Thai</span><span class="m">RecipeTin Eats &middot; Cooked 4 weeks ago</span></a><button class="btn btn-secondary sm pick"><svg class="i xs"><use href="#i-plus"/></svg>Add</button></li>
+  </ul>
+</section>
+
+<!-- ============ Filters sheet ============ -->
+<!-- The Recipes screen behind the sheet -->
+<template id="t-behind">
+  <div aria-hidden="true">
+    <div data-t="t-head"></div>
+    <div data-t="t-search"></div>
+    <div data-t="t-library"></div>
+  </div>
+  <div class="scrim"></div>
+</template>
+<template id="t-sheet-top"><div class="sheet-top"><div class="handle"></div><div class="sheet-head"><h2>Filters</h2><button class="link-btn">Clear all</button></div></div></template>
+
+<section class="screen fixed" data-state="filters-top" data-group="Filters sheet" data-name="Top rows" data-ref="search-and-library: The filter sheet, rows 1 to 6; BRIEF 6.3; wireframe 14. Chips show all three states: off, include (filled, tick) and exclude (outlined, minus, struck through: Pork). Rows in the cook's decision order; values in taxonomy order, cuisine by use." hidden>
+  <div data-t="t-behind" data-sub-text="18 of 124"></div>
+  <div class="sheet" role="dialog" aria-label="Filters">
+    <div data-t="t-sheet-top"></div>
+    <div class="sheet-body">
+      <div class="banner banner-info"><svg class="i"><use href="#i-info"/></svg><span>Tap once to include, again to exclude (&minus;), again to clear.</span></div>
+      <div class="frow"><h3>Quick</h3><div class="chips">
+        <button class="chip">Favourites</button><button class="chip">Not cooked in 2 weeks</button><button class="chip">Not cooked in 4 weeks</button>
+      </div></div>
+      <div class="frow"><h3>Meal</h3><div class="chips">
+        <button class="chip">Lunch</button><button class="chip inc" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Dinner</button><button class="chip">Side</button><button class="chip">Dessert</button>
+      </div></div>
+      <div class="frow"><h3>Time</h3><div class="chips">
+        <button class="chip">15 min</button><button class="chip inc" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>30 min</button><button class="chip">45 min</button><button class="chip">1 hour</button><button class="chip">Any</button>
+      </div></div>
+      <div class="frow"><h3>Main protein</h3><div class="chips">
+        <button class="chip">Chicken</button><button class="chip">Beef</button><button class="chip exc" aria-label="Pork, excluded"><svg class="i"><use href="#i-minus"/></svg><span class="lbl">Pork</span></button><button class="chip">Lamb</button><button class="chip">Fish</button><button class="chip">Shellfish</button><button class="chip">Egg</button><button class="chip">Pulses</button>
+      </div></div>
+      <div class="frow"><h3>Carb</h3><div class="chips">
+        <button class="chip">Rice</button><button class="chip">Pasta</button><button class="chip">Noodles</button><button class="chip">Potato</button><button class="chip">Bread</button>
+      </div></div>
+      <div class="frow"><h3>Cuisine</h3><div class="chips">
+        <button class="chip inc" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Italian</button><button class="chip">Indian</button><button class="chip">British</button><button class="chip inc" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Thai</button><button class="chip">Mexican</button><button class="chip more">More<svg class="i"><use href="#i-down"/></svg></button>
+      </div></div>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-primary">Show 18 recipes</button></div>
+  </div>
+</section>
+
+<section class="screen fixed" data-state="filters-diet" data-group="Filters sheet" data-name="Scrolled to diet and ingredients" data-ref="search-and-library: The filter sheet, rows 7 to 10, the dietary note, ingredient autocomplete; BRIEF 6.3; wireframe 15. The diet note sits under the Diet label, always visible. Autocomplete shows name plus parent." hidden>
+  <div data-t="t-behind" data-sub-text="9 of 124"></div>
+  <div class="sheet" role="dialog" aria-label="Filters">
+    <div data-t="t-sheet-top"></div>
+    <div class="sheet-body scrolled">
+      <div class="frow"><h3>Diet</h3>
+        <p class="note"><svg class="i"><use href="#i-info"/></svg><span>A guide, not allergen safety. Check packaged ingredients like stock and soy sauce.</span></p>
+        <div class="chips">
+          <button class="chip">Vegan</button><button class="chip inc" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Vegetarian</button><button class="chip">Pescatarian</button><button class="chip">Gluten free</button><button class="chip">Dairy free</button>
+        </div>
+      </div>
+      <div class="frow"><h3>Ingredients</h3>
+        <div class="sub-label">With</div>
+        <div class="input is-focus">crea<span class="caret"></span></div>
+        <ul class="ac" role="listbox" aria-label="Ingredients">
+          <li role="option">Cream<span class="dim">, dairy</span></li>
+          <li role="option">Cr&egrave;me fra&icirc;che<span class="dim">, cream</span></li>
+          <li role="option">Cream cheese<span class="dim">, cheese</span></li>
+        </ul>
+        <div class="sub-label">Without</div>
+        <div class="chips"><span class="achip"><span class="body">Mushrooms</span><button class="x" aria-label="Remove Mushrooms" data-t="t-x"></button></span></div>
+        <div class="input" role="combobox" aria-label="Without"></div>
+      </div>
+      <div class="frow"><h3>Effort</h3><div class="chips">
+        <button class="chip">Easy</button><button class="chip">Medium</button><button class="chip exc" aria-label="Hard, excluded"><svg class="i"><use href="#i-minus"/></svg><span class="lbl">Hard</span></button>
+      </div></div>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-primary">Show 9 recipes</button></div>
+  </div>
+</section>
+
+<section class="screen fixed" data-state="filters-bottom" data-group="Filters sheet" data-name="Scrolled to the end" data-ref="search-and-library: The filter sheet, rows 9 to 12; BRIEF 6.3. Rarer refinements: Effort, Method and Equipment (collapsed with More) and Your tags (the household's own tags by use count, collapsed with More)." hidden>
+  <div data-t="t-behind" data-sub-text="9 of 124"></div>
+  <div class="sheet" role="dialog" aria-label="Filters">
+    <div data-t="t-sheet-top"></div>
+    <div class="sheet-body scrolled">
+      <div class="frow"><h3>Effort</h3><div class="chips">
+        <button class="chip">Easy</button><button class="chip">Medium</button><button class="chip exc" aria-label="Hard, excluded"><svg class="i"><use href="#i-minus"/></svg><span class="lbl">Hard</span></button>
+      </div></div>
+      <div class="frow"><h3>Method</h3><div class="chips">
+        <button class="chip">Roast</button><button class="chip">Bake</button><button class="chip">Fry</button><button class="chip">Simmer</button><button class="chip">Slow cook</button><button class="chip more">More<svg class="i"><use href="#i-down"/></svg></button>
+      </div></div>
+      <div class="frow"><h3>Equipment</h3><div class="chips">
+        <button class="chip">Oven</button><button class="chip">Slow cooker</button><button class="chip">Air fryer</button><button class="chip">Blender</button><button class="chip more">More<svg class="i"><use href="#i-down"/></svg></button>
+      </div></div>
+      <div class="frow"><h3>Your tags</h3><div class="chips">
+        <button class="chip inc" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>chicken nights</button><button class="chip">batch cook</button><button class="chip">Friday treat</button><button class="chip">kids like it</button><button class="chip">freezes well</button><button class="chip more">More<svg class="i"><use href="#i-down"/></svg></button>
+      </div></div>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-primary">Show 9 recipes</button></div>
+  </div>
+</section>
+
+<section class="screen fixed" data-state="filters-none" data-group="Filters sheet" data-name="No recipes match" data-ref="search-and-library: The filter sheet (footer says &quot;No recipes&quot; at zero, still tappable); BRIEF 6.3. Opened from the Thai chip, so the sheet starts at the Cuisine row." hidden>
+  <div data-t="t-behind" data-sub-text="0 of 124"></div>
+  <div class="sheet" role="dialog" aria-label="Filters">
+    <div data-t="t-sheet-top"></div>
+    <div class="sheet-body scrolled">
+      <div class="frow"><h3>Cuisine</h3><div class="chips">
+        <button class="chip">Italian</button><button class="chip">Indian</button><button class="chip">British</button><button class="chip inc" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Thai</button><button class="chip">Mexican</button><button class="chip more">More<svg class="i"><use href="#i-down"/></svg></button>
+      </div></div>
+      <div class="frow"><h3>Diet</h3>
+        <p class="note"><svg class="i"><use href="#i-info"/></svg><span>A guide, not allergen safety. Check packaged ingredients like stock and soy sauce.</span></p>
+        <div class="chips">
+          <button class="chip">Vegan</button><button class="chip">Vegetarian</button><button class="chip">Pescatarian</button><button class="chip">Gluten free</button><button class="chip">Dairy free</button>
+        </div>
+      </div>
+      <div class="frow"><h3>Ingredients</h3>
+        <div class="sub-label">With</div>
+        <div class="input" role="combobox" aria-label="With"></div>
+        <div class="sub-label">Without</div>
+        <div class="chips"><span class="achip"><span class="body">Dairy</span><button class="x" aria-label="Remove Dairy" data-t="t-x"></button></span></div>
+        <div class="input" role="combobox" aria-label="Without"></div>
+      </div>
+      <div class="frow"><h3>Effort</h3><div class="chips">
+        <button class="chip">Easy</button><button class="chip">Medium</button><button class="chip">Hard</button>
+      </div></div>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-primary">No recipes</button></div>
+  </div>
+</section>
+
+<section class="screen fixed" data-state="filters-not-flat" data-group="Filters sheet" data-name="Not flat form" data-ref="search-and-library: Empty, error, loading and offline states (Not flat form); query-model: the sheet shows the canonical text read-only with a clear action instead of chips." hidden>
+  <div data-t="t-behind" data-sub-text="31 of 124"></div>
+  <div class="sheet" role="dialog" aria-label="Filters">
+    <div data-t="t-sheet-top"></div>
+    <div class="sheet-body">
+      <div class="frow">
+        <p class="ro-text">cuisine:thai OR time:&lt;=20</p>
+        <p class="small muted">This search uses OR, so it can't be shown as filters. Clear it to use the filters.</p>
+        <div><button class="btn btn-secondary sm">Clear</button></div>
+      </div>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-primary">Show 31 recipes</button></div>
+  </div>
+</section>
+
+<!-- ============ Consistency states (built in #32 and #33, shown for one look) ============ -->
+<section class="screen" data-state="empty-library" data-group="Consistency (built elsewhere)" data-name="Empty library" data-ref="Built in #32. search-and-library: Empty, error, loading and offline states (Empty library); BRIEF 6.2; wireframe 12. No text box, chips or Filters. Text only, no illustration." hidden>
+  <div class="top"><div class="lib-head"><div><h1>Recipes</h1><div class="sub"></div></div><div class="top-actions"><button class="icon-btn" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button></div></div></div>
+  <div class="centre">
+    <h2>No recipes yet</h2>
+    <p class="muted">Bring in the recipes you already cook. Each one is saved straight away and read for you.</p>
+    <button class="btn btn-primary">Paste a link</button>
+    <button class="btn btn-secondary">Share from your phone</button>
+    <button class="btn btn-secondary">Type one in</button>
+  </div>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="first-load" data-group="Consistency (built elsewhere)" data-name="First load" data-ref="search-and-library: Empty, error, loading and offline states (Loading, first load: skeleton rows); BRIEF 6.2; wireframe 10. Skeletons match the three-line row." hidden>
+  <div data-t="t-head" data-sub-text=""></div>
+  <div data-t="t-search"></div>
+  <div class="controls">
+    <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters</button>
+    <button class="ctl sort" aria-haspopup="listbox" aria-expanded="false">Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <div class="rows grow" aria-busy="true" aria-label="Loading recipes" style="border-top:1px solid var(--color-border)">
+    <div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div><div class="skel"><i></i><i></i><i></i></div>
+  </div>
+  <div data-t="t-nav"></div>
+</section>
+
+<section class="screen" data-state="offline" data-group="Consistency (built elsewhere)" data-name="Offline" data-ref="Offline indicator built in #33. search-and-library: Empty, error, loading and offline states (Offline); BRIEF 6.2; wireframe 11. Loaded rows stay openable; search, filters, sort, import and favouriting are disabled. Banner shares the warning style used by #81." hidden>
+  <div class="top"><div class="lib-head"><div><h1>Recipes</h1><div class="sub">124 recipes</div></div><div class="top-actions"><button class="icon-btn" aria-label="Add a recipe" disabled><svg class="i"><use href="#i-plus"/></svg></button><button class="icon-btn" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button></div></div></div>
+  <div class="banner banner-warning page-banner" role="status"><svg class="i"><use href="#i-offline"/></svg><span>You're offline. Recipes need a connection.</span></div>
+  <div class="search-wrap"><div class="search is-disabled" role="searchbox" aria-label="Search recipes" aria-disabled="true"><svg class="i sm"><use href="#i-search"/></svg><span class="ph">Search recipes</span></div></div>
+  <div class="controls">
+    <button class="ctl" disabled><svg class="i sm"><use href="#i-filter"/></svg>Filters</button>
+    <button class="ctl sort" disabled>Recently added<svg class="i sm"><use href="#i-down"/></svg></button>
+  </div>
+  <div data-t="t-library" data-offline></div>
+  <div data-t="t-nav"></div>
+</section>
+
+</main>
+
+<aside class="panel" aria-label="Prototype controls">
+  <div class="stack">
+    <h1>Recipes screen and filter sheet</h1>
+    <p class="small muted">Prototype for issue #83. States only, no working logic. <a href="index.html">All states</a></p>
+  </div>
+  <section>
+    <span class="label">Theme</span>
+    <div class="seg" role="group" aria-label="Theme" id="theme-seg">
+      <button type="button" data-theme-set="system">System</button>
+      <button type="button" data-theme-set="light">Light</button>
+      <button type="button" data-theme-set="dark">Dark</button>
+    </div>
+  </section>
+  <p class="note" id="state-note"></p>
+  <nav id="state-nav" aria-label="States"></nav>
+</aside>
+</div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var root = document.documentElement;
+  if (params.get('bare') === '1') root.classList.add('bare');
+  if (params.get('shot') === '1') root.classList.add('shot');
+
+  // Theme: tokens.css switches on prefers-color-scheme. To force a theme, rewrite that one media rule.
+  var tokenSheet = document.getElementById('tokens').sheet;
+  var darkRule = null;
+  for (var i = 0; i < tokenSheet.cssRules.length; i++) {
+    var r = tokenSheet.cssRules[i];
+    if (r.media && /prefers-color-scheme:\s*dark/.test(r.media.mediaText)) darkRule = r;
+  }
+  var originalMedia = darkRule ? darkRule.media.mediaText : '';
+  function setTheme(t) {
+    if (darkRule) darkRule.media.mediaText = t === 'dark' ? 'all' : t === 'light' ? 'not all' : originalMedia;
+    if (t === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+    document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-theme-set') === t ? 'true' : 'false');
+    });
+    try { localStorage.setItem('fe-proto-theme', t); } catch (e) {}
+  }
+  var theme = params.get('theme');
+  if (!theme) { try { theme = localStorage.getItem('fe-proto-theme'); } catch (e) {} }
+  setTheme(theme === 'light' || theme === 'dark' ? theme : 'system');
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-set')); });
+  });
+
+  // Fill template slots, innermost last, so a template may hold slots of its own.
+  // data-sub-text sets the header count; data-dim and data-offline adjust the cloned list.
+  var slot, guard = 0;
+  while ((slot = document.querySelector('[data-t]')) && guard++ < 500) {
+    var tpl = document.getElementById(slot.getAttribute('data-t'));
+    var frag = tpl.content.cloneNode(true);
+    var sub = slot.closest('[data-sub-text]');
+    if (slot.tagName === 'BUTTON') { slot.removeAttribute('data-t'); slot.appendChild(frag); continue; }
+    var holder = document.createElement('div');
+    holder.appendChild(frag);
+    holder.querySelectorAll('[data-sub]').forEach(function (s) {
+      var host = sub || slot;
+      if (host.hasAttribute('data-sub-text')) s.textContent = host.getAttribute('data-sub-text');
+    });
+    if (slot.hasAttribute('data-dim')) holder.querySelectorAll('.rows').forEach(function (u) { u.classList.add('dimmed'); u.setAttribute('aria-busy', 'true'); });
+    if (slot.hasAttribute('data-offline')) holder.querySelectorAll('[data-heart]').forEach(function (h) { h.setAttribute('data-disabled', ''); });
+    // carry the header count down into nested slots
+    if (slot.hasAttribute('data-sub-text')) holder.querySelectorAll('[data-t="t-head"]').forEach(function (h) { h.setAttribute('data-sub-text', slot.getAttribute('data-sub-text')); });
+    slot.replaceWith.apply(slot, Array.prototype.slice.call(holder.childNodes));
+  }
+  document.querySelectorAll('[data-heart]').forEach(function (h) {
+    var tpl = document.getElementById(h.getAttribute('data-heart') === 'on' ? 't-heart-on' : 't-heart-off');
+    var btn = tpl.content.firstElementChild.cloneNode(true);
+    if (h.hasAttribute('data-disabled')) btn.disabled = true;
+    h.replaceWith(btn);
+  });
+
+  // State switcher
+  var screens = Array.prototype.slice.call(document.querySelectorAll('.screen'));
+  var want = params.get('state');
+  var current = screens.filter(function (s) { return s.dataset.state === want; })[0] || screens[0];
+  current.hidden = false;
+  document.title = current.dataset.group + ': ' + current.dataset.name + ' - prototype #83';
+  var note = document.getElementById('state-note');
+  note.innerHTML = '<strong></strong><br><span></span>';
+  note.firstChild.textContent = current.dataset.group + ': ' + current.dataset.name;
+  note.lastChild.textContent = 'From ' + current.dataset.ref;
+
+  var nav = document.getElementById('state-nav');
+  var groups = {};
+  screens.forEach(function (s) {
+    var g = s.dataset.group;
+    if (!groups[g]) {
+      var sec = document.createElement('section');
+      sec.innerHTML = '<span class="label"></span><ul></ul>';
+      sec.firstChild.textContent = g;
+      nav.appendChild(sec);
+      groups[g] = sec.querySelector('ul');
+    }
+    var li = document.createElement('li');
+    var a = document.createElement('a');
+    a.href = '?state=' + s.dataset.state;
+    a.textContent = s.dataset.name;
+    if (s === current) a.setAttribute('aria-current', 'true');
+    li.appendChild(a);
+    groups[g].appendChild(li);
+  });
+
+  // Keep the bare and shot flags when following links inside the prototype
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="?state="]');
+    if (!a) return;
+    var next = new URLSearchParams(a.getAttribute('href').slice(1));
+    ['bare', 'shot'].forEach(function (k) { if (params.get(k)) next.set(k, params.get(k)); });
+    e.preventDefault();
+    location.search = next.toString();
+  });
+})();
+</script>
+</body>
+</html>
