@@ -34,3 +34,5 @@ jobs:
       require_staging_refresh: true
     secrets:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_PRODUCTION }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

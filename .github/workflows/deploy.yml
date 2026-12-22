@@ -44,6 +44,12 @@ on:
       FLY_API_TOKEN:
         description: App-scoped deploy token (`fly tokens create deploy -a <app>`)
         required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        description: Workers AI account, for the Clef canary (production)
+        required: false
+      CLOUDFLARE_API_TOKEN:
+        description: Workers AI token, for the Clef canary (production)
+        required: false
 
 permissions:
   contents: read
@@ -101,15 +107,28 @@ jobs:
 
       # Before every production deploy the Clef canary sends the dev golden
       # requests to hosted Clef, and a fingerprint mismatch fails here, so
-      # `fly deploy` never runs (docs/adr/0002-clef-on-workers-ai.md). Until
-      # #66 builds the canary, this placeholder fails closed: a production
-      # deploy with no canary would skip the check, so it stops here instead.
-      # #66 replaces this step's body with the canary job.
+      # `fly deploy` never runs (docs/adr/0002-clef-on-workers-ai.md, #66).
+      # Off until the owner sets the repository variable CLEF_CANARY_ENABLED
+      # (the canary calls the paid model). Once it is on, the step fails
+      # closed: missing Cloudflare secrets, a fingerprint that is not baselined
+      # yet, a failed request or a mismatch all block the deploy.
       - name: Clef canary
         if: inputs.canary
+        shell: bash
+        env:
+          CANARY_ENABLED: ${{ vars.CLEF_CANARY_ENABLED }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          echo "::error::Production deploy blocked: the Clef canary is not built yet (#66). Production deploys fail closed at this step until #66 replaces it (docs/spec/operations.md section 3)."
-          exit 1
+          if [ "$CANARY_ENABLED" != "true" ]; then
+            echo "::notice::Clef canary skipped: it is off (repository variable CLEF_CANARY_ENABLED is not true), so this production deploy is not checked against the model's answers."
+            exit 0
+          fi
+          pnpm install --frozen-lockfile --filter '@finders-eaters/engine...'
+          if ! pnpm --silent --filter @finders-eaters/engine canary check --require; then
+            echo "::error::Production deploy blocked by the Clef canary: the hosted model's answers differ from the baseline, the canary could not run, or no fingerprint is baselined. Nothing was deployed. See the output above, then re-baseline (packages/engine/README.md) or fix the cause."
+            exit 1
+          fi
 
       # The staging refresh is a precondition of every production release
       # (docs/spec/operations.md section 6): a run of staging-refresh.yml on
