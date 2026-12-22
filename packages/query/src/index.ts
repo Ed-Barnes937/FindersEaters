@@ -15,7 +15,14 @@ export {
   resolveDimensionValue,
 } from './registry.ts'
 export type { Field, FieldUi, DimensionDef } from './registry.ts'
-export { DIMENSIONS, MAX_PREDICATES, MAX_TEXT_LENGTH } from './types.ts'
+export {
+  DIMENSIONS,
+  MAX_DAYS,
+  MAX_DEPTH,
+  MAX_MINUTES,
+  MAX_PREDICATES,
+  MAX_TEXT_LENGTH,
+} from './types.ts'
 export type {
   CookedOp,
   DimensionField,

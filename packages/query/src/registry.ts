@@ -7,7 +7,7 @@ import { TAXONOMY } from './taxonomy.ts'
 import type { TaxonomyValue } from './taxonomy.ts'
 import { closest, formatValue, formatWord, slugify, sortedUnique } from './syntax.ts'
 import type { ValueToken } from './syntax.ts'
-import { DIMENSIONS } from './types.ts'
+import { DIMENSIONS, MAX_DAYS, MAX_MINUTES } from './types.ts'
 import type { DimensionField, FieldName, Leaf, Node, ParseError, TimeOp } from './types.ts'
 
 export type FieldInput = {
@@ -181,7 +181,7 @@ function dimensionField(name: DimensionField, row: number): DimensionDef {
       return `${name}:${leaf.values.map(formatValue).join(',')}`
     },
     chip(leaf, negated) {
-      if (leaf.kind === 'unknown') return `${dimension.label} ${negated ? 'known' : 'unknown'}`
+      if (leaf.kind === 'unknown') return `${dimension.label} ${negated ? 'set' : 'not set'}`
       if (leaf.kind !== 'in') throw new Error(`not a ${name} predicate`)
       const labels = leaf.values.map(labelOf)
       return negated ? `Not ${joinOr(labels.map(lowerFirst))}` : joinOr(labels)
@@ -286,6 +286,9 @@ const timeField: TimeDef = {
       return { node: { kind: 'unknown', field: 'time' } }
     }
     const minutes = parseMinutes(token.text)
+    if (minutes !== null && minutes > MAX_MINUTES) {
+      return fail(err(`time is too long (${MAX_MINUTES} minutes at most)`, token.start, token.end))
+    }
     if (minutes === null) {
       return fail(
         err(`invalid time '${token.text}', try 30, 30m, 1h or 1h30`, token.start, token.end),
@@ -302,7 +305,7 @@ const timeField: TimeDef = {
     return `time:${leaf.op}${leaf.minutes}`
   },
   chip(leaf, negated) {
-    if (leaf.kind === 'unknown') return negated ? 'Time known' : 'Time unknown'
+    if (leaf.kind === 'unknown') return negated ? 'Time set' : 'Time not set'
     if (leaf.kind !== 'cmp') throw new Error('not a time predicate')
     const amount = formatMinutes(leaf.minutes)
     const text = {
@@ -339,6 +342,9 @@ const cookedField: CookedDef = {
       return fail(err(`invalid duration '${token.text}', try 14d or 2w`, token.start, token.end))
     }
     const days = match[2]?.toLowerCase() === 'w' ? count * 7 : count
+    if (days > MAX_DAYS) {
+      return fail(err(`duration is too long (${MAX_DAYS} days at most)`, token.start, token.end))
+    }
     return { node: { kind: 'cooked', op: input.op, days } }
   },
   normalise: (leaf) => leaf,

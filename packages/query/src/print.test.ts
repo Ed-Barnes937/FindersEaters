@@ -2,6 +2,8 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   DIMENSIONS,
+  MAX_DAYS,
+  MAX_MINUTES,
   MAX_PREDICATES,
   MAX_TEXT_LENGTH,
   countPredicates,
@@ -97,10 +99,10 @@ const leaf: fc.Arbitrary<Leaf> = fc.oneof(
   fc.constant<Leaf>({ kind: 'in', field: 'is', values: ['favourite'] }),
   fc.constant<Leaf>({ kind: 'unknown', field: 'time' }),
   fc
-    .tuple(fc.constantFrom('<', '<=', '>', '>=' as const), fc.nat(1000))
+    .tuple(fc.constantFrom('<', '<=', '>', '>=' as const), fc.integer({ min: 0, max: MAX_MINUTES }))
     .map<Leaf>(([op, minutes]) => ({ kind: 'cmp', field: 'time', op, minutes })),
   fc
-    .tuple(fc.constantFrom('<', '>' as const), fc.integer({ min: 1, max: 100 }))
+    .tuple(fc.constantFrom('<', '>' as const), fc.integer({ min: 1, max: MAX_DAYS }))
     .map<Leaf>(([op, days]) => ({ kind: 'cooked', op, days })),
   fc.constant<Leaf>({ kind: 'never-cooked' }),
   word.map<Leaf>((text) => ({ kind: 'text', field: 'title', text })),
@@ -145,5 +147,75 @@ describe('round trip', () => {
       }),
       { numRuns: 300 },
     )
+  })
+})
+
+// Token soup: field prefixes, operators, quotes, brackets, long digit runs, non-ASCII.
+const piece = fc.oneof(
+  fc.constantFrom(
+    'time:',
+    'cooked:',
+    'cuisine:',
+    'tag:',
+    'ing:',
+    'is:',
+    '-',
+    'OR',
+    '(',
+    ')',
+    '"',
+    ',',
+    '<',
+    '>',
+    '<=',
+    '>=',
+    ' ',
+    'h',
+    'm',
+    'd',
+    'w',
+    'unknown',
+    'never',
+    'italian',
+    'favourite',
+    'crème',
+    '日本',
+    '\\',
+  ),
+  fc.stringMatching(/^[0-9]{1,30}$/),
+  fc.string({ maxLength: 4 }),
+)
+const soup = fc.array(piece, { maxLength: 12 }).map((pieces) => pieces.join(''))
+
+describe('round trip from text', () => {
+  it('whatever parses prints to text that parses back to the same tree', async () => {
+    await fc.assert(
+      fc.property(soup, (text) => {
+        const { tree } = parse(text)
+        if (tree === null) return
+        const again = parse(print(tree))
+        expect(again.errors).toEqual([])
+        expect(again.tree).toEqual(tree)
+      }),
+      { numRuns: 20000 },
+    )
+  })
+
+  it.each([
+    'time:9999999999999999999999',
+    'cooked:<9999999999999999999999d',
+    `time:${'9'.repeat(400)}`,
+  ])('rejects the huge number in %s with a span', (text) => {
+    const { tree, errors } = parse(text)
+    expect(tree).toBeNull()
+    expect(errors).toHaveLength(1)
+    expect(errors[0]?.end).toBeGreaterThan(errors[0]?.start ?? 0)
+  })
+
+  it('accepts the largest allowed time and cooked values', () => {
+    expect(parse(`time:${MAX_MINUTES}`).errors).toEqual([])
+    expect(parse(`cooked:<${MAX_DAYS}d`).errors).toEqual([])
+    expect(parse(`time:${MAX_MINUTES + 1}`).errors).toHaveLength(1)
+    expect(parse(`cooked:<${MAX_DAYS + 1}d`).errors).toHaveLength(1)
   })
 })

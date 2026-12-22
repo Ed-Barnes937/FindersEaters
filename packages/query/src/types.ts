@@ -48,3 +48,9 @@ export type ParseResult = { tree: Query; errors: [] } | { tree: null; errors: Pa
 
 export const MAX_TEXT_LENGTH = 500
 export const MAX_PREDICATES = 32
+/** Depth bound for a tree: parse output stays well under it (32 predicates, a not and a group per level). */
+export const MAX_DEPTH = 100
+/** One year in minutes: the cap on `time:`, so a value always prints and parses back. */
+export const MAX_MINUTES = 525_600
+/** The cap on `cooked:` durations, in days. */
+export const MAX_DAYS = 5000
