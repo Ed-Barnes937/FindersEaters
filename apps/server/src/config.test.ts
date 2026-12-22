@@ -28,6 +28,25 @@ describe('readConfig', () => {
     )
   })
 
+  it('keeps the default sign-in rate limit unless the test-only setting is given', () => {
+    expect(readConfig(valid).auth.signInLimitPerMinute).toBeUndefined()
+  })
+
+  it('relaxes the sign-in rate limit for a local test server only', () => {
+    const local = { ...valid, BETTER_AUTH_URL: 'http://localhost:4173' }
+
+    expect(
+      readConfig({ ...local, TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: '100' }).auth
+        .signInLimitPerMinute,
+    ).toBe(100)
+    expect(() => readConfig({ ...valid, TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: '100' })).toThrow(
+      'TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE is for local test servers only (BETTER_AUTH_URL on localhost)',
+    )
+    expect(() => readConfig({ ...local, TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: 'lots' })).toThrow(
+      'TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE must be a positive whole number',
+    )
+  })
+
   it('refuses an auth URL that is not an http(s) origin', () => {
     expect(() => readConfig({ ...valid, BETTER_AUTH_URL: 'app.example.test' })).toThrow(
       'BETTER_AUTH_URL must be an http or https URL',
