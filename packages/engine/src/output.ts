@@ -60,12 +60,65 @@ export const RoleDecision = decision(Role)
 export const SplitDecision = decision(Split)
 export const LineKindDecision = decision(LineKind)
 
+/**
+ * A [start, end) range of the original line (not the normalised one), so the
+ * recipe view can highlight or replace exactly what the author wrote.
+ */
+export const TextSpan = z.tuple([z.int().min(0), z.int().min(0)])
+export type TextSpan = z.infer<typeof TextSpan>
+
+/**
+ * A unit id from the unit lexicon in engine configuration. Mass and volume ids
+ * (g, kg, oz, lb, ml, l, tsp, tbsp, cup, fl_oz, pint) are the knowledge base's
+ * unit facts; the rest are count-like units (clove, tin, pinch, ...).
+ */
+export const UnitId = z.string().min(1)
+
+/** An amount as written: a single number has `min` equal to `max`, a range ("2-3") does not. */
+const amount = {
+  text: z.string(),
+  span: TextSpan,
+  min: z.number().min(0),
+  max: z.number().min(0),
+}
+
+/** A second measure on a line: a slashed conversion, a pack size or an arithmetic term. */
+export const Measure = z.object({ ...amount, unit: UnitId.nullable() })
+export type Measure = z.infer<typeof Measure>
+
+/**
+ * The line's main amount. `alternative` is a slashed conversion ("250g/9oz"
+ * keeps 9 oz here). `arithmetic` is a two-measure expression ("1 cup plus 2
+ * tbsp"): this amount and the part's unit are the first measure, `second` the
+ * other; how they combine belongs to scaling (docs/spec/scaling.md section 5).
+ */
+export const Quantity = z.object({
+  ...amount,
+  alternative: Measure.nullable(),
+  arithmetic: z.object({ operator: z.enum(['plus', 'minus']), second: Measure }).nullable(),
+})
+export type Quantity = z.infer<typeof Quantity>
+
+/** The unit of the main amount. `pack` is a pack size stated in the line ("400g" in "1 x 400g tin"). */
+export const Unit = z.object({
+  id: UnitId,
+  text: z.string(),
+  span: TextSpan,
+  modifier: z.enum(['heaped', 'level', 'rounded']).nullable(),
+  pack: Measure.nullable(),
+})
+export type Unit = z.infer<typeof Unit>
+
+/** A decided null quantity or unit means the line has none ("salt, to taste", "2 onions"). */
+export const QuantityDecision = decision(Quantity.nullable())
+export const UnitDecision = decision(Unit.nullable())
+
 /** One part of an ingredient line: part 0 for a line that was not split. */
 export const Part = z.object({
   index: z.int().min(0),
   kind: LineKindDecision,
-  quantity: NotYetDecided,
-  unit: NotYetDecided,
+  quantity: QuantityDecision,
+  unit: UnitDecision,
   size: NotYetDecided,
   ingredient: NotYetDecided,
   prep: NotYetDecided,

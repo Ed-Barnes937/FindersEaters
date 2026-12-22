@@ -18,10 +18,22 @@ import {
   type Flag,
   type Line,
   type Part,
+  type Quantity,
+  type Unit,
 } from './output.ts'
 import { indexPins, type LinePins, type Pin } from './pins.ts'
 import type { SourceDocument } from './source.ts'
 import { kindByRule } from './stages/classify.ts'
+import { measureByRule, type Extracted } from './stages/extract.ts'
+import {
+  quantityFromLabels,
+  TokenLabel,
+  tokenQuestion,
+  unitFromLabels,
+  wordTokens,
+  type FromLabels,
+  type LineToken,
+} from './stages/extract-labels.ts'
 import { normalise, type Normalised } from './stages/normalise.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
 
@@ -45,18 +57,27 @@ interface Draft {
   role: Settled<Role> | null
   split: Settled<Split> | null
   kind: Settled<LineKind> | null
+  /** Quantity and unit as the rules read them, or null to leave them to Clef. */
+  measure: Extracted | null
   /** Clef question ids this line still needs, in request order. */
   ask: LineQuestion[]
 }
 
-/** A line's Clef questions, by their v2 framing ids. */
-type LineQuestion = 'role' | 'compound' | 'kind'
+/** A line's Clef questions, by their v2 framing ids; `extract` is one question per word token. */
+type LineQuestion = 'role' | 'compound' | 'kind' | 'extract'
+
+/** Clef's token labels for one line, in token order. */
+interface TokenAnswers {
+  tokens: LineToken[]
+  decisions: ModelDecision<TokenLabel>[]
+}
 
 /** Clef's decisions for one line, by question. */
 type LineAnswers = Partial<{
   role: ModelDecision<Role>
   compound: ModelDecision<Split>
   kind: ModelDecision<LineKind>
+  extract: TokenAnswers
 }>
 
 /**
@@ -120,6 +141,7 @@ export async function run(
     const kind = isIngredientLine
       ? (draft.kind ?? fromClef(clef.kind, 'classifyKind', 'kind'))
       : null
+    const measure = kind ? extractMeasure(draft, clef.extract) : null
     return {
       line: {
         index: draft.index,
@@ -127,11 +149,72 @@ export async function run(
         offsets: draft.normalised.offsets,
         role,
         split,
-        parts: kind ? [partOf(0, kind)] : [],
+        parts: kind && measure ? [partOf(0, kind, measure)] : [],
       },
       flags: lineFlags,
     }
+
+    /** Quantity and unit: the rules' reading, else Clef's token labels, else unknown. */
+    function extractMeasure(draft: Draft, labels: TokenAnswers | undefined): PartMeasure {
+      if (draft.measure) {
+        const { quantity, unit } = draft.measure
+        if (quantity?.arithmetic) {
+          lineFlags.push({
+            target: target('quantity'),
+            code: 'arithmetic_quantity',
+            severity: 'info',
+            answer: quantity,
+            alternatives: [],
+          })
+        }
+        return {
+          quantity: { source: 'rule', value: quantity },
+          unit: { source: 'rule', value: unit },
+        }
+      }
+      if (!labels) return { quantity: unknownDecision, unit: unknownDecision }
+      // Extract gates on the lowest token confidence on the line.
+      const confidence = Math.min(...labels.decisions.map((d) => d.confidence))
+      const values = labels.decisions.map((d) => d.value)
+      const { rules } = config
+      const decide = <T>(read: FromLabels<T>, field: string): Decided<T | null> => {
+        const value = 'failed' in read ? null : read.value
+        const decided: ModelDecision<T | null> = {
+          source: 'model',
+          value,
+          answer: value,
+          confidence,
+          alternatives: [],
+        }
+        if ('failed' in read) {
+          // A failed label check: the label is kept as the flag's answer, the value unknown.
+          lineFlags.push({
+            target: target(field),
+            code: 'extract_disagreement',
+            severity: 'check',
+            answer: read.failed,
+            alternatives: [],
+          })
+          return decided
+        }
+        const flag = reviewFlag(decided, config.questions.extract, target(field))
+        if (flag) lineFlags.push(flag)
+        return decided
+      }
+      return {
+        quantity: decide(
+          quantityFromLabels(draft.original, labels.tokens, values, rules.extract),
+          'quantity',
+        ),
+        unit: decide(unitFromLabels(draft.original, labels.tokens, values, rules.extract), 'unit'),
+      }
+    }
   }
+}
+
+interface PartMeasure {
+  quantity: Decided<Quantity | null>
+  unit: Decided<Unit | null>
 }
 
 function draftLine(
@@ -154,13 +237,15 @@ function draftLine(
     splitPoints(normalised.text, rules.segment).length === 0 ? 'single' : null,
   )
   const kind = settle(pins.kind.get(0), () => kindByRule(normalised.text, rules.classify))
+  const measure = measureByRule(line.text, normalised, rules.extract)
 
   const mayBeIngredientLine = role === null || role.value === 'ingredient'
   const ask: LineQuestion[] = []
   if (!role) ask.push('role')
   if (mayBeIngredientLine && !split) ask.push('compound')
   if (mayBeIngredientLine && !kind) ask.push('kind')
-  return { index, original: line.text, normalised, role, split, kind, ask }
+  if (mayBeIngredientLine && kind?.value !== 'not_ingredient' && !measure) ask.push('extract')
+  return { index, original: line.text, normalised, role, split, kind, measure, ask }
 }
 
 /**
@@ -180,7 +265,15 @@ async function askClef(
       drafts.map(async (draft) => {
         if (draft.ask.length === 0) return {}
         const questions: Record<string, ClefQuestion> = {}
-        for (const id of draft.ask) questions[id] = choiceQuestion(framing.questions[id])
+        const tokens = wordTokens(draft.original)
+        for (const id of draft.ask) {
+          if (id !== 'extract') questions[id] = choiceQuestion(framing.questions[id])
+          else {
+            for (const [tokenId, token] of tokens) {
+              questions[tokenId] = tokenQuestion(framing.questions.token, draft.original, token)
+            }
+          }
+        }
         // The v2 framing's state is the line as captured (the spike sent the raw line).
         const request: ClefRequest = { state: { line: draft.original }, questions }
         // A client that throws before returning a promise counts as unavailable too.
@@ -203,6 +296,16 @@ async function askClef(
             case 'kind':
               answers.kind = modelDecision(raw[id], options.kind, confidenceFormula)
               break
+            case 'extract':
+              // A line with no word token has nothing to label.
+              if (tokens.size === 0) break
+              answers.extract = {
+                tokens: [...tokens.values()],
+                decisions: [...tokens.keys()].map((tokenId) =>
+                  modelDecision(raw[tokenId], TokenLabel, confidenceFormula),
+                ),
+              }
+              break
           }
         }
         return answers
@@ -215,13 +318,13 @@ async function askClef(
   }
 }
 
-/** A part with the stages after classify still stubs: every later field unknown. */
-function partOf(index: number, kind: Part['kind']): Part {
+/** A part with the stages after extract's quantity and unit still stubs: every later field unknown. */
+function partOf(index: number, kind: Part['kind'], measure: PartMeasure): Part {
   return {
     index,
     kind,
-    quantity: unknownDecision,
-    unit: unknownDecision,
+    quantity: measure.quantity,
+    unit: measure.unit,
     size: unknownDecision,
     ingredient: unknownDecision,
     prep: unknownDecision,

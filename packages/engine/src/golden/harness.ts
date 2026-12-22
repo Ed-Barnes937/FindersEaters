@@ -125,9 +125,10 @@ export async function runGolden(
 
     if (item.fields && item.compound === 'single' && item.kind !== 'not_ingredient') {
       for (const [name, expected] of Object.entries(item.fields)) {
-        const got: Got = part
+        const decided: Got = part
           ? part[name as keyof typeof item.fields]
           : { source: null, value: null }
+        const got: Got = { source: decided.source, value: spanText(decided.value) }
         record(item, `extract.${name}` as Field, got, expected, spanMatches(got.value, expected))
       }
     }
@@ -202,6 +203,11 @@ function survivesNormalise(
     }
     return false
   })
+}
+
+/** The text a field read from the line: a quantity or unit keeps it as `text`. */
+function spanText(value: unknown): unknown {
+  return value !== null && typeof value === 'object' && 'text' in value ? value.text : value
 }
 
 /** Golden span equality, as the spike graded it: case and punctuation ignored. */

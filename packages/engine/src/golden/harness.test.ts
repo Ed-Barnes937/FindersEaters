@@ -75,8 +75,15 @@ describe('golden harness', () => {
       unknown: 0,
     })
     expect(score(report, 'classify.kind')).toMatchObject({ n: 1, correct: 0, wrong: 0, unknown: 1 })
+    // Quantity and unit are scored on the text they read from the line.
+    expect(score(report, 'extract.quantity')).toMatchObject({
+      n: 1,
+      correct: 1,
+      unknown: 0,
+      bySource: { rule: 1 },
+    })
+    expect(score(report, 'extract.unit')).toMatchObject({ n: 1, correct: 1, bySource: { rule: 1 } })
     // Later stages are still stubs: scored, all unknown, so their numbers move as they land.
-    expect(score(report, 'extract.quantity')).toMatchObject({ n: 1, correct: 0, unknown: 1 })
     expect(score(report, 'extract.ingredient')).toMatchObject({ n: 1, correct: 0, unknown: 1 })
   })
 

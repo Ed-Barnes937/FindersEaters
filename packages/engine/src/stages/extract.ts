@@ -1,0 +1,179 @@
+import type { EngineConfig } from '../config.ts'
+import type { Measure, Quantity, TextSpan, Unit } from '../output.ts'
+import type { Normalised } from './normalise.ts'
+import { amountAt, isNumber, tokenise, type AmountAt, type Token } from './extract-quantity.ts'
+import { isMeasureUnit, unitAt, unitOfWords, type UnitAt } from './extract-unit.ts'
+
+type ExtractRules = EngineConfig['rules']['extract']
+
+/**
+ * Stage 4, Extract (docs/spec/engine-pipeline.md section 3): the fields read
+ * from one ingredient line. Each field group has its own file beside this one
+ * (extract-quantity.ts, extract-unit.ts); this file puts them together.
+ */
+export interface Extracted {
+  quantity: Quantity | null
+  unit: Unit | null
+}
+
+/**
+ * The rule rung for quantity and unit. Reads the line's main measure from the
+ * text before its first comma, bracketed asides left out, when it has a shape
+ * the rules know. Returns null to leave both fields to Clef when it does not:
+ * a vague amount ("a few"), a number the rules did not account for, or a
+ * multiplier with no pack.
+ */
+export function measureByRule(
+  original: string,
+  normalised: Normalised,
+  rules: ExtractRules,
+): Extracted | null {
+  const tokens = headTokens(normalised.text)
+  const span = (from: number, to: number): { text: string; span: TextSpan } => {
+    const start = normalised.offsets[tokens[from]!.start]![0]
+    const end = normalised.offsets[tokens[to - 1]!.end - 1]![1]
+    return { text: original.slice(start, end), span: [start, end] }
+  }
+  const measureOf = (amount: AmountAt, unit: UnitAt | null): Measure => ({
+    ...span(amount.start, unit?.end ?? amount.end),
+    min: amount.min,
+    max: amount.max,
+    unit: unit?.id ?? null,
+  })
+  const unitOf = (unit: UnitAt, pack: Measure | null): Unit => ({
+    id: unit.id,
+    ...span(unit.start, unit.end),
+    modifier: unit.modifier,
+    pack,
+  })
+  const quantityOf = (amount: AmountAt): Quantity => ({
+    ...span(amount.start, amount.end),
+    min: amount.min,
+    max: amount.max,
+    alternative: null,
+    arithmetic: null,
+  })
+  /** A mass or volume measure at `i` ("400g"), as a pack size or a second measure. */
+  const measureAt = (i: number) => {
+    const amount = amountAt(tokens, i, rules)
+    if (!amount || amount === 'vague' || !isNumber(tokens[i])) return null
+    const unit = unitAt(tokens, amount.end, rules)
+    return unit && isMeasureUnit(unit) ? { amount, unit } : null
+  }
+  /** A pack unit at `i` after a pack size measure ("400g tin"). */
+  const packAt = (i: number) => {
+    const measure = measureAt(i)
+    if (!measure) return null
+    const unit = unitAt(tokens, measure.unit.end, rules)
+    return unit?.kind === 'pack' ? { measure: measureOf(measure.amount, measure.unit), unit } : null
+  }
+  const settled = (result: Extracted, end: number): Extracted | null =>
+    // A number the reading did not use means a shape the rules do not know.
+    tokens.slice(end).some((t) => isNumber(t)) ? null : result
+
+  const start = tokens.findIndex(
+    (t, i) =>
+      isNumber(t) ||
+      (rules.quantityWords[t.text.toLowerCase()] !== undefined &&
+        (i === 0 || tokens[i - 1]!.text.toLowerCase() === 'of')),
+  )
+  if (start < 0) return noAmount(tokens, normalised.text, rules, span)
+
+  // A pack size with no count: "400g can".
+  const bare = packAt(start)
+  if (bare) {
+    return settled({ quantity: null, unit: unitOf(bare.unit, bare.measure) }, bare.unit.end)
+  }
+
+  const amount = amountAt(tokens, start, rules)
+  if (!amount || amount === 'vague') return null
+  let next = amount.end
+
+  // A count of packs: "1 x 400g tin", "2 400g cans".
+  const multiplied = rules.multiplySigns.includes(tokens[next]?.text.toLowerCase() ?? '')
+  const pack = packAt(multiplied ? next + 1 : next)
+  if (pack) {
+    return settled(
+      { quantity: quantityOf(amount), unit: unitOf(pack.unit, pack.measure) },
+      pack.unit.end,
+    )
+  }
+  if (multiplied) return null
+
+  // An optional size word, then the unit: "1 large handful", "1 heaped tbsp".
+  const sized = rules.sizeWords.includes(tokens[next]?.text.toLowerCase() ?? '')
+  const unit = unitAt(tokens, sized ? next + 1 : next, rules)
+  if (!unit) return settled({ quantity: quantityOf(amount), unit: null }, next)
+  next = unit.end
+  const quantity = quantityOf(amount)
+
+  // A slashed conversion: "250g/9oz".
+  if (tokens[next]?.text === '/') {
+    const alternative = measureAt(next + 1)
+    if (alternative) {
+      quantity.alternative = measureOf(alternative.amount, alternative.unit)
+      next = alternative.unit.end
+    }
+  }
+  // Two measures and an operator: "1 cup plus 2 tbsp".
+  const operator = rules.arithmeticOperators[tokens[next]?.text.toLowerCase() ?? '']
+  if (operator) {
+    const second = measureAt(next + 1) ?? countMeasureAt(next + 1)
+    if (second) {
+      quantity.arithmetic = { operator, second: measureOf(second.amount, second.unit) }
+      next = second.unit.end
+    }
+  }
+  return settled({ quantity, unit: unitOf(unit, null) }, next)
+
+  function countMeasureAt(i: number) {
+    const amount = amountAt(tokens, i, rules)
+    if (!amount || amount === 'vague' || !isNumber(tokens[i])) return null
+    const unit = unitAt(tokens, amount.end, rules)
+    return unit ? { amount, unit } : null
+  }
+}
+
+/**
+ * A line with no amount. A unit word starting the line before "of" is an
+ * implicit amount ("handful of basil", "small handful of mint"): no quantity,
+ * code supplies 1 later. A line with no number, no quantity word and no unit
+ * word has neither. Anything else is Clef's.
+ */
+function noAmount(
+  tokens: Token[],
+  text: string,
+  rules: ExtractRules,
+  span: (from: number, to: number) => { text: string; span: TextSpan },
+): Extracted | null {
+  const at = rules.sizeWords.includes(tokens[0]?.text.toLowerCase() ?? '') ? 1 : 0
+  const unit = unitAt(tokens, at, rules)
+  if (unit && tokens[unit.end]?.text.toLowerCase() === 'of') {
+    return {
+      quantity: null,
+      unit: { id: unit.id, ...span(unit.start, unit.end), modifier: unit.modifier, pack: null },
+    }
+  }
+  const words = tokenise(text).map((t) => t.text.toLowerCase())
+  const mayHaveAmount = words.some(
+    (w) =>
+      /^\d/.test(w) ||
+      rules.quantityWords[w] !== undefined ||
+      rules.vagueAmountWords.includes(w) ||
+      unitOfWords(w, rules) !== null,
+  )
+  return mayHaveAmount ? null : { quantity: null, unit: null }
+}
+
+/** The tokens before the line's first comma or semicolon, bracketed asides left out. */
+function headTokens(text: string): Token[] {
+  const head: Token[] = []
+  let depth = 0
+  for (const token of tokenise(text)) {
+    if (token.text === '(' || token.text === '[') depth += 1
+    else if (token.text === ')' || token.text === ']') depth = Math.max(0, depth - 1)
+    else if (depth === 0 && (token.text === ',' || token.text === ';')) break
+    else if (depth === 0) head.push(token)
+  }
+  return head
+}
