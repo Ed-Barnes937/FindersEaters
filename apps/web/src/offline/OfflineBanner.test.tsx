@@ -6,7 +6,7 @@ import { onlineManager } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { BACK_ONLINE_MS, OfflineBanner } from './OfflineBanner.tsx'
+import { ANNOUNCE_DELAY_MS, BACK_ONLINE_MS, OfflineBanner } from './OfflineBanner.tsx'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -55,9 +55,11 @@ it('says it is back online for a moment on reconnect, then goes', () => {
   expect(region().textContent).toBe('')
 })
 
-it('shows offline straight away on a screen opened offline', () => {
+it('announces offline on a screen opened offline: the words arrive in a region already in the page', () => {
   onlineManager.setOnline(false)
   render(<OfflineBanner />)
+  expect(region().textContent).toBe('')
+  advance(ANNOUNCE_DELAY_MS)
   expect(region().textContent).toBe("You're offline")
 })
 

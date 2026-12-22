@@ -8,6 +8,15 @@ import { useOnlineStatus } from './use-online-status.ts'
 /** How long the back-online moment shows: "a brief" one (docs/spec/design-brief.md 6.9). */
 export const BACK_ONLINE_MS = 3000
 
+/**
+ * How long a screen opened offline keeps its live region empty before saying
+ * so. A screen reader announces changes to a live region it already knows, not
+ * what a new region holds when it first appears, so the empty region has to
+ * reach the browser's accessibility tree first. A single frame is not always
+ * enough for that; a tenth of a second is, and is too short to notice.
+ */
+export const ANNOUNCE_DELAY_MS = 100
+
 type Phase = 'online' | 'offline' | 'back-online'
 
 /**
@@ -30,6 +39,21 @@ function useConnectionPhase(): Phase {
   }, [phase])
 
   return phase
+}
+
+/**
+ * The phase to show: the phase the screen opened in waits ANNOUNCE_DELAY_MS,
+ * so it is announced too; any later change is shown at once.
+ */
+function useAnnouncedPhase(): Phase {
+  const phase = useConnectionPhase()
+  const [opened] = useState(phase)
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), ANNOUNCE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return settled || phase !== opened ? phase : 'online'
 }
 
 export interface OfflineBannerProps {
@@ -57,7 +81,7 @@ export function OfflineBanner({
   backOnline = 'Back online',
   className,
 }: OfflineBannerProps) {
-  const phase = useConnectionPhase()
+  const phase = useAnnouncedPhase()
   const banner = cx(styles.banner, className)
   return (
     <div role="status">
