@@ -1,50 +1,15 @@
 // The offline indicator (#33): when the signal drops, the screen says so in an
 // amber banner under its header, and on reconnect says "Back online" for a
 // moment. Offline is Playwright's offline context, as in offline.spec.ts.
-import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { expect, test } from '@playwright/test'
 
-import { expect, test, type Page } from '@playwright/test'
-
-import { serverEnv } from '../playwright.config.ts'
-
-/** A household made with the admin CLI, as docs/spec/auth.md section 3 makes them. */
-function createHousehold() {
-  const email = `e2e-${randomUUID()}@example.test`
-  const out = execFileSync(
-    'node',
-    [
-      '../server/src/cli.ts',
-      'household',
-      'create',
-      '--name',
-      'Offline household',
-      '--email',
-      email,
-      '--user-name',
-      'Ed',
-    ],
-    { env: { ...process.env, ...serverEnv }, encoding: 'utf8' },
-  )
-  const password = /password \(shown once\): (\S+)/.exec(out)?.[1]
-  if (!password) throw new Error(`no password in CLI output:\n${out}`)
-  return { email, password }
-}
-
-async function signIn(page: Page) {
-  const { email, password } = createHousehold()
-  await page.goto('/sign-in')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible()
-}
+import { signInNewHousehold } from './household.ts'
 
 test('Recipes says it needs a connection while offline, then is back online', async ({
   page,
   context,
 }) => {
-  await signIn(page)
+  await signInNewHousehold(page, 'Offline household')
   const status = page.getByRole('status')
   await expect(status).toHaveText('')
 

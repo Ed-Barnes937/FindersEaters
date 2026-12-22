@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc -p src/sw --noEmit",
     "e2e": "playwright test",
+    "shots": "playwright test -c playwright.shots.config.ts",
     "test": "vitest run"
   },
   "dependencies": {
