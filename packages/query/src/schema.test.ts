@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { fieldNames, fieldOf, fields, parse, querySchema } from './index.ts'
+import {
+  MAX_DAYS,
+  MAX_DEPTH,
+  MAX_MINUTES,
+  MAX_PREDICATES,
+  fieldNames,
+  fieldOf,
+  fields,
+  parse,
+  querySchema,
+} from './index.ts'
 
 describe('querySchema (the tRPC boundary)', () => {
   it('accepts what parse produces', () => {
@@ -20,9 +30,51 @@ describe('querySchema (the tRPC boundary)', () => {
     ['an unknown slug', { v: 1, root: { kind: 'in', field: 'cuisine', values: ['itallian'] } }],
     ['an empty value list', { v: 1, root: { kind: 'in', field: 'tag', values: [] } }],
     ['a blank text', { v: 1, root: { kind: 'text', field: 'title', text: ' ' } }],
+    [
+      'minutes beyond the cap',
+      { v: 1, root: { kind: 'cmp', field: 'time', op: '<', minutes: 1e22 } },
+    ],
+    ['days beyond the cap', { v: 1, root: { kind: 'cooked', op: '<', days: MAX_DAYS + 1 } }],
     ['a bad operator', { v: 1, root: { kind: 'cmp', field: 'time', op: '=', minutes: 3 } }],
   ])('rejects %s', (_name, value) => {
     expect(querySchema.safeParse(value).success).toBe(false)
+  })
+})
+
+describe('querySchema limits', () => {
+  const leaves = (count: number) => ({
+    v: 1,
+    root: {
+      kind: 'and',
+      children: Array.from({ length: count }, (_, i) => ({
+        kind: 'text',
+        field: 'title',
+        text: `w${i}`,
+      })),
+    },
+  })
+
+  it('accepts the largest allowed values and predicate count', () => {
+    expect(querySchema.safeParse(leaves(MAX_PREDICATES)).success).toBe(true)
+    const edge = { kind: 'cmp', field: 'time', op: '<', minutes: MAX_MINUTES }
+    expect(querySchema.safeParse({ v: 1, root: edge }).success).toBe(true)
+  })
+
+  it('rejects a tree with more predicates than the limit', () => {
+    expect(querySchema.safeParse(leaves(MAX_PREDICATES + 1)).success).toBe(false)
+  })
+
+  it('counts predicates across nested groups', () => {
+    const half = leaves(MAX_PREDICATES / 2 + 1).root
+    expect(
+      querySchema.safeParse({ v: 1, root: { kind: 'or', children: [half, half] } }).success,
+    ).toBe(false)
+  })
+
+  it('rejects a tree nested deeper than the depth bound', () => {
+    let root: unknown = { kind: 'never-cooked' }
+    for (let i = 0; i < MAX_DEPTH + 1; i += 1) root = { kind: 'not', child: root }
+    expect(querySchema.safeParse({ v: 1, root }).success).toBe(false)
   })
 })
 
