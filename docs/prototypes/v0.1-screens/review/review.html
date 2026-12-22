@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Check this recipe - prototype (#84)</title>
-<!-- Tokens: verbatim copy of docs/design-reference/tokens.css, inlined so the page opens from file:// and ?theme= can force a theme. -->
+<link rel="stylesheet" href="fonts.css">
+<!-- Tokens: verbatim copy of docs/design-reference/tokens.css, inlined (not linked) because from file:// a linked sheet's rules cannot be read, and proto.js reads them to force ?theme=. -->
 <style id="tokens">
 /* Finders Eaters V0.1 design tokens. Fonts: https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next, https://fonts.google.com/specimen/Newsreader */
 :root {
@@ -178,7 +179,7 @@ function checkCard(l, opts = {}) {
     ${chipsHTML(opts.chips || l.chips)}
     ${alts && !readOnly ? `<div class="answers">${alts.map(a => `<button class="answer">${esc(a)}</button>`).join('')}</div>` : ''}
     ${l.info ? `<div class="note">${ICON.info}<span>${esc(l.info)}</span></div>` : ''}
-    ${readOnly ? '' : `<div class="card-acts"><button class="textlink">Edit</button>${opts.looksRight ? '<button class="btn sm">Looks right</button>' : ''}</div>`}
+    ${readOnly ? '' : `<div class="card-acts"><button class="textlink">Edit</button></div>`}
   </div>`;
 }
 function plainCard(l) { // a glance or clear line tapped open
@@ -189,10 +190,12 @@ function plainCard(l) { // a glance or clear line tapped open
   </div>`;
 }
 function rowHTML(l) {
-  if (cfg.partial || cfg.offline && l.tier === 'clear') return `<div class="row plain"><div class="main"><div class="orig">${esc(l.text)}</div></div></div>`;
-  if (isDone(l)) return `<div class="row done"><div class="main"><div class="orig">${esc(l.text)}</div></div><span class="badge ok">${ICON.tickSm}Checked</span></div>`;
+  const notShopped = l.notShopped ? '<div class="reading">not shopped</div>' : '';
+  if (cfg.partial) return `<div class="row plain"><div class="main"><div class="orig">${esc(l.text)}</div></div></div>`;
+  if (cfg.offline && l.tier === 'clear') return `<div class="row plain"><div class="main"><div class="orig">${esc(l.text)}</div>${notShopped}</div></div>`;
+  if (isDone(l)) return `<div class="row done"><div class="main"><div class="orig">${esc(l.text)}</div><div class="reading">${esc(l.doneReading || l.reading)}</div></div><span class="badge ok">${ICON.tickSm}Checked</span></div>`;
   if (l.tier === 'glance') return `<div class="row glance"><div class="main"><div class="orig">${esc(l.text)}</div><div class="reading">${esc(l.reading)}</div></div>${cfg.offline ? '' : `<button class="tick" aria-label="Looks right">${ICON.tick}</button>`}</div>`;
-  return `<div class="row clear"><div class="main"><div class="orig">${esc(l.text)}</div>${l.notShopped ? '<div class="reading">not shopped</div>' : ''}</div></div>`;
+  return `<div class="row clear"><div class="main"><div class="orig">${esc(l.text)}</div>${notShopped}</div></div>`;
 }
 function lineBlock(l) {
   // returns ['card', html] or ['row', html]
@@ -202,6 +205,7 @@ function lineBlock(l) {
       <div class="well">25g butter, <mark>softened</mark></div>
       ${chipsHTML([c('25 g', 'amt'), u('Butter?'), c('softened', 'prep')])}
       <div class="answers"><button class="answer">Use Unsalted butter again</button><button class="answer">Drop it</button></div>
+      <div class="card-acts"><button class="textlink">Edit</button></div>
     </div>`];
   if (cfg.newFlag && l.n === 4) return ['card', checkCard(l, { text: '2 garlic cloves, crushed', span: 'cloves',
       q: 'Garlic paste doesn\'t come in cloves. How much?', alts: ['2 tsp', '2 tbsp'],
@@ -226,7 +230,6 @@ function factsHTML() {
       <h3 class="q">How many does this serve?</h3>
       <div class="seg"><button class="on">Serves</button><button>Makes</button></div>
       <div class="stepper"><span>−</span><span class="val">4</span><span>+</span></div>
-      <div class="note">Saved as a correction to this recipe.</div>
       <button class="btn pri block">Set servings</button>
     </div>`;
 }
@@ -278,13 +281,14 @@ function sheetHTML() {
     <div class="btn-pair"><button class="btn">Cancel</button><button class="btn pri">Save</button></div>
   </div>`;
   if (cfg.sheet === 'tag') {
+    const ALTS = ['British', 'Thai']; // the engine's alternatives, shown first as their own group
     const ALL = ['British', 'French', 'Italian', 'Spanish and Portuguese', 'Greek and Turkish', 'Middle Eastern', 'North African', 'African',
-      'Central and Eastern European', 'Nordic', 'Indian', 'Chinese', 'Japanese', 'Korean', 'Thai', 'South-East Asian', 'Mexican', 'Latin American', 'Caribbean'];
+      'Central and Eastern European', 'Nordic', 'Indian', 'Chinese', 'Japanese', 'Korean', 'Thai', 'South-East Asian', 'Mexican', 'Latin American', 'Caribbean', 'American'];
     return `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Cuisine">
       <div class="grabber"></div>
       <h2>Cuisine</h2>
-      <div class="opts"><div>British</div><div>Thai</div></div>
-      <div class="opts">${ALL.filter(v => !['British', 'Thai', 'Indian'].includes(v)).map(v => `<div>${esc(v)}</div>`).join('')}</div>
+      <div class="answers">${ALTS.map(v => `<button class="answer">${esc(v)}</button>`).join('')}</div>
+      <div class="opts">${ALL.filter(v => !ALTS.includes(v) && v !== 'Indian').map(v => `<div>${esc(v)}</div>`).join('')}</div>
       <div class="opts"><div class="muted">Leave unset</div></div>
     </div>`;
   }

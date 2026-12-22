@@ -1,6 +1,6 @@
 /* Review and sample-check prototype (#84). Shared component styles.
    Colour, type, spacing and radius come only from the tokens inlined in each page
-   (a verbatim copy of docs/design-reference/tokens.css). */
+   (a verbatim copy of docs/design-reference/tokens.css). Fonts come from fonts.css. */
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--color-bg); }
@@ -80,7 +80,6 @@ svg { flex-shrink: 0; }
   border-top: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
 }
-.group + .card, .card + .group { margin-top: 0; }
 .row {
   min-height: var(--target-min);
   display: flex;
@@ -143,12 +142,6 @@ svg { flex-shrink: 0; }
 }
 .card.quiet { border: 1px solid var(--color-border); }
 .card .q { margin: 0; font: var(--type-heading); }
-.card .label {
-  font: var(--type-label);
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
 .well {
   padding: var(--space-3);
   background: var(--color-surface-sunken);
@@ -158,7 +151,7 @@ svg { flex-shrink: 0; }
 mark {
   background: var(--color-highlight);
   color: var(--color-on-highlight);
-  padding: 0 var(--space-1);
+  padding: 0;
   border-radius: var(--radius-sm);
   text-decoration-line: underline;
   text-decoration-style: wavy;
@@ -261,8 +254,9 @@ mark {
 }
 .seg button:first-child { border-left: 0; }
 .seg button.pick { box-shadow: inset 0 0 0 2px var(--color-accent); border-radius: var(--radius-pill); }
+/* the outline stands in for the dividers on both sides of the pick */
+.seg button.pick, .seg button.pick + button { border-left-color: transparent; }
 .seg button.on { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); }
-.seg.inline { display: inline-flex; }
 
 .stepper {
   display: inline-flex;
@@ -369,7 +363,13 @@ mark {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  /* never taller than the screen: the sheet scrolls inside itself */
+  max-height: calc(100vh - var(--space-7));
+  max-height: calc(100dvh - var(--space-7));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
+.sheet > * { flex-shrink: 0; }
 .grabber { align-self: center; width: calc(var(--space-6) + var(--space-1)); height: var(--space-1); border-radius: var(--radius-pill); background: var(--color-border); }
 .sheet h2 { margin: 0; font: var(--type-title-sheet); }
 .sheet .muted { font: var(--type-body-sm); color: var(--color-text-muted); }
@@ -395,7 +395,6 @@ mark {
 }
 .field.focus { border-color: var(--color-focus); box-shadow: 0 0 0 1px var(--color-focus); }
 .field .caret { width: 2px; height: var(--space-5); background: var(--color-focus); }
-.field .ph { color: var(--color-text-muted); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .ac {
   margin-top: var(--space-1);
@@ -428,7 +427,7 @@ mark {
 .opts + .opts { margin-top: var(--space-3); }
 
 /* ---------- progress ---------- */
-.progress { height: var(--space-2); border-radius: var(--radius-pill); background: var(--color-surface-sunken); overflow: hidden; }
+.progress { height: var(--space-2); border-radius: var(--radius-pill); background: var(--color-surface-sunken); box-shadow: inset 0 0 0 1px var(--color-border-strong); overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--color-accent); border-radius: var(--radius-pill); }
 
 /* ---------- sample check ---------- */

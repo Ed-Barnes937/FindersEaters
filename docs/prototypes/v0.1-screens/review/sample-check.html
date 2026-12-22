@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Check a sample - prototype (#84)</title>
-<!-- Tokens: verbatim copy of docs/design-reference/tokens.css, inlined so the page opens from file:// and ?theme= can force a theme. -->
+<link rel="stylesheet" href="fonts.css">
+<!-- Tokens: verbatim copy of docs/design-reference/tokens.css, inlined (not linked) because from file:// a linked sheet's rules cannot be read, and proto.js reads them to force ?theme=. -->
 <style id="tokens">
 /* Finders Eaters V0.1 design tokens. Fonts: https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next, https://fonts.google.com/specimen/Newsreader */
 :root {
@@ -174,9 +175,9 @@ if (S === 'intro') {
       ? past(LINES.dal, RIGHT) + current(LINES.tacos) + next(LINES.chilli) + next(LINES.risotto)
       : past(LINES.dal, RIGHT) + past(LINES.tacos, CORRECTED) + current(LINES.chilli) + next(LINES.risotto) + next(LINES.chicken) + next(LINES.pie)}
   </main>`;
-  if (S === 'correct') html += `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Correct it">
+  if (S === 'correct') html += `<div class="scrim"></div><div class="sheet" role="dialog" aria-label="Edit">
     <div class="grabber"></div>
-    <div><div class="muted">Fish tacos · line 7</div><h2>Correct it</h2></div>
+    <div><div class="muted">Fish tacos · line 7</div><h2>Edit</h2></div>
     <div class="well">1 lime, juiced, plus wedges to serve</div>
     <div><span class="flabel">Kind</span><div class="seg"><button class="on">Shop for it</button><button>No amount</button><button>Not shopped</button></div></div>
     <div class="two"><div><span class="flabel">Amount</span><div class="field">1</div></div>
