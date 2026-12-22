@@ -1,9 +1,9 @@
 import type { ClefQuestion } from '../clef.ts'
 import type { ChoiceTemplate, EngineConfig } from '../config.ts'
-import type { Quantity, Unit } from '../output.ts'
+import type { Quantity, Size, TextField, Unit } from '../output.ts'
 import { normalise } from './normalise.ts'
-import { parseAmount, tokenise } from './extract-quantity.ts'
-import { unitAt } from './extract-unit.ts'
+import { amountAt, isNumber, parseAmount, tokenise } from './extract-quantity.ts'
+import { isMeasureUnit, unitAt } from './extract-unit.ts'
 
 type ExtractRules = EngineConfig['rules']['extract']
 
@@ -121,7 +121,42 @@ export function unitFromLabels(
       text: run.text,
       span: [run.start, run.end],
       modifier: unit.modifier,
-      pack: null,
     },
   }
+}
+
+/** Words Clef labelled ingredient, prep or note: the first run, as written. */
+export function textFromLabels(
+  line: string,
+  tokens: LineToken[],
+  labels: TokenLabel[],
+  label: 'ingredient' | 'prep' | 'note',
+): TextField | null {
+  const run = firstRun(line, tokens, labels, label)
+  return run && { text: run.text, span: [run.start, run.end] }
+}
+
+/** Words Clef labelled size: a size word, or a pack size whose measure code reads ("400g"). */
+export function sizeFromLabels(
+  line: string,
+  tokens: LineToken[],
+  labels: TokenLabel[],
+  rules: ExtractRules,
+): Size | null {
+  const run = firstRun(line, tokens, labels, 'size')
+  if (!run) return null
+  const words = tokenise(normalise(run.text).text)
+  const amount = isNumber(words[0]) ? amountAt(words, 0, rules) : null
+  const unit = amount && amount !== 'vague' ? unitAt(words, amount.end, rules) : null
+  const pack =
+    amount && amount !== 'vague' && unit && isMeasureUnit(unit) && unit.end === words.length
+      ? {
+          text: run.text,
+          span: [run.start, run.end] as [number, number],
+          min: amount.min,
+          max: amount.max,
+          unit: unit.id,
+        }
+      : null
+  return { text: run.text, span: [run.start, run.end], pack }
 }

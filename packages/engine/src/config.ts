@@ -52,6 +52,12 @@ export interface EngineConfig {
        * marked as «token», `{token}` the token itself.
        */
       token: ChoiceTemplate
+      /**
+       * Stage 6's unit system question, asked for an unknown domain whose
+       * recipe uses a unit the systems disagree on. State: `line` (the first
+       * such line) and `source_site`.
+       */
+      unitSystem: ChoiceTemplate
     }
   }
   questions: {
@@ -60,6 +66,7 @@ export interface EngineConfig {
     classifyKind: QuestionMode
     /** Gated on the lowest token confidence on the line. */
     extract: QuestionMode
+    unitSystem: QuestionMode
   }
   /**
    * Stage 9's implausible-amount limits for one line's canonical amount
@@ -108,6 +115,24 @@ export interface EngineConfig {
       multiplySigns: string[]
       /** Operators of a two-measure arithmetic quantity ("1 cup plus 2 tbsp"). */
       arithmeticOperators: Record<string, 'plus' | 'minus'>
+      /** Words before the amount that name the part used, ending in "of" ("zest and juice of"). */
+      partWords: string[]
+      /** Prep words: how to prepare it ("drained", "cut into chunks", "leaves picked"). */
+      prepWords: string[]
+      /** Adverbs that start a prep run ("finely chopped", "freshly ground"). */
+      prepAdverbs: string[]
+      /** Words that start a note clause ("to taste", "plus extra for dusting", "such as ..."). */
+      noteStarts: string[]
+      /** Words in a note that mark the line optional. */
+      optionalWords: string[]
+    }
+    /**
+     * Stage 6's source-domain table (docs/spec/v0.1.md section 17.4). Country
+     * suffixes decide first, then the registrable domain.
+     */
+    unitSystem: {
+      countrySuffixes: Record<string, 'uk' | 'us' | 'au'>
+      domains: Record<string, 'uk' | 'us' | 'au'>
     }
   }
 }
@@ -141,6 +166,14 @@ const TOKEN_CRITERIA = {
   filler:
     "A connecting word with no meaning of its own, such as 'x' or 'of' between amount and ingredient.",
 }
+// UNIT_SYSTEM_CRITERIA in run_spike.py, unchanged.
+const UNIT_SYSTEM_CRITERIA = {
+  us_customary:
+    "US measures: cup is 240ml, pint is 473ml. Typical of American sites and wording (cilantro, confectioners' sugar).",
+  uk_imperial: 'British imperial measures: pint is 568ml. Typical of British sites and wording.',
+  metric_cup: 'Metric cup of 250ml, used in Australia, New Zealand and some modern UK recipes.',
+  not_applicable: 'The line has no cup or pint measure.',
+}
 const KIND_CRITERIA = {
   quantified:
     "An ingredient with an amount, even a vague one ('150g pasta', 'a dash of soy sauce'). It scales and goes on the shopping list.",
@@ -173,6 +206,11 @@ export const defaultConfig: EngineConfig = {
         instructions: 'In the ingredient line "{marked}", which part is the marked word «{token}»?',
         criteria: TOKEN_CRITERIA,
       },
+      unitSystem: {
+        instructions:
+          'Which measurement system do the cup or pint measures in `line` use, given `source_site`?',
+        criteria: UNIT_SYSTEM_CRITERIA,
+      },
     },
   },
   // The held-out run's verdicts (docs/spec/engine-pipeline.md section 4).
@@ -182,6 +220,7 @@ export const defaultConfig: EngineConfig = {
     classifyKind: { mode: 'auto', gate: 0.8 },
     // Owner decision 2026-10-14: a post-hoc setting guarded by the revert trigger.
     extract: { mode: 'auto', gate: 0.6 },
+    unitSystem: { mode: 'auto', gate: 0.8 },
   },
   plausibility: { maxGrams: 5000, maxMillilitres: 5000, flagZero: true },
   rules: {
@@ -337,6 +376,73 @@ export const defaultConfig: EngineConfig = {
       rangeWords: ['to'],
       multiplySigns: ['x', '×'],
       arithmeticOperators: { '+': 'plus', plus: 'plus', minus: 'minus' },
+      partWords: ['zest', 'juice', 'and', 'of'],
+      prepWords: [
+        'and',
+        'beaten',
+        'chopped',
+        'chunks',
+        'crumbled',
+        'crushed',
+        'cubed',
+        'cubes',
+        'cut',
+        'deseeded',
+        'diced',
+        'drained',
+        'grated',
+        'ground',
+        'halved',
+        'leaves',
+        'melted',
+        'minced',
+        'peeled',
+        'picked',
+        'pieces',
+        'quartered',
+        'rinsed',
+        'shredded',
+        'sliced',
+        'slices',
+        'softened',
+        'strips',
+        'toasted',
+        'torn',
+        'trimmed',
+        'wedges',
+      ],
+      prepAdverbs: ['coarsely', 'finely', 'freshly', 'lightly', 'roughly', 'thinly'],
+      noteStarts: ['about', 'for', 'if', 'into', 'optional', 'or', 'plus', 'such', 'to'],
+      optionalWords: ['optional'],
+    },
+    unitSystem: {
+      countrySuffixes: { 'co.uk': 'uk', uk: 'uk', 'com.au': 'au', au: 'au' },
+      domains: {
+        'bbcgoodfood.com': 'uk',
+        'bbc.co.uk': 'uk',
+        'jamieoliver.com': 'uk',
+        'nigella.com': 'uk',
+        'deliciousmagazine.co.uk': 'uk',
+        'olivemagazine.com': 'uk',
+        'theguardian.com': 'uk',
+        'waitrose.com': 'uk',
+        'sainsburysmagazine.co.uk': 'uk',
+        'donalskehan.com': 'uk',
+        'taste.com.au': 'au',
+        'delicious.com.au': 'au',
+        'recipetineats.com': 'au',
+        'seriouseats.com': 'us',
+        'allrecipes.com': 'us',
+        'nytimes.com': 'us',
+        'bonappetit.com': 'us',
+        'epicurious.com': 'us',
+        'foodnetwork.com': 'us',
+        'simplyrecipes.com': 'us',
+        'budgetbytes.com': 'us',
+        'kingarthurbaking.com': 'us',
+        'smittenkitchen.com': 'us',
+        'food52.com': 'us',
+      },
     },
   },
 }

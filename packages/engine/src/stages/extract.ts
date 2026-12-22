@@ -1,5 +1,5 @@
 import type { EngineConfig } from '../config.ts'
-import type { Measure, Quantity, TextSpan, Unit } from '../output.ts'
+import type { Measure, Quantity, Size, TextSpan, Unit } from '../output.ts'
 import type { Normalised } from './normalise.ts'
 import { amountAt, isNumber, tokenise, type AmountAt, type Token } from './extract-quantity.ts'
 import { isMeasureUnit, unitAt, unitOfWords, type UnitAt } from './extract-unit.ts'
@@ -14,6 +14,19 @@ type ExtractRules = EngineConfig['rules']['extract']
 export interface Extracted {
   quantity: Quantity | null
   unit: Unit | null
+  /** A stated pack size ("400g" in "1 x 400g tin") or a size word ("large"). */
+  size: Size | null
+}
+
+/**
+ * The rules' reading of the measure, with where it sits among the line's head
+ * tokens: `lead` is the first token of the amount (words before it, as in
+ * "Juice of 1 lemon", belong to the words of the line) and `end` the token
+ * just past the measure.
+ */
+export interface Reading extends Extracted {
+  lead: number
+  end: number
 }
 
 /**
@@ -27,7 +40,7 @@ export function measureByRule(
   original: string,
   normalised: Normalised,
   rules: ExtractRules,
-): Extracted | null {
+): Reading | null {
   const tokens = headTokens(normalised.text)
   const span = (from: number, to: number): { text: string; span: TextSpan } => {
     const start = normalised.offsets[tokens[from]!.start]![0]
@@ -40,12 +53,12 @@ export function measureByRule(
     max: amount.max,
     unit: unit?.id ?? null,
   })
-  const unitOf = (unit: UnitAt, pack: Measure | null): Unit => ({
+  const unitOf = (unit: UnitAt): Unit => ({
     id: unit.id,
     ...span(unit.start, unit.end),
     modifier: unit.modifier,
-    pack,
   })
+  const sizeOf = (pack: Measure): Size => ({ text: pack.text, span: pack.span, pack })
   const quantityOf = (amount: AmountAt): Quantity => ({
     ...span(amount.start, amount.end),
     min: amount.min,
@@ -67,9 +80,9 @@ export function measureByRule(
     const unit = unitAt(tokens, measure.unit.end, rules)
     return unit?.kind === 'pack' ? { measure: measureOf(measure.amount, measure.unit), unit } : null
   }
-  const settled = (result: Extracted, end: number): Extracted | null =>
+  const settled = (result: Extracted, end: number): Reading | null =>
     // A number the reading did not use means a shape the rules do not know.
-    tokens.slice(end).some((t) => isNumber(t)) ? null : result
+    tokens.slice(end).some((t) => isNumber(t)) ? null : { ...result, lead: start, end }
 
   const start = tokens.findIndex(
     (t, i) =>
@@ -77,12 +90,18 @@ export function measureByRule(
       (rules.quantityWords[t.text.toLowerCase()] !== undefined &&
         (i === 0 || tokens[i - 1]!.text.toLowerCase() === 'of')),
   )
-  if (start < 0) return noAmount(tokens, normalised.text, rules, span)
+  if (start < 0) {
+    const none = noAmount(tokens, normalised.text, rules, span)
+    return none && { ...none.extracted, lead: 0, end: none.end }
+  }
 
   // A pack size with no count: "400g can".
   const bare = packAt(start)
   if (bare) {
-    return settled({ quantity: null, unit: unitOf(bare.unit, bare.measure) }, bare.unit.end)
+    return settled(
+      { quantity: null, unit: unitOf(bare.unit), size: sizeOf(bare.measure) },
+      bare.unit.end,
+    )
   }
 
   const amount = amountAt(tokens, start, rules)
@@ -94,16 +113,18 @@ export function measureByRule(
   const pack = packAt(multiplied ? next + 1 : next)
   if (pack) {
     return settled(
-      { quantity: quantityOf(amount), unit: unitOf(pack.unit, pack.measure) },
+      { quantity: quantityOf(amount), unit: unitOf(pack.unit), size: sizeOf(pack.measure) },
       pack.unit.end,
     )
   }
   if (multiplied) return null
 
-  // An optional size word, then the unit: "1 large handful", "1 heaped tbsp".
+  // An optional size word, then the unit: "1 large handful", "1 large onion".
   const sized = rules.sizeWords.includes(tokens[next]?.text.toLowerCase() ?? '')
-  const unit = unitAt(tokens, sized ? next + 1 : next, rules)
-  if (!unit) return settled({ quantity: quantityOf(amount), unit: null }, next)
+  const size: Size | null = sized ? { ...span(next, next + 1), pack: null } : null
+  if (sized) next += 1
+  const unit = unitAt(tokens, next, rules)
+  if (!unit) return settled({ quantity: quantityOf(amount), unit: null, size }, next)
   next = unit.end
   const quantity = quantityOf(amount)
 
@@ -124,7 +145,7 @@ export function measureByRule(
       next = second.unit.end
     }
   }
-  return settled({ quantity, unit: unitOf(unit, null) }, next)
+  return settled({ quantity, unit: unitOf(unit), size }, next)
 
   function countMeasureAt(i: number) {
     const amount = amountAt(tokens, i, rules)
@@ -145,13 +166,18 @@ function noAmount(
   text: string,
   rules: ExtractRules,
   span: (from: number, to: number) => { text: string; span: TextSpan },
-): Extracted | null {
+): { extracted: Extracted; end: number } | null {
   const at = rules.sizeWords.includes(tokens[0]?.text.toLowerCase() ?? '') ? 1 : 0
   const unit = unitAt(tokens, at, rules)
   if (unit && tokens[unit.end]?.text.toLowerCase() === 'of') {
+    const size = at === 1 ? { ...span(0, 1), pack: null } : null
     return {
-      quantity: null,
-      unit: { id: unit.id, ...span(unit.start, unit.end), modifier: unit.modifier, pack: null },
+      extracted: {
+        quantity: null,
+        unit: { id: unit.id, ...span(unit.start, unit.end), modifier: unit.modifier },
+        size,
+      },
+      end: unit.end,
     }
   }
   const words = tokenise(text).map((t) => t.text.toLowerCase())
@@ -162,11 +188,11 @@ function noAmount(
       rules.vagueAmountWords.includes(w) ||
       unitOfWords(w, rules) !== null,
   )
-  return mayHaveAmount ? null : { quantity: null, unit: null }
+  return mayHaveAmount ? null : { extracted: { quantity: null, unit: null, size: null }, end: 0 }
 }
 
 /** The tokens before the line's first comma or semicolon, bracketed asides left out. */
-function headTokens(text: string): Token[] {
+export function headTokens(text: string): Token[] {
   const head: Token[] = []
   let depth = 0
   for (const token of tokenise(text)) {

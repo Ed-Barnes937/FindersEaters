@@ -99,19 +99,52 @@ export const Quantity = z.object({
 })
 export type Quantity = z.infer<typeof Quantity>
 
-/** The unit of the main amount. `pack` is a pack size stated in the line ("400g" in "1 x 400g tin"). */
+/** The unit of the main amount. */
 export const Unit = z.object({
   id: UnitId,
   text: z.string(),
   span: TextSpan,
   modifier: z.enum(['heaped', 'level', 'rounded']).nullable(),
-  pack: Measure.nullable(),
 })
 export type Unit = z.infer<typeof Unit>
 
-/** A decided null quantity or unit means the line has none ("salt, to taste", "2 onions"). */
+/** Words of the line as written: the ingredient, its prep or a note. */
+export const TextField = z.object({ text: z.string(), span: TextSpan })
+export type TextField = z.infer<typeof TextField>
+
+/**
+ * The size of each item or container: a size word ("large") or a stated pack
+ * size ("400g" in "1 x 400g tin"), whose measure is then `pack`. The pack
+ * count scales, the pack size does not (docs/spec/scaling.md section 4).
+ */
+export const Size = z.object({ ...TextField.shape, pack: Measure.nullable() })
+export type Size = z.infer<typeof Size>
+
+/**
+ * The line's amount in grams or millilitres. Found from unit facts and a
+ * stated pack size; conversions that need the ingredient (density, item
+ * weights, typical packs) arrive with ingredient resolution.
+ */
+export const Canonical = z.object({
+  dimension: z.enum(['mass', 'volume']),
+  unit: z.enum(['g', 'ml']),
+  min: z.number().min(0),
+  max: z.number().min(0),
+})
+export type Canonical = z.infer<typeof Canonical>
+
+/** The recipe's unit system: it sets the tablespoon, cup, fluid ounce and pint. */
+export const UnitSystem = z.enum(['uk', 'us', 'au'])
+export type UnitSystem = z.infer<typeof UnitSystem>
+
+/** A decided null field means the line has none ("salt, to taste" has no quantity or unit). */
 export const QuantityDecision = decision(Quantity.nullable())
 export const UnitDecision = decision(Unit.nullable())
+export const SizeDecision = decision(Size.nullable())
+export const TextFieldDecision = decision(TextField.nullable())
+export const OptionalDecision = decision(z.boolean())
+export const CanonicalDecision = decision(Canonical)
+export const UnitSystemDecision = decision(UnitSystem)
 
 /** One part of an ingredient line: part 0 for a line that was not split. */
 export const Part = z.object({
@@ -119,13 +152,13 @@ export const Part = z.object({
   kind: LineKindDecision,
   quantity: QuantityDecision,
   unit: UnitDecision,
-  size: NotYetDecided,
-  ingredient: NotYetDecided,
-  prep: NotYetDecided,
-  note: NotYetDecided,
-  optional: NotYetDecided,
+  size: SizeDecision,
+  ingredient: TextFieldDecision,
+  prep: TextFieldDecision,
+  note: TextFieldDecision,
+  optional: OptionalDecision,
   resolution: NotYetDecided,
-  canonical: NotYetDecided,
+  canonical: CanonicalDecision,
 })
 export type Part = z.infer<typeof Part>
 
@@ -193,7 +226,7 @@ export const RecipeFacts = z.object({
   title: NotYetDecided,
   yield: NotYetDecided,
   totalTime: NotYetDecided,
-  unitSystem: NotYetDecided,
+  unitSystem: UnitSystemDecision,
   tags: NotYetDecided,
 })
 export type RecipeFacts = z.infer<typeof RecipeFacts>

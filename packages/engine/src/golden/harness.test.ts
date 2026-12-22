@@ -83,8 +83,10 @@ describe('golden harness', () => {
       bySource: { rule: 1 },
     })
     expect(score(report, 'extract.unit')).toMatchObject({ n: 1, correct: 1, bySource: { rule: 1 } })
+    expect(score(report, 'extract.ingredient')).toMatchObject({ n: 1, correct: 1, unknown: 0 })
+    expect(score(report, 'extract.optional')).toMatchObject({ n: 1, correct: 1, unknown: 0 })
     // Later stages are still stubs: scored, all unknown, so their numbers move as they land.
-    expect(score(report, 'extract.ingredient')).toMatchObject({ n: 1, correct: 0, unknown: 1 })
+    expect(score(report, 'resolve.ingredient')).toMatchObject({ n: 0 })
   })
 
   it('scores normalise on every golden span surviving it and mapping back to the original', async () => {

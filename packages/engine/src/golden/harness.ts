@@ -57,6 +57,7 @@ const FIELDS = [
   'extract.ingredient',
   'extract.prep',
   'extract.note',
+  'extract.optional',
   'resolve.ingredient',
   'resolve.unit_system',
 ] as const
@@ -131,6 +132,12 @@ export async function runGolden(
         const got: Got = { source: decided.source, value: spanText(decided.value) }
         record(item, `extract.${name}` as Field, got, expected, spanMatches(got.value, expected))
       }
+      // The golden set has no optional label: a labelled note matching "optional" is the mark.
+      const optional = [item.fields.note]
+        .flat()
+        .some((note) => note?.toLowerCase().includes('optional'))
+      const got: Got = part?.optional ?? { source: null, value: null }
+      record(item, 'extract.optional', got, optional, got.value === optional)
     }
     if (item.resolve) {
       const got: Got = part?.resolution ?? { source: null, value: null }
@@ -145,7 +152,8 @@ export async function runGolden(
     }
     if (item.unit_system) {
       const got: Got = output.recipe.unitSystem
-      record(item, 'resolve.unit_system', got, item.unit_system, got.value === item.unit_system)
+      const expected = GOLDEN_SYSTEMS[item.unit_system] ?? item.unit_system
+      record(item, 'resolve.unit_system', got, item.unit_system, got.value === expected)
     }
   })
 
@@ -164,6 +172,13 @@ export async function runGolden(
     fields: [...scores.values()],
     misses: set === 'dev' ? misses : null,
   }
+}
+
+/** The golden set's unit system labels (the spike's options) as the engine's unit systems. */
+const GOLDEN_SYSTEMS: Record<string, string> = {
+  uk_imperial: 'uk',
+  us_customary: 'us',
+  metric_cup: 'au',
 }
 
 /** Each golden line runs as a one-line source document, as the spike measured lines. */

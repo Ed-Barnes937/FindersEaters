@@ -27,7 +27,7 @@ describe('extract: quantity and unit by rule', () => {
     })
     expect(part.unit).toEqual({
       source: 'rule',
-      value: { id: 'g', text: 'g', span: [3, 4], modifier: null, pack: null },
+      value: { id: 'g', text: 'g', span: [3, 4], modifier: null },
     })
   })
 
@@ -61,7 +61,7 @@ describe('extract: quantity and unit by rule', () => {
   ])('reads %s as the unit', async (_name, line, id, text, modifier) => {
     expect((await partOf(line)).unit).toMatchObject({
       source: 'rule',
-      value: { id, text, modifier, pack: null },
+      value: { id, text, modifier },
     })
   })
 
@@ -90,22 +90,21 @@ describe('extract: quantity and unit by rule', () => {
     expect(part.quantity).toMatchObject({ source: 'rule', value: { text: '2', min: 2 } })
     expect(part.unit).toEqual({
       source: 'rule',
-      value: {
-        id: 'can',
-        text: 'cans',
-        span: [9, 13],
-        modifier: null,
-        pack: { text: '400g', span: [4, 8], min: 400, max: 400, unit: 'g' },
-      },
+      value: { id: 'can', text: 'cans', span: [9, 13], modifier: null },
+    })
+    expect(part.size).toMatchObject({
+      source: 'rule',
+      value: { text: '400g', pack: { text: '400g', span: [4, 8], min: 400, max: 400, unit: 'g' } },
     })
   })
 
   it('reads a pack size with no count ("400g can") as no quantity, the pack unit and its size', async () => {
     const part = await partOf('400g can plum tomatoes')
     expect(part.quantity).toEqual({ source: 'rule', value: null })
-    expect(part.unit).toMatchObject({
+    expect(part.unit).toMatchObject({ source: 'rule', value: { id: 'can', text: 'can' } })
+    expect(part.size).toMatchObject({
       source: 'rule',
-      value: { id: 'can', text: 'can', pack: { text: '400g', min: 400, unit: 'g' } },
+      value: { pack: { text: '400g', min: 400, unit: 'g' } },
     })
   })
 
@@ -186,7 +185,9 @@ function withExtract(extract: EngineConfig['questions']['extract']): EngineConfi
 
 async function runWith(line: string, answers: Record<string, unknown>, config = defaultConfig) {
   const clef = scriptedClef(answers)
-  const output = await run(sourceOf([line]), [], testDeps({ clef: clef.client, config }))
+  // A UK site, so the unit system is the domain table's and Clef only sees Extract's questions.
+  const source = sourceOf([line], { sourceDomain: 'bbcgoodfood.com' })
+  const output = await run(source, [], testDeps({ clef: clef.client, config }))
   expect(EngineOutput.parse(output)).toEqual(output)
   return { output, part: output.lines[0]!.parts[0]!, requests: clef.requests }
 }
@@ -263,14 +264,26 @@ describe('extract: Clef token labels for lines the rules leave open', () => {
     expect(output.flags).toEqual([])
   })
 
-  it('applies labels below the gate and flags quantity and unit low_confidence', async () => {
+  it('applies labels below the gate and flags every Extract field low_confidence', async () => {
     const { output, part } = await runWith(CLEF_LINE, tokenLabels({ tok_3: label('size', 0.5) }))
 
     expect(part.quantity).toMatchObject({ source: 'model', value: { text: '1' } })
-    expect(output.flags.map((f) => [f.target, f.code, f.severity])).toEqual([
-      [{ scope: 'line', lineIndex: 0, partIndex: 0, field: 'quantity' }, 'low_confidence', 'check'],
-      [{ scope: 'line', lineIndex: 0, partIndex: 0, field: 'unit' }, 'low_confidence', 'check'],
-    ])
+    expect(part.size).toMatchObject({
+      source: 'model',
+      value: { text: '400g', pack: { min: 400, unit: 'g' } },
+    })
+    expect(part.ingredient).toMatchObject({
+      source: 'model',
+      value: { text: 'chopped tomatoes', span: [9, 25] },
+    })
+    const target = (field: string) => ({ scope: 'line', lineIndex: 0, partIndex: 0, field })
+    expect(output.flags.map((f) => [f.target, f.code, f.severity])).toEqual(
+      ['quantity', 'unit', 'size', 'ingredient', 'prep', 'note'].map((field) => [
+        target(field),
+        'low_confidence',
+        'check',
+      ]),
+    )
   })
 
   it('runs review-first from configuration alone: every Clef extraction flagged', async () => {
@@ -281,10 +294,12 @@ describe('extract: Clef token labels for lines the rules leave open', () => {
       config,
     )
 
-    expect(output.flags.map((f) => [f.target.scope === 'line' && f.target.field, f.code])).toEqual([
-      ['quantity', 'review_first'],
-      ['unit', 'review_first'],
-    ])
+    expect(output.flags.map((f) => [f.target.scope === 'line' && f.target.field, f.code])).toEqual(
+      ['quantity', 'unit', 'size', 'ingredient', 'prep', 'note'].map((field) => [
+        field,
+        'review_first',
+      ]),
+    )
   })
 
   it('does not flag rule-read quantities under review-first', async () => {
