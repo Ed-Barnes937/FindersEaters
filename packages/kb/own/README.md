@@ -15,5 +15,6 @@ Reviewed YAML kept in the product repo, curated through pull requests (`docs/spe
 | `protein-branches.yaml` | the hierarchy nodes each `protein` tag gates on                 |
 | `retired.yaml`          | an ingredient that is gone, with `replaced_by`                  |
 | `expectations.yaml`     | names that must resolve to a given ingredient (UK clashes)      |
+| `always-have.yaml`      | the always-have editor's suggested ingredients, most common first |
 
-`pnpm --filter @finders-eaters/kb kb build` downloads the pinned sources, applies this layer and validates. Content beyond this seed is the own-layer seed ticket (#39).
+`pnpm --filter @finders-eaters/kb kb build` downloads the pinned sources, applies this layer and validates. The nine aisle ids are in `src/aisles.ts`; the build fails if an ingredient has no aisle of its own or inherited down "is a". Judged content is listed in `CURATION-NOTES.md`.

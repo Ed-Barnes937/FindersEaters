@@ -217,7 +217,6 @@
 - { ingredient: fiber, aisle: other }
 - { ingredient: filling, aisle: other }
 - { ingredient: flavouring, aisle: other }
-- { ingredient: flax, aisle: other }
 - { ingredient: follow-on-milk, aisle: other }
 - { ingredient: french-fries, aisle: other }
 - { ingredient: french-toast, aisle: other }
