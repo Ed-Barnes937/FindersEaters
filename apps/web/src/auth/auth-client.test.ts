@@ -1,0 +1,136 @@
+// The web app's view of the server's auth API (docs/spec/auth.md sections 3
+// and 6): what a sign-in attempt came to, and whether this device is signed in.
+// The network is the boundary, so these tests stand in for it with `fetch`.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { createSession, signIn } from './auth-client.ts'
+
+function answer(status: number, headers: Record<string, string> = {}, body = '{}') {
+  return vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status, headers }))
+}
+
+const SESSION = JSON.stringify({ session: { id: 's1' }, user: { id: 'u1' } })
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('signIn', () => {
+  it('posts the email and password to the sign-in endpoint', async () => {
+    const fetch = answer(200)
+    vi.stubGlobal('fetch', fetch)
+
+    expect(await signIn('ed@example.test', 'correct horse battery')).toEqual({
+      kind: 'signed-in',
+    })
+    const [url, init] = fetch.mock.calls[0]!
+    expect(url).toBe('/api/auth/sign-in/email')
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(init?.body as string)).toEqual({
+      email: 'ed@example.test',
+      password: 'correct horse battery',
+    })
+  })
+
+  it('says the email and password did not match', async () => {
+    vi.stubGlobal('fetch', answer(401))
+
+    expect(await signIn('ed@example.test', 'wrong')).toEqual({ kind: 'wrong-password' })
+  })
+
+  it('says there were too many attempts, and for how long', async () => {
+    vi.stubGlobal('fetch', answer(429, { 'x-retry-after': '42' }))
+
+    expect(await signIn('ed@example.test', 'wrong')).toEqual({
+      kind: 'too-many-attempts',
+      retryAfterSeconds: 42,
+    })
+  })
+
+  it('assumes the whole window when the server does not say how long', async () => {
+    vi.stubGlobal('fetch', answer(429))
+
+    expect(await signIn('ed@example.test', 'wrong')).toEqual({
+      kind: 'too-many-attempts',
+      retryAfterSeconds: 60,
+    })
+  })
+
+  it('says the server could not be reached on a network or server failure', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))
+    expect(await signIn('ed@example.test', 'pw')).toEqual({ kind: 'unreachable' })
+
+    vi.stubGlobal('fetch', answer(503))
+    expect(await signIn('ed@example.test', 'pw')).toEqual({ kind: 'unreachable' })
+  })
+})
+
+describe('session', () => {
+  it('is signed in when the server has a session for this device', async () => {
+    const fetch = answer(200, {}, SESSION)
+    vi.stubGlobal('fetch', fetch)
+
+    expect(await createSession().status()).toBe('signed-in')
+    expect(fetch.mock.calls[0]![0]).toBe('/api/auth/get-session')
+  })
+
+  it('is signed out when the server has no session for this device', async () => {
+    vi.stubGlobal('fetch', answer(200, {}, 'null'))
+
+    expect(await createSession().status()).toBe('signed-out')
+  })
+
+  it('is unknown when the server fails', async () => {
+    vi.stubGlobal('fetch', answer(503))
+
+    expect(await createSession().status()).toBe('unknown')
+  })
+
+  it('is unknown when the server cannot be reached, and asks again next time', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))
+    const session = createSession()
+    expect(await session.status()).toBe('unknown')
+
+    vi.stubGlobal('fetch', answer(200, {}, SESSION))
+    expect(await session.status()).toBe('signed-in')
+  })
+
+  it('is unknown when the server does not answer within a few seconds', async () => {
+    vi.useFakeTimers()
+    try {
+      // A weak connection: the request neither answers nor fails until aborted.
+      const hang = vi.fn<typeof fetch>(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('The operation was aborted.', 'AbortError')),
+            )
+          }),
+      )
+      vi.stubGlobal('fetch', hang)
+      let status: string | undefined
+      void createSession()
+        .status()
+        .then((s) => (status = s))
+
+      await vi.advanceTimersByTimeAsync(2_900)
+      expect(status).toBeUndefined()
+
+      await vi.advanceTimersByTimeAsync(200)
+      expect(status).toBe('unknown')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('remembers a signed-in answer, and a sign-in on this device', async () => {
+    const fetch = answer(200, {}, 'null')
+    vi.stubGlobal('fetch', fetch)
+    const session = createSession()
+    expect(await session.status()).toBe('signed-out')
+
+    session.signedIn()
+
+    expect(await session.status()).toBe('signed-in')
+    expect(await session.status()).toBe('signed-in')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+})

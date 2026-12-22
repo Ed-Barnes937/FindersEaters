@@ -11,3 +11,116 @@
 - key: bicarbonate-of-soda
   slug: bicarbonate-of-soda
   name: Bicarbonate of soda
+# Golden-set ingredients OFF lacks or only has as a broader parent (docs/research/seed-coverage.md).
+- key: cake-flour
+  slug: cake-flour
+  name: Cake flour
+  parents: [wheat-flour]
+- key: strong-bread-flour
+  slug: strong-bread-flour
+  name: Strong bread flour
+  parents: [wheat-flour]
+- key: ground-cumin
+  slug: ground-cumin
+  name: Ground cumin
+  parents: [cumin]
+- key: ground-coriander
+  slug: ground-coriander
+  name: Ground coriander
+  parents: [coriander-seed]
+- key: chilli-flakes
+  slug: chilli-flakes
+  name: Chilli flakes
+  parents: [chili-pepper]
+- key: saffron
+  slug: saffron
+  name: Saffron
+  parents: [spice]
+- key: choy-sum
+  slug: choy-sum
+  name: Choy sum
+  parents: [chinese-cabbage]
+- key: stock-cube
+  slug: stock-cube
+  name: Stock cube
+  parents: [broth]
+- key: vegetable-stock-cube
+  slug: vegetable-stock-cube
+  name: Vegetable stock cube
+  parents: [stock-cube]
+- key: beef-stock-cube
+  slug: beef-stock-cube
+  name: Beef stock cube
+  parents: [stock-cube]
+- key: chicken-stock-cube
+  slug: chicken-stock-cube
+  name: Chicken stock cube
+  parents: [stock-cube]
+- key: naan-bread
+  slug: naan-bread
+  name: Naan bread
+  parents: [bread]
+- key: crusty-bread
+  slug: crusty-bread
+  name: Crusty bread
+  parents: [bread]
+- key: egg-noodles
+  slug: egg-noodles
+  name: Egg noodles
+  parents: [noodle]
+- key: orzo
+  slug: orzo
+  name: Orzo
+  parents: [pasta]
+- key: jarred-roasted-red-peppers
+  slug: jarred-roasted-red-peppers
+  name: Roasted red peppers (jarred)
+  parents: [red-bell-pepper]
+- key: balti-curry-paste
+  slug: balti-curry-paste
+  name: Balti curry paste
+  parents: [curry-paste]
+- key: tikka-curry-paste
+  slug: tikka-curry-paste
+  name: Tikka curry paste
+  parents: [curry-paste]
+- key: beef-brisket
+  slug: beef-brisket
+  name: Beef brisket
+  parents: [beef-meat]
+- key: ribeye-steak
+  slug: ribeye-steak
+  name: Ribeye steak
+  parents: [beef-steak]
+- key: stewing-beef
+  slug: stewing-beef
+  name: Stewing beef
+  parents: [beef-meat]
+- key: floury-potatoes
+  slug: floury-potatoes
+  name: Floury potatoes
+  parents: [potato]
+- key: shaoxing-wine
+  slug: shaoxing-wine
+  name: Shaoxing wine
+  parents: [rice-wine]
+- key: ale
+  slug: ale
+  name: Ale
+  parents: [beer]
+- key: frozen-peas
+  slug: frozen-peas
+  name: Frozen peas
+  parents: [pea]
+- key: monosodium-glutamate
+  slug: monosodium-glutamate
+  name: Monosodium glutamate
+# Not in OFF at all: the golden set and UK recipes name them (docs/research/seed-coverage.md).
+- key: prawn
+  slug: prawn
+  name: Prawn
+  parents: [shellfish]
+- key: parmesan
+  slug: parmesan
+  name: Parmesan
+  parents: [cheese]

@@ -1,0 +1,4 @@
+# Ingredient strings from the golden set that deliberately do not resolve, each with its reason.
+# `kb gaps` fails on any other unresolved string and warns when an entry here starts resolving.
+- name: salt and vinegar crisps
+  reason: A product, not an ingredient; a recipe line like this is a snack bought as is, and no KB entry should stand for it.

@@ -72,6 +72,7 @@ export interface EngineConfig {
     classifyKind: QuestionMode
     /** Gated on the lowest token confidence on the line. */
     extract: QuestionMode
+    resolveIngredient: QuestionMode
     unitSystem: QuestionMode
   }
   /**
@@ -230,8 +231,10 @@ export const defaultConfig: EngineConfig = {
     segmentRole: { mode: 'auto', gate: 0.8 },
     segmentStructure: { mode: 'review-first', gate: 0.8 },
     classifyKind: { mode: 'auto', gate: 0.8 },
-    // Owner decision 2026-10-14: a post-hoc setting guarded by the revert trigger.
+    // Extract failed the pass rule; `auto` at 0.6 is the owner's post-hoc setting of
+    // 2026-10-14, guarded by the revert trigger in section 4. Reverting is this line only.
     extract: { mode: 'auto', gate: 0.6 },
+    resolveIngredient: { mode: 'auto', gate: 0.8 },
     unitSystem: { mode: 'auto', gate: 0.8 },
   },
   plausibility: { maxGrams: 5000, maxMillilitres: 5000, flagZero: true },

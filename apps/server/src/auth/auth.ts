@@ -12,9 +12,18 @@ export interface AuthConfig {
   secret: string
   /** `BETTER_AUTH_URL`: the app's own origin, the only trusted origin. */
   baseURL: string
+  /**
+   * Test-only override of the sign-in attempts allowed per address per
+   * minute (default 5). Set only from `TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE`
+   * on a localhost server (../config.ts).
+   */
+  signInLimitPerMinute?: number
 }
 
 const DAY_SECONDS = 24 * 60 * 60
+
+/** Sign-in attempts allowed per client address per minute (auth.md section 2). */
+export const SIGN_IN_LIMIT_PER_MINUTE = 5
 
 /** The request header the Fastify bridge sets to the client address it resolved. */
 export const CLIENT_IP_HEADER = 'x-fe-client-ip'
@@ -49,7 +58,10 @@ export function createAuth(db: Db, config: AuthConfig) {
       enabled: true,
       storage: 'memory',
       customRules: {
-        '/sign-in/email': { window: 60, max: 5 },
+        '/sign-in/email': {
+          window: 60,
+          max: config.signInLimitPerMinute ?? SIGN_IN_LIMIT_PER_MINUTE,
+        },
       },
     },
     advanced: {

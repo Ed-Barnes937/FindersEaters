@@ -1,7 +1,10 @@
 // Validation of a built artifact (docs/spec/food-knowledge-base.md section 8):
 // duplicate slugs, dangling edges, cycles in "is a", retired ingredients
 // without a live replacement, vanished ingredients and broken resolution
-// expectations. Returns every problem; an empty list means valid.
+// expectations, aisle values outside the nine and ingredients with no inherited
+// aisle. Returns every problem; an empty list means valid.
+import { AISLE_IDS } from './aisles.ts'
+import { SCALING_FLAGS } from './own.ts'
 import type { Artifact } from './artifact.ts'
 import { normaliseName } from './normalise.ts'
 
@@ -84,6 +87,40 @@ export function validateArtifact(artifact: Artifact, options: ValidateOptions = 
     problems.push(
       `cycle in the "is a" graph through: ${[...remaining].map(slugOf).sort().join(', ')}`,
     )
+  }
+
+  // Aisles: every value is one of the nine, and every live ingredient has one of
+  // its own or inherited down "is a" (the closure includes the ingredient itself).
+  for (const a of artifact.aisles) {
+    if (!AISLE_IDS.includes(a.aisle)) {
+      problems.push(`unknown aisle "${a.aisle}" on ${slugOf(a.ingredient)}`)
+    }
+  }
+  const withAisle = new Set(artifact.aisles.map((a) => a.ingredient))
+  const covered = new Set<string>()
+  for (const n of artifact.ancestors) if (withAisle.has(n.ancestor)) covered.add(n.node)
+  const uncovered = artifact.ingredients
+    .filter((i) => !i.retired && !covered.has(i.id) && !withAisle.has(i.id))
+    .map((i) => i.slug)
+    .sort()
+  if (uncovered.length > 0) {
+    const shown = uncovered.slice(0, 20).join(', ')
+    problems.push(
+      `${uncovered.length} ingredients have no aisle of their own or inherited down "is a": ${shown}${uncovered.length > 20 ? ', ...' : ''}`,
+    )
+  }
+
+  // Scaling flags: a known flag, set at most once per ingredient.
+  const flagSeen = new Set<string>()
+  for (const f of artifact.scalingFlags) {
+    if (!(SCALING_FLAGS as readonly string[]).includes(f.flag)) {
+      problems.push(`unknown scaling flag "${f.flag}" on ${slugOf(f.ingredient)}`)
+    }
+    const key = `${f.flag}\u0000${f.ingredient}`
+    if (flagSeen.has(key)) {
+      problems.push(`scaling flag ${f.flag} is set more than once on ${slugOf(f.ingredient)}`)
+    }
+    flagSeen.add(key)
   }
 
   // Retired ingredients point at an ingredient that exists.

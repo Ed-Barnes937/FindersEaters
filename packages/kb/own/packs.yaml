@@ -1,5 +1,59 @@
-- ingredient: tomato-concentrate
-  noun: tube
-  amount: 200
-  unit: g
-  quality: estimate
+# Typical packs with a pack noun (docs/spec/food-knowledge-base.md section 7): what one
+# buys, for the shopping list's pack hint. A line that states its own pack ("400g tin")
+# wins over these. UK supermarket sizes; `source` where the spec states it, `estimate`
+# where the size was judged (see CURATION-NOTES.md). Where sizes vary and no one size
+# dominates, the ingredient has no pack: unknown beats wrong.
+
+# Tinned: the spec names the 400 g tin of tomatoes.
+- { ingredient: chopped-tomato, noun: tin, amount: 400, unit: g, quality: source }
+- { ingredient: peeled-tomatoes, noun: tin, amount: 400, unit: g, quality: source }
+- { ingredient: chickpea, noun: tin, amount: 400, unit: g, quality: estimate }
+- { ingredient: red-bean, noun: tin, amount: 400, unit: g, quality: estimate }
+- { ingredient: black-bean, noun: tin, amount: 400, unit: g, quality: estimate }
+- { ingredient: coconut-milk, noun: tin, amount: 400, unit: ml, quality: estimate }
+- { ingredient: canned-tuna, noun: tin, amount: 145, unit: g, quality: estimate }
+- { ingredient: tomato-concentrate, noun: tube, amount: 200, unit: g, quality: estimate }
+
+# Jars.
+- { ingredient: strawberry-jam, noun: jar, amount: 340, unit: g, quality: estimate }
+- { ingredient: curry-paste, noun: jar, amount: 283, unit: g, quality: estimate }
+- { ingredient: jarred-roasted-red-peppers, noun: jar, amount: 280, unit: g, quality: estimate }
+
+# Fresh herbs and produce.
+- { ingredient: coriander-leaf, noun: pack, amount: 30, unit: g, quality: estimate }
+- { ingredient: basil, noun: pack, amount: 30, unit: g, quality: estimate }
+- { ingredient: mushroom, noun: punnet, amount: 250, unit: g, quality: estimate }
+
+# Dairy and eggs.
+- { ingredient: butter, noun: block, amount: 250, unit: g, quality: estimate }
+- { ingredient: unsalted-butter, noun: block, amount: 250, unit: g, quality: estimate }
+- { ingredient: margarine, noun: tub, amount: 500, unit: g, quality: estimate }
+- { ingredient: double-cream, noun: carton, amount: 300, unit: ml, quality: estimate }
+- { ingredient: whipping-cream, noun: carton, amount: 300, unit: ml, quality: estimate }
+- { ingredient: sour-cream, noun: carton, amount: 300, unit: ml, quality: estimate }
+- { ingredient: greek-yogurt, noun: tub, amount: 500, unit: g, quality: estimate }
+- { ingredient: plain-yogurt, noun: tub, amount: 500, unit: g, quality: estimate }
+- { ingredient: feta, noun: pack, amount: 200, unit: g, quality: estimate }
+- { ingredient: egg, noun: box, amount: 6, unit: count, quality: estimate }
+
+# Meat.
+- { ingredient: minced-beef, noun: pack, amount: 500, unit: g, quality: estimate }
+
+# Cupboard: flours, sugars, rice, pasta, chocolate, oils.
+- { ingredient: plain-flour, noun: bag, amount: 1500, unit: g, quality: estimate }
+- { ingredient: self-raising-flour, noun: bag, amount: 1500, unit: g, quality: estimate }
+- { ingredient: strong-bread-flour, noun: bag, amount: 1500, unit: g, quality: estimate }
+- { ingredient: granulated-sugar, noun: bag, amount: 1000, unit: g, quality: estimate }
+- { ingredient: caster-sugar, noun: bag, amount: 1000, unit: g, quality: estimate }
+- { ingredient: icing-sugar, noun: bag, amount: 500, unit: g, quality: estimate }
+- { ingredient: light-brown-sugar, noun: bag, amount: 500, unit: g, quality: estimate }
+- { ingredient: spaghetti, noun: pack, amount: 500, unit: g, quality: estimate }
+- { ingredient: fresh-pasta, noun: pack, amount: 300, unit: g, quality: estimate }
+- { ingredient: dark-chocolate, noun: bar, amount: 100, unit: g, quality: estimate }
+- { ingredient: olive-oil, noun: bottle, amount: 500, unit: ml, quality: estimate }
+- { ingredient: extra-virgin-olive-oil, noun: bottle, amount: 500, unit: ml, quality: estimate }
+- { ingredient: vegetable-oil, noun: bottle, amount: 1000, unit: ml, quality: estimate }
+- { ingredient: sunflower-oil, noun: bottle, amount: 1000, unit: ml, quality: estimate }
+
+# Frozen.
+- { ingredient: puff-pastry, noun: pack, amount: 320, unit: g, quality: estimate }

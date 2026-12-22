@@ -75,8 +75,9 @@ test('the app shell loads offline after the first visit, deep links included', a
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Finders Eaters' })).toBeVisible()
 
+  // Offline, a device that cannot ask the server is let in (auth.md section 6).
   await page.goto('/recipes')
-  await expect(page.getByRole('heading', { level: 1, name: 'Finders Eaters' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible()
 })
 
 test('a mutation made offline survives a reload and replays on reconnect', async ({

@@ -18,5 +18,23 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (!/^https?:\/\/[^/]+/.test(baseURL)) {
     throw new Error('BETTER_AUTH_URL must be an http or https URL')
   }
-  return { databaseUrl: env.DATABASE_URL!, auth: { secret, baseURL } }
+  const auth: AuthConfig = { secret, baseURL }
+  const testLimit = env[TEST_LIMIT]
+  if (testLimit !== undefined) auth.signInLimitPerMinute = readTestLimit(testLimit, baseURL)
+  return { databaseUrl: env.DATABASE_URL!, auth }
+}
+
+/**
+ * Test-only: lets a local Playwright run sign in more often than the
+ * production limit allows. Refused unless the server's own URL is localhost,
+ * so a deployed app can never run with it.
+ */
+const TEST_LIMIT = 'TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE'
+
+function readTestLimit(value: string, baseURL: string): number {
+  if (new URL(baseURL).hostname !== 'localhost') {
+    throw new Error(`${TEST_LIMIT} is for local test servers only (BETTER_AUTH_URL on localhost)`)
+  }
+  if (!/^[1-9]\d*$/.test(value)) throw new Error(`${TEST_LIMIT} must be a positive whole number`)
+  return Number(value)
 }
