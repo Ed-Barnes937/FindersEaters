@@ -10,7 +10,9 @@ import { createRoot } from 'react-dom/client'
 import { createOfflineClient, PERSIST_MAX_AGE_MS } from './offline/offline-client.ts'
 import { mutations } from './offline/mutations.ts'
 import { registerServiceWorker } from './offline/register-service-worker.ts'
-import { router } from './router.tsx'
+import { createSession, signIn } from './auth/auth-client.ts'
+import { showInstalledAppHint } from './auth/installed-app.ts'
+import { createAppRouter } from './router.tsx'
 import { UndoToastProvider } from './ui/UndoToast.tsx'
 
 const root = document.getElementById('root')
@@ -24,6 +26,12 @@ const offline = createOfflineClient({ dbName: 'finders-eaters', mutations })
 ;(window as unknown as { __fe: unknown }).__fe = { queryClient: offline.queryClient }
 
 registerServiceWorker()
+
+const router = createAppRouter({
+  session: createSession(),
+  signIn,
+  installedAppHint: showInstalledAppHint,
+})
 
 createRoot(root).render(
   <StrictMode>

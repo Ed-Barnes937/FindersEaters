@@ -1,0 +1,100 @@
+// Routing around sign-in (docs/spec/auth.md sections 3 and 6): the app's
+// screens are behind sign-in, signing in lands on Recipes or on the screen
+// the person was sent from, and a signed-in person never sees sign-in.
+import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it, vi } from 'vitest'
+
+import type { SessionStatus, SignInResult } from './auth/auth-client.ts'
+import { createAppRouter } from './router.tsx'
+
+// The router restores scroll, which jsdom does not implement.
+window.scrollTo = () => {}
+
+function renderAt(
+  path: string,
+  initial: SessionStatus,
+  result: SignInResult = { kind: 'signed-in' },
+) {
+  let status = initial
+  const session = {
+    status: vi.fn(() => Promise.resolve(status)),
+    signedIn: () => void (status = 'signed-in'),
+  }
+  const router = createAppRouter({
+    session,
+    signIn: () => Promise.resolve(result),
+    installedAppHint: () => false,
+    history: createMemoryHistory({ initialEntries: [path] }),
+  })
+  render(<RouterProvider router={router} />)
+  const at = (href: string) => waitFor(() => expect(router.state.location.href).toBe(href))
+  return { router, at }
+}
+
+async function signInOnScreen() {
+  const user = userEvent.setup()
+  await user.type(await screen.findByLabelText('Email'), 'ed@example.test')
+  await user.type(screen.getByLabelText('Password'), 'a-long-enough-password')
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+}
+
+it('sends a signed-out visit to sign-in, remembering where it was going', async () => {
+  const { at } = renderAt('/plan', 'signed-out')
+
+  await at('/sign-in?redirect=%2Fplan')
+  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
+  expect(screen.queryByRole('navigation')).toBeNull()
+})
+
+it('lands on Recipes after signing in', async () => {
+  const { at } = renderAt('/sign-in', 'signed-out')
+
+  await signInOnScreen()
+
+  await at('/recipes')
+  expect(await screen.findByRole('navigation')).toBeTruthy()
+})
+
+it('lands on the screen it was sent from after signing in', async () => {
+  const { at } = renderAt('/shopping', 'signed-out')
+  await at('/sign-in?redirect=%2Fshopping')
+
+  await signInOnScreen()
+
+  await at('/shopping')
+})
+
+it('stays on sign-in when the password is wrong', async () => {
+  const { at } = renderAt('/sign-in', 'signed-out', { kind: 'wrong-password' })
+
+  await signInOnScreen()
+
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  await at('/sign-in')
+})
+
+it('never sends a sign-in off to another site', async () => {
+  const { at } = renderAt('/sign-in?redirect=%2F%2Fevil.example%2F', 'signed-out')
+
+  await signInOnScreen()
+
+  await at('/recipes')
+})
+
+it('sends a signed-in visit to sign-in, and the start page, to Recipes', async () => {
+  const signInVisit = renderAt('/sign-in', 'signed-in')
+  await signInVisit.at('/recipes')
+  signInVisit.router.history.destroy()
+
+  const startVisit = renderAt('/', 'signed-in')
+  await startVisit.at('/recipes')
+})
+
+it('opens the app when the server cannot be reached, so it works offline', async () => {
+  const { at } = renderAt('/shopping', 'unknown')
+
+  await at('/shopping')
+  expect(await screen.findByRole('navigation')).toBeTruthy()
+})
