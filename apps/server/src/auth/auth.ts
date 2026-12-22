@@ -7,6 +7,12 @@ import { account, newId, session, user, verification, type Db } from '@finders-e
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 
+/** The password hasher Better Auth accepts. Only tests supply one (see `AuthConfig`). */
+export interface TestOnlyPasswordHasher {
+  hash: (password: string) => Promise<string>
+  verify: (data: { hash: string; password: string }) => Promise<boolean>
+}
+
 export interface AuthConfig {
   /** `BETTER_AUTH_SECRET`: signs the session cookie. */
   secret: string
@@ -18,6 +24,11 @@ export interface AuthConfig {
    * on a localhost server (../config.ts).
    */
   signInLimitPerMinute?: number
+  /**
+   * Test-only cheap password hasher (see the test support module). Never set by
+   * `readConfig`, so a deployed server always uses Better Auth's default.
+   */
+  passwordHasher?: TestOnlyPasswordHasher
 }
 
 const DAY_SECONDS = 24 * 60 * 60
@@ -46,6 +57,7 @@ export function createAuth(db: Db, config: AuthConfig) {
       disableSignUp: true,
       minPasswordLength: PASSWORD_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
+      ...(config.passwordHasher && { password: config.passwordHasher }),
     },
     session: {
       expiresIn: 90 * DAY_SECONDS,
