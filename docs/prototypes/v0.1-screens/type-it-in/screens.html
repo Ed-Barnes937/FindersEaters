@@ -139,9 +139,9 @@ svg.i.sm { width: 20px; height: 20px; }
 .rows { list-style: none; margin: 0; padding: 0; flex: 1; }
 .rows li { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
 .rows .t { font: var(--type-heading); }
-.rows .m { font: var(--type-body-sm); color: var(--color-text-muted); margin-top: 2px; }
+.rows .m { font: var(--type-body-sm); color: var(--color-text-muted); margin-top: var(--space-1); }
 .nav { display: flex; border-top: 1px solid var(--color-border); background: var(--color-surface); padding-bottom: var(--space-4); }
-.nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--space-2) 0; min-height: 56px; color: var(--color-text-muted); text-decoration: none; font: var(--type-body-sm); }
+.nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0; min-height: 56px; color: var(--color-text-muted); text-decoration: none; font: var(--type-body-sm); }
 .nav a.on { color: var(--color-accent); font-weight: 700; }
 
 /* Bottom sheet */
@@ -164,7 +164,7 @@ p { margin: 0; }
 .url svg { margin-top: 0; }
 
 /* Buttons */
-.btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid transparent; font: var(--type-body); font-weight: 700; text-decoration: none; cursor: pointer; }
+.btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-pill); border: 1px solid transparent; font: var(--type-body); font-weight: 700; text-decoration: none; cursor: pointer; }
 .btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
 .btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
 .btn[disabled], .btn.is-disabled { background: var(--color-surface-sunken); color: var(--color-text-muted); border-color: var(--color-border); cursor: not-allowed; }
@@ -181,7 +181,7 @@ p { margin: 0; }
 .input[readonly] { background: var(--color-surface-sunken); }
 textarea.input { resize: vertical; display: block; line-height: 24px; }
 .with-suffix { position: relative; }
-.with-suffix .input { padding-right: 56px; }
+.with-suffix .input { padding-right: var(--space-7); }
 .with-suffix .suffix { position: absolute; right: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
 .input.is-error { border: 2px solid var(--color-danger); padding: calc(var(--space-3) - 1px); }
 .error { display: flex; gap: var(--space-2); align-items: flex-start; color: var(--color-danger); font: var(--type-body-sm); font-weight: 700; }
@@ -204,8 +204,11 @@ textarea.input { resize: vertical; display: block; line-height: 24px; }
 .card .t { font: var(--type-heading); }
 
 /* Progress */
+/* Indeterminate: no fraction is known, so stripes fill the whole track and move. Reduced motion (and screenshots) keep them still. */
 .progress { height: 8px; border-radius: var(--radius-pill); background: var(--color-surface-sunken); border: 1px solid var(--color-border); overflow: hidden; }
-.progress i { display: block; height: 100%; background: var(--color-accent); border-radius: var(--radius-pill); }
+.progress i { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--color-accent) 0 var(--space-2), var(--color-accent-subtle) var(--space-2) var(--space-4)); background-size: 200% 100%; animation: sweep 1200ms linear infinite; }
+@keyframes sweep { from { background-position: 0 0; } to { background-position: calc(-1 * var(--space-4) * 1.41421) 0; } }
+@media (prefers-reduced-motion: reduce) { .progress i { animation: none; } }
 
 /* Full screen body and sticky footer */
 .body { flex: 1; padding: var(--space-3) var(--space-4) var(--space-6); display: flex; flex-direction: column; gap: var(--space-5); }
@@ -369,7 +372,7 @@ textarea.input { resize: vertical; display: block; line-height: 24px; }
   <div class="centre" role="status">
     <h2>Reading the recipe...</h2>
     <p class="muted">It's already saved in your library.</p>
-    <div class="progress" role="progressbar" aria-label="Reading the recipe" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55"><i style="width:55%"></i></div>
+    <div class="progress" role="progressbar" aria-label="Reading the recipe"><i></i></div>
   </div>
 </section>
 
@@ -436,7 +439,7 @@ textarea.input { resize: vertical; display: block; line-height: 24px; }
   <div class="sheet" role="alertdialog" aria-label="Couldn't read that page">
     <div class="handle"></div>
     <h2>Couldn't read that page</h2>
-    <p class="url"><svg class="i sm"><use href="#i-link"/></svg>https://www.recipetineat.com/fish-tacos/</p>
+    <p class="url"><svg class="i sm"><use href="#i-link"/></svg>https://www.recipetineats.com/fish-tacos/</p>
     <p>Couldn't open that page. Check the link, or type the recipe in.</p>
     <p class="small muted">Nothing was saved.</p>
     <div class="stack">
@@ -604,7 +607,7 @@ Cook the rigatoni, then stir it through the sauce with the cream and a splash of
 For the topping:
 1 egg, beaten
 25g cheddar, grated</textarea></div>
-    <div class="field"><label class="label" for="to-method">Method <span class="opt">optional</span></label><span class="hint">One step per paragraph</span><textarea class="input" id="to-method" rows="6">Heat the oven to 220C. Rub the butter into the flour and baking powder, then stir in the cheese.
+    <div class="field"><label class="label" for="to-method">Method <span class="opt">optional</span></label><span class="hint">One step per paragraph</span><textarea class="input" id="to-method" rows="9">Heat the oven to 220C. Rub the butter into the flour and baking powder, then stir in the cheese.
 
 Add the milk and bring together into a soft dough. Pat out 2cm thick and cut 8 rounds.
 
