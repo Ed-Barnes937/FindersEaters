@@ -203,4 +203,23 @@ describe('run', () => {
       expect(output.lines[1]?.split).toEqual({ source: null, value: null })
     },
   )
+
+  it('runs partial, and does not reject, when the Clef client throws before returning a promise', async () => {
+    const throwingClef: ClefClient = {
+      ask: () => {
+        throw new Error('Clef client misconfigured')
+      },
+    }
+    const output = await run(
+      sourceOf(['Marinade', 'For the sauce:']),
+      [],
+      testDeps({ clef: throwingClef }),
+    )
+
+    expect(output.runStatus).toBe('partial')
+    expect(output.lines.map((l) => l.role)).toEqual([
+      { source: null, value: null },
+      { source: 'rule', value: 'header' },
+    ])
+  })
 })
