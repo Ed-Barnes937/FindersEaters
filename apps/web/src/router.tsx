@@ -147,15 +147,21 @@ export function createAppRouter({
   // Any other path shows the placeholder.
   const router = createRouter({ routeTree, history, defaultNotFoundComponent: PlaceholderPage })
 
-  // A queued change met an ended session (auth.md section 6): the queue is
+  // The session ended under a screen (auth.md section 6): the queue is
   // paused, and signing in again brings the person back here.
-  offlineQueue?.subscribe((event) => {
-    if (event.type !== 'unauthorized') return
-    session.ended()
+  const toSignIn = () => {
     const { pathname, href } = router.state.location
     if (pathname === '/sign-in') return
     void router.navigate({ to: '/sign-in', search: { redirect: href }, replace: true })
+  }
+  // A queued change met an ended session.
+  offlineQueue?.subscribe((event) => {
+    if (event.type !== 'unauthorized') return
+    session.ended()
+    toSignIn()
   })
+  // The check on coming back online or into sight found no session.
+  session.whenSignedOut(toSignIn)
 
   return router
 }

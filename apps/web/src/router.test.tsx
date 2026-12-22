@@ -19,6 +19,7 @@ function renderAt(
   result: SignInResult = { kind: 'signed-in', userId: 'u1' },
 ) {
   let status = initial
+  const signedOutListeners = new Set<() => void>()
   const session = {
     status: vi.fn(() => Promise.resolve(status)),
     signedIn: vi.fn<(userId: string) => Promise<void>>(() => {
@@ -26,6 +27,10 @@ function renderAt(
       return Promise.resolve()
     }),
     ended: vi.fn(() => void (status = 'signed-out')),
+    whenSignedOut: (listener: () => void) => {
+      signedOutListeners.add(listener)
+      return () => void signedOutListeners.delete(listener)
+    },
   }
   const listeners = new Set<(event: QueueEvent) => void>()
   const offlineQueue = {
@@ -44,7 +49,13 @@ function renderAt(
   render(<RouterProvider router={router} />)
   const at = (href: string) => waitFor(() => expect(router.state.location.href).toBe(href))
   const queueSays = (event: QueueEvent) => act(() => listeners.forEach((l) => l(event)))
-  return { router, at, session, queueSays }
+  /** A check the session made on its own (back online, back in sight) found no session. */
+  const sessionFoundSignedOut = () =>
+    act(() => {
+      status = 'signed-out'
+      signedOutListeners.forEach((l) => l())
+    })
+  return { router, at, session, queueSays, sessionFoundSignedOut }
 }
 
 async function signInOnScreen() {
@@ -149,6 +160,17 @@ it('sends the person to sign-in when a queued change meets an ended session, and
 
   await at('/sign-in?redirect=%2Fshopping')
   expect(session.ended).toHaveBeenCalledOnce()
+  await signInOnScreen()
+  await at('/shopping')
+})
+
+it('sends the person to sign-in when the check on coming back finds the session gone, and back after', async () => {
+  const { at, sessionFoundSignedOut } = renderAt('/shopping', 'signed-in')
+  await at('/shopping')
+
+  sessionFoundSignedOut()
+
+  await at('/sign-in?redirect=%2Fshopping')
   await signInOnScreen()
   await at('/shopping')
 })

@@ -66,6 +66,11 @@ export interface Session {
   signedIn(userId: string): Promise<void>
   /** The API refused a request for want of a session: the next status() asks the server. */
   ended(): void
+  /**
+   * Called when a check the device made on its own (back online, back in
+   * sight) finds no session, so the screen can send the person to sign in.
+   */
+  whenSignedOut(listener: () => void): () => void
 }
 
 export interface SessionOptions {
@@ -78,12 +83,14 @@ export interface SessionOptions {
 }
 
 /**
- * Whether this device is signed in. A signed-in answer is remembered for the
- * page's life, so moving between screens does not ask again; a session that
- * ends meanwhile surfaces as an `UNAUTHORIZED` from the API (auth.md section 6).
+ * Whether this device is signed in. A signed-in answer is remembered until the
+ * page comes back online or into sight, so moving between screens does not ask
+ * again; a session that ends meanwhile surfaces as an `UNAUTHORIZED` from the
+ * API (auth.md section 6).
  */
 export function createSession({ onSignedIn = async () => {} }: SessionOptions = {}): Session {
   let known = false
+  const signedOutListeners = new Set<() => void>()
   const session: Session = {
     async status() {
       if (known) return 'signed-in'
@@ -117,11 +124,23 @@ export function createSession({ onSignedIn = async () => {} }: SessionOptions = 
     ended() {
       known = false
     },
+    whenSignedOut(listener) {
+      signedOutListeners.add(listener)
+      return () => signedOutListeners.delete(listener)
+    },
   }
-  // Let in while the server could not be asked, the device asks again once it
-  // is back online, so changes queued meanwhile can be sent.
-  window.addEventListener('online', () => {
-    if (!known) void session.status()
+  // Back online or back in sight, the device asks again: it may have been let
+  // in unasked, or another tab sharing its cookies may have signed someone
+  // else in meanwhile. The offline queue holds its changes until the answer.
+  const askAgain = () => {
+    known = false
+    void session.status().then((status) => {
+      if (status === 'signed-out') signedOutListeners.forEach((listener) => listener())
+    })
+  }
+  window.addEventListener('online', askAgain)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') askAgain()
   })
   return session
 }

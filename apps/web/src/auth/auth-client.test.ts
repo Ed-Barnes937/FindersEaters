@@ -187,4 +187,63 @@ describe('session', () => {
 
     await vi.waitFor(() => expect(seen).toEqual(['u1']))
   })
+
+  /** A session answering per request with whoever `who` names, recording what it tells the queue. */
+  async function signedInAs(who: { id: string }) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() =>
+        Promise.resolve(new Response(JSON.stringify({ user: { id: who.id } }), { status: 200 })),
+      ),
+    )
+    const seen: string[] = []
+    const session = createSession({
+      onSignedIn: (userId) => Promise.resolve(void seen.push(userId)),
+    })
+    expect(await session.status()).toBe('signed-in')
+    return seen
+  }
+
+  it('asks again when the device comes back online, even after a signed-in answer: another tab may have changed account', async () => {
+    const who = { id: 'u1' }
+    const seen = await signedInAs(who)
+
+    who.id = 'u2'
+    window.dispatchEvent(new Event('online'))
+
+    await vi.waitFor(() => expect(seen).toEqual(['u1', 'u2']))
+  })
+
+  it('asks again when the page comes back into sight', async () => {
+    const who = { id: 'u1' }
+    const seen = await signedInAs(who)
+
+    who.id = 'u2'
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(seen).toEqual(['u1'])
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility.mockRestore()
+
+    await vi.waitFor(() => expect(seen).toEqual(['u1', 'u2']))
+  })
+
+  it('says so when the check on coming back finds no session', async () => {
+    const who = { id: 'u1' }
+    await signedInAs(who)
+    const session = createSession()
+    expect(await session.status()).toBe('signed-in')
+    let signedOut = 0
+    session.whenSignedOut(() => signedOut++)
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => Promise.resolve(new Response('null', { status: 200 }))),
+    )
+    window.dispatchEvent(new Event('online'))
+
+    await vi.waitFor(() => expect(signedOut).toBe(1))
+    expect(await session.status()).toBe('signed-out')
+  })
 })

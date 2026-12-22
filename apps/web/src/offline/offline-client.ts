@@ -9,8 +9,9 @@
 //
 // The queue belongs to an account (auth.md section 6, "Offline and the PWA").
 // Every queued change records the account it was made as, and is sent only
-// once the server has confirmed, in this page's life, that the same account
-// is signed in. An UNAUTHORIZED answer pauses the queue until someone signs
+// once the server has confirmed that the same account is signed in, since the
+// page last went offline or out of sight (another tab sharing its cookies may
+// have signed someone else in meanwhile). An UNAUTHORIZED answer pauses the queue until someone signs
 // in; changes made as another account are discarded, never sent.
 import { MutationCache, onlineManager, QueryClient, type Mutation } from '@tanstack/react-query'
 import {
@@ -116,7 +117,7 @@ export function createOfflineClient({
 
   /** The account new changes are made as: the last one confirmed on this device. */
   let account: string | null = null
-  /** The account the server confirmed in this page's life; null while unknown or paused. */
+  /** The account the server confirmed since the last offline or hidden gap; null while unknown or paused. */
   let confirmed: string | null = null
   /** Who made each queued change, keyed by its variables. */
   let madeAs = new WeakMap<object, string | null>()
@@ -129,6 +130,17 @@ export function createOfflineClient({
     confirmed = null
     confirmation = new Promise<void>((resolve) => (wake = resolve))
   }
+  // While the page is offline or out of sight, another tab sharing its cookies
+  // may sign someone else in. Nothing more is sent until the server is asked
+  // again (the session asks on the way back: ../auth/auth-client.ts). The
+  // queue resumes on the same onlineManager change, so this must not wait for
+  // the browser's online event.
+  onlineManager.subscribe((online) => {
+    if (!online) unconfirm()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') unconfirm()
+  })
   const listeners = new Set<(event: QueueEvent) => void>()
   const emit = (event: QueueEvent) => listeners.forEach((listener) => listener(event))
 

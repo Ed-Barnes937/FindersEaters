@@ -18,6 +18,7 @@ function renderRecipes() {
       status: () => Promise.resolve('signed-in'),
       signedIn: () => Promise.resolve(),
       ended: () => {},
+      whenSignedOut: () => () => {},
     },
     signIn: () => Promise.resolve({ kind: 'signed-in', userId: 'u1' }),
     installedAppHint: () => false,

@@ -169,6 +169,43 @@ describe('the session ends while changes are queued (auth.md section 6)', () => 
     expect(state.received).toEqual([])
   })
 
+  it('after an offline gap, sends nothing until the server confirms who is signed in again', async () => {
+    const { state, probe } = server('ann')
+    const ann = await app('u6', probe)
+    onlineManager.setOnline(false)
+    queue(ann, { n: 1 })
+    // Another tab sharing the cookies signed Bob in meanwhile.
+    state.session = 'bob'
+    onlineManager.setOnline(true)
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+    const events: unknown[] = []
+    ann.subscribe((e) => events.push(e))
+    await ann.signedInAs('bob')
+
+    expect(events).toEqual([{ type: 'discarded', count: 1 }])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+  })
+
+  it('after the page was out of sight, sends nothing until the server confirms who is signed in again', async () => {
+    const { state, probe } = server('ann')
+    const ann = await app('u7', probe)
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility.mockRestore()
+
+    queue(ann, { n: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+    await ann.signedInAs('ann')
+
+    await vi.waitFor(() => expect(state.received).toEqual([{ as: 'ann', vars: { n: 1 } }]))
+  })
+
   it('after a reload, replays once when the server confirms the same user', async () => {
     const { state, probe } = server('ann')
     const first = await app('u5', probe)
@@ -187,8 +224,9 @@ describe('the session ends while changes are queued (auth.md section 6)', () => 
 })
 
 describe('offline mutation queue', () => {
-  it('pauses a mutation while offline and sends it on reconnect', async () => {
-    const { queryClient } = await app('a')
+  it('pauses a mutation while offline and sends it on reconnect, once the server confirms the account', async () => {
+    const client = await app('a')
+    const { queryClient } = client
     onlineManager.setOnline(false)
 
     void queryClient.getMutationCache().build(queryClient, { mutationKey: KEY }).execute({ n: 1 })
@@ -198,6 +236,7 @@ describe('offline mutation queue', () => {
     expect(sent).toEqual([])
 
     onlineManager.setOnline(true)
+    await client.signedInAs('ann') // the session check on reconnect
     await vi.waitFor(() => expect(sent).toEqual([{ n: 1 }]))
   })
 

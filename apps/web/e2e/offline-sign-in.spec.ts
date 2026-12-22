@@ -1,6 +1,6 @@
 // The offline queue and sign-in (docs/spec/auth.md section 6, #80): a change
-// queued offline that meets an ended session pauses and sends the person to
-// sign in; it replays once if the same user signs in, and is discarded with a
+// queued offline waits, on reconnect, for the server to say who is signed in;
+// a session that ended meanwhile sends the person to sign in; it replays once if the same user signs in, and is discarded with a
 // notice if another user does. Nothing is ever sent as another account.
 //
 // The probe route stands in for the API: it asks the real server's tRPC API
@@ -52,7 +52,7 @@ async function queueThenSessionEnds(page: Page, context: BrowserContext) {
   await context.setOffline(false)
   await expect(page).toHaveURL(/\/sign-in\?redirect=%2Frecipes$/)
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
-  // Refused, and still queued.
+  // Not sent, and still queued.
   await expect.poll(() => persistedMutations(page)).toBe(1)
 }
 
@@ -65,16 +65,13 @@ test('a change queued offline replays once as the same user after the session en
   await signInOnScreen(page, ann)
 
   await queueThenSessionEnds(page, context)
-  expect(received).toEqual([{ as: null, id: 'tick-1' }])
+  expect(received).toEqual([])
 
   await signInOnScreen(page, ann)
 
   await expect(page).toHaveURL(/\/recipes$/)
   await expect.poll(() => persistedMutations(page)).toBe(0)
-  expect(received).toEqual([
-    { as: null, id: 'tick-1' },
-    { as: ann.email, id: 'tick-1' },
-  ])
+  expect(received).toEqual([{ as: ann.email, id: 'tick-1' }])
   await expect(page.getByText(/discarded/)).toHaveCount(0)
 })
 
@@ -99,5 +96,57 @@ test('a different user signing in discards the queued changes with a notice, and
   await expect
     .poll(() => received.filter((r) => r.as === bob.email))
     .toEqual([{ as: bob.email, id: 'tick-2' }])
-  expect(received.filter((r) => r.id === 'tick-1')).toEqual([{ as: null, id: 'tick-1' }])
+  expect(received.filter((r) => r.id === 'tick-1')).toEqual([])
+})
+
+/**
+ * Takes one tab, not the whole context, off the network and back (Chromium
+ * only). The emulation lasts as long as the session it was sent on.
+ */
+async function tabNetwork(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Network.enable')
+  const set = (offline: boolean) =>
+    cdp.send('Network.emulateNetworkConditions', {
+      offline,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    })
+  return { offline: () => set(true), online: () => set(false) }
+}
+
+test('a change queued offline in one tab is not sent as the account another tab signed in meanwhile', async ({
+  page: tab2,
+  context,
+}) => {
+  const received = await probeAsTheServer(context)
+  const ann = createHousehold('E2E two tabs first user')
+  const bob = createHousehold('E2E two tabs second user')
+  await signInOnScreen(tab2, ann)
+
+  // Tab 2 queues a change as Ann while it is offline.
+  const tab2Network = await tabNetwork(tab2)
+  await tab2Network.offline()
+  await expect.poll(() => tab2.evaluate(() => navigator.onLine)).toBe(false)
+  await queueProbe(tab2, 'tick-1')
+  await expect.poll(() => persistedMutations(tab2)).toBe(1)
+
+  // Tab 1, sharing the cookies, signs Ann out and Bob in.
+  const signOut = await context.request.post('/api/auth/sign-out', {
+    headers: { origin: serverEnv.BETTER_AUTH_URL },
+  })
+  expect(signOut.status()).toBe(200)
+  const tab1 = await context.newPage()
+  await signInOnScreen(tab1, bob)
+
+  // Tab 2 comes back: it asks who is signed in before sending anything.
+  await tab2Network.online()
+  await expect(tab2.getByText('1 offline change from another account was discarded')).toBeVisible()
+  // Bob's own change from tab 2 goes through; by then Ann's would have too, were it sent.
+  await queueProbe(tab2, 'tick-2')
+  await expect
+    .poll(() => received.filter((r) => r.id === 'tick-2'))
+    .toEqual([{ as: bob.email, id: 'tick-2' }])
+  expect(received.filter((r) => r.id === 'tick-1')).toEqual([])
 })
