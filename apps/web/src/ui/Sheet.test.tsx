@@ -18,6 +18,18 @@ function WhyThis() {
   )
 }
 
+/**
+ * The scrim area around the open sheet. In Chromium and WebKit a tap above the
+ * sheet lands on this full-screen layer that holds it, drawn over the scrim.
+ */
+function scrimAround(sheet: HTMLElement): HTMLElement {
+  const layer = screen
+    .getAllByRole('presentation', { hidden: true })
+    .find((el) => el !== sheet && el.contains(sheet))
+  if (!layer) throw new Error('no scrim layer around the sheet')
+  return layer
+}
+
 it('opens from its trigger as a dialog named by its title', async () => {
   const user = userEvent.setup()
   render(<WhyThis />)
@@ -49,6 +61,17 @@ it('closes from a close control in its footer', async () => {
   await user.click(screen.getByRole('button', { name: 'Why this?' }))
 
   await user.click(await screen.findByRole('button', { name: 'Done' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('closes on a tap on the scrim', async () => {
+  const user = userEvent.setup()
+  render(<WhyThis />)
+  await user.click(screen.getByRole('button', { name: 'Why this?' }))
+  const sheet = await screen.findByRole('dialog')
+
+  await user.click(scrimAround(sheet))
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
