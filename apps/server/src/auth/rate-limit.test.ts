@@ -82,8 +82,11 @@ describe('sign-in rate limit', () => {
 
 // A local Playwright run signs in more often than five times a minute from one
 // address, so a test-only setting raises the limit (../config.ts). The default
-// above is what every other server gets.
-const relaxedTest = serverTest.extend({ auth: { ...testAuthConfig, signInLimitPerMinute: 20 } })
+// above is what every other server gets. The limit here sits one above the
+// default, so the sixth attempt (refused by default) proves it is raised and
+// the seventh proves it still applies. Each attempt costs a password hash, so
+// few attempts keep the test fast on a slow runner.
+const relaxedTest = serverTest.extend({ auth: { ...testAuthConfig, signInLimitPerMinute: 6 } })
 
 describe('test-only relaxed sign-in rate limit', () => {
   relaxedTest(
@@ -92,7 +95,7 @@ describe('test-only relaxed sign-in rate limit', () => {
       const { email, password } = await createUser(cli)
       const address = clientAddress()
 
-      for (let attempt = 1; attempt <= 19; attempt++) {
+      for (let attempt = 1; attempt <= 5; attempt++) {
         expect(
           (await signIn(server, email, 'wrong-password-123', { remoteAddress: address }))
             .statusCode,
