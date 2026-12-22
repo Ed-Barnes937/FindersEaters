@@ -3,7 +3,8 @@
 // (docs/spec/v0.1.md section 17.2). Retries are 0: a flaky test is a bug.
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 4173
+// E2E_PORT lets runs in parallel worktrees share the machine.
+const PORT = Number(process.env.E2E_PORT ?? 4173)
 // The CI service container, or Docker Compose locally (README "Test").
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/finders_eaters'
@@ -24,6 +25,11 @@ export const serverEnv = {
   BETTER_AUTH_URL: `http://localhost:${PORT}`,
   // The UI flows sign in more than five times a minute from one address.
   TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: '1000',
+  // Every browser context shares 127.0.0.1 and every page load checks the
+  // session, so a run passes the default 100 checks in 10 seconds. A refused
+  // check reads as "unknown" and lets the page in instead of sending it to
+  // sign-in.
+  TEST_ONLY_AUTH_REQUEST_LIMIT_PER_10_SECONDS: '10000',
 }
 
 export default defineConfig({

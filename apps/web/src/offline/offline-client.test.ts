@@ -4,10 +4,10 @@
 import 'fake-indexeddb/auto'
 
 import { onlineManager } from '@tanstack/react-query'
-import { persistQueryClient } from '@tanstack/react-query-persist-client'
+import { persistQueryClient, type Persister } from '@tanstack/react-query-persist-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clearOfflineState, createOfflineClient, PERSIST_MAX_AGE_MS } from './offline-client.ts'
+import { clearOfflineState, createOfflineClient } from './offline-client.ts'
 
 const KEY = ['probe']
 
@@ -18,8 +18,16 @@ beforeEach(() => {
   indexedDB = new IDBFactory()
 })
 
-/** The app as main.tsx wires it: restore, then persist every change. */
-async function app(name: string, probe?: (vars: unknown) => Promise<unknown>) {
+/**
+ * The app as main.tsx wires it: restore, persist every change, resume the
+ * restored queue, and confirm who is signed in (`as`; null leaves it unknown,
+ * as when the app opens offline).
+ */
+async function app(
+  name: string,
+  probe?: (vars: unknown) => Promise<unknown>,
+  { as = 'ann' }: { as?: string | null } = {},
+) {
   const client = createOfflineClient({
     dbName: name,
     retryDelay: () => 1, // a tiny backoff so the retry test is quick
@@ -32,15 +40,193 @@ async function app(name: string, probe?: (vars: unknown) => Promise<unknown>) {
         }),
     },
   })
-  const [stopPersisting, restored] = persistQueryClient({ ...client, maxAge: PERSIST_MAX_AGE_MS })
+  const [stopPersisting, restored] = persistQueryClient({
+    queryClient: client.queryClient,
+    ...client.persistOptions,
+  })
   client.queryClient.mount() // what QueryClientProvider does: resume on reconnect
   await restored // the subscription starts once the restore settles
+  void client.queryClient.resumePausedMutations()
+  if (as !== null) await client.signedInAs(as)
   return { ...client, stopPersisting }
 }
 
+function queue(client: { queryClient: import('@tanstack/react-query').QueryClient }, vars: object) {
+  const { queryClient } = client
+  void queryClient
+    .getMutationCache()
+    .build(queryClient, { mutationKey: KEY })
+    .execute(vars)
+    .catch(() => undefined)
+}
+
+const unauthorized = () => Promise.reject(Object.assign(new Error('Unauthorized'), { status: 401 }))
+
+async function persistedQueue(persister: Persister) {
+  const restored = (await persister.restoreClient()) as
+    { clientState: { mutations: { state: { variables: unknown } }[] } } | undefined
+  return restored?.clientState.mutations.map((m) => m.state.variables) ?? []
+}
+
+describe('the session ends while changes are queued (auth.md section 6)', () => {
+  it('pauses on UNAUTHORIZED instead of failing: the changes stay queued and the app is told once', async () => {
+    const events: unknown[] = []
+    const ann = await app('u1', unauthorized)
+    ann.subscribe((e) => events.push(e))
+
+    queue(ann, { n: 1 })
+    queue(ann, { n: 2 })
+
+    await vi.waitFor(() => expect(events).toEqual([{ type: 'unauthorized' }]))
+    await vi.waitFor(async () =>
+      expect(await persistedQueue(ann.persister)).toEqual([{ n: 1 }, { n: 2 }]),
+    )
+    expect(
+      ann.queryClient
+        .getMutationCache()
+        .getAll()
+        .map((m) => m.state.status),
+    ).toEqual(['pending', 'pending'])
+    expect(events).toEqual([{ type: 'unauthorized' }])
+  })
+
+  /** The server as the queue meets it: who holds the session, and what it received as whom. */
+  function server(initial: string | null) {
+    const state = { session: initial, received: [] as { as: string; vars: unknown }[] }
+    const probe = (vars: unknown) => {
+      if (state.session === null) return unauthorized()
+      state.received.push({ as: state.session, vars })
+      return Promise.resolve()
+    }
+    return { state, probe }
+  }
+
+  it('replays the queue once when the same user signs in again', async () => {
+    const { state, probe } = server('ann')
+    const ann = await app('u2', probe)
+    const events: unknown[] = []
+    ann.subscribe((e) => events.push(e))
+    state.session = null // the session ends
+
+    queue(ann, { n: 1 })
+    await vi.waitFor(() => expect(events).toEqual([{ type: 'unauthorized' }]))
+    state.session = 'ann'
+    await ann.signedInAs('ann')
+
+    await vi.waitFor(() => expect(state.received).toEqual([{ as: 'ann', vars: { n: 1 } }]))
+    await vi.waitFor(async () => expect(await persistedQueue(ann.persister)).toEqual([]))
+    expect(state.received).toHaveLength(1)
+    expect(events).toEqual([{ type: 'unauthorized' }])
+  })
+
+  it('discards the queue and says how many when a different user signs in, sending nothing as them', async () => {
+    const { state, probe } = server('ann')
+    const client = await app('u3', probe)
+    const events: unknown[] = []
+    client.subscribe((e) => events.push(e))
+    client.queryClient.setQueryData(['recipes'], ["Ann's library"])
+    state.session = null
+
+    queue(client, { n: 1 })
+    queue(client, { n: 2 })
+    await vi.waitFor(() => expect(events).toEqual([{ type: 'unauthorized' }]))
+    state.session = 'bob'
+    await client.signedInAs('bob')
+
+    expect(events).toEqual([{ type: 'unauthorized' }, { type: 'discarded', count: 2 }])
+    expect(await persistedQueue(client.persister)).toEqual([])
+    expect(client.queryClient.getQueryData(['recipes'])).toBeUndefined()
+    // Bob's own changes go through; Ann's never do.
+    queue(client, { n: 3 })
+    await vi.waitFor(() => expect(state.received).toEqual([{ as: 'bob', vars: { n: 3 } }]))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([{ as: 'bob', vars: { n: 3 } }])
+  })
+
+  it("after a reload, sends nothing until the server confirms who is signed in, and never another account's changes", async () => {
+    const { state, probe } = server('ann')
+    const first = await app('u4', probe)
+    onlineManager.setOnline(false)
+    queue(first, { n: 1 })
+    await vi.waitFor(async () => expect(await persistedQueue(first.persister)).toEqual([{ n: 1 }]))
+    first.stopPersisting() // the page goes away
+    first.queryClient.clear()
+
+    // Bob signed in somewhere the queue did not see: the session is his.
+    state.session = 'bob'
+    onlineManager.setOnline(true)
+    const second = await app('u4', probe, { as: null }) // the session check has not answered
+    const events: unknown[] = []
+    second.subscribe((e) => events.push(e))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+
+    await second.signedInAs('bob')
+
+    expect(events).toEqual([{ type: 'discarded', count: 1 }])
+    expect(await persistedQueue(second.persister)).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+  })
+
+  it('after an offline gap, sends nothing until the server confirms who is signed in again', async () => {
+    const { state, probe } = server('ann')
+    const ann = await app('u6', probe)
+    onlineManager.setOnline(false)
+    queue(ann, { n: 1 })
+    // Another tab sharing the cookies signed Bob in meanwhile.
+    state.session = 'bob'
+    onlineManager.setOnline(true)
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+    const events: unknown[] = []
+    ann.subscribe((e) => events.push(e))
+    await ann.signedInAs('bob')
+
+    expect(events).toEqual([{ type: 'discarded', count: 1 }])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+  })
+
+  it('after the page was out of sight, sends nothing until the server confirms who is signed in again', async () => {
+    const { state, probe } = server('ann')
+    const ann = await app('u7', probe)
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility.mockRestore()
+
+    queue(ann, { n: 1 })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(state.received).toEqual([])
+    await ann.signedInAs('ann')
+
+    await vi.waitFor(() => expect(state.received).toEqual([{ as: 'ann', vars: { n: 1 } }]))
+  })
+
+  it('after a reload, replays once when the server confirms the same user', async () => {
+    const { state, probe } = server('ann')
+    const first = await app('u5', probe)
+    onlineManager.setOnline(false)
+    queue(first, { n: 1 })
+    await vi.waitFor(async () => expect(await persistedQueue(first.persister)).toEqual([{ n: 1 }]))
+    first.stopPersisting()
+    first.queryClient.clear()
+
+    onlineManager.setOnline(true)
+    const second = await app('u5', probe, { as: null })
+    await second.signedInAs('ann')
+
+    await vi.waitFor(() => expect(state.received).toEqual([{ as: 'ann', vars: { n: 1 } }]))
+  })
+})
+
 describe('offline mutation queue', () => {
-  it('pauses a mutation while offline and sends it on reconnect', async () => {
-    const { queryClient } = await app('a')
+  it('pauses a mutation while offline and sends it on reconnect, once the server confirms the account', async () => {
+    const client = await app('a')
+    const { queryClient } = client
     onlineManager.setOnline(false)
 
     void queryClient.getMutationCache().build(queryClient, { mutationKey: KEY }).execute({ n: 1 })
@@ -50,6 +236,7 @@ describe('offline mutation queue', () => {
     expect(sent).toEqual([])
 
     onlineManager.setOnline(true)
+    await client.signedInAs('ann') // the session check on reconnect
     await vi.waitFor(() => expect(sent).toEqual([{ n: 1 }]))
   })
 
@@ -67,12 +254,17 @@ describe('offline mutation queue', () => {
     first.stopPersisting() // the page goes away
     first.queryClient.clear()
 
-    const second = await app('b')
+    // The reload happens offline.
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      await app('b')
+    } finally {
+      onLine.mockRestore()
+    }
     expect(sent).toEqual([])
     onlineManager.setOnline(true)
-    await second.queryClient.resumePausedMutations()
 
-    expect(sent).toEqual([{ n: 2 }])
+    await vi.waitFor(() => expect(sent).toEqual([{ n: 2 }]))
   })
 })
 
@@ -125,6 +317,52 @@ describe('sign out', () => {
     expect(a.queryClient.getQueryData(['recipes'])).toBeUndefined()
     expect(a.queryClient.getMutationCache().getAll()).toEqual([])
     expect(await a.persister.restoreClient()).toBeUndefined()
+  })
+
+  it('a change waiting for sign-in when the device signs out is never sent, even to the same user', async () => {
+    let session: string | null = null
+    const received: unknown[] = []
+    const a = await app('g', (vars) => {
+      if (session === null) return unauthorized()
+      received.push(vars)
+      return Promise.resolve()
+    })
+    const events: unknown[] = []
+    a.subscribe((e) => events.push(e))
+    queue(a, { n: 1 })
+    await vi.waitFor(() => expect(events).toEqual([{ type: 'unauthorized' }]))
+
+    await clearOfflineState(a)
+    session = 'ann'
+    await a.signedInAs('ann')
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(received).toEqual([])
+    expect(events).toEqual([{ type: 'unauthorized' }])
+  })
+})
+
+describe('a device that cannot store (storage full, private mode)', () => {
+  it('still confirms the account, discards and sends when writing to IndexedDB fails', async () => {
+    const client = await app('h')
+    onlineManager.setOnline(false)
+    queue(client, { n: 1 }) // made as ann
+    await vi.waitFor(async () => expect(await persistedQueue(client.persister)).toEqual([{ n: 1 }]))
+    const events: unknown[] = []
+    client.subscribe((e) => events.push(e))
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    })
+    try {
+      onlineManager.setOnline(true)
+      await expect(client.signedInAs('bob')).resolves.toBeUndefined()
+
+      expect(events).toEqual([{ type: 'discarded', count: 1 }])
+      queue(client, { n: 2 })
+      await vi.waitFor(() => expect(sent).toEqual([{ n: 2 }]))
+    } finally {
+      put.mockRestore()
+    }
   })
 })
 

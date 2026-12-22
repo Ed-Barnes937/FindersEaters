@@ -4,42 +4,14 @@
 // offline and replays on reconnect. Offline is Playwright's offline context.
 import { expect, test, type Page } from '@playwright/test'
 
+import { createHousehold, persistedMutations, queueProbe, signInOnScreen } from './helpers.ts'
+
 /** First visit, then a reload so the page is under the service worker. */
 async function visitUnderServiceWorker(page: Page, path = '/') {
   await page.goto(path)
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
-}
-
-/** The persisted queue as the next page load would find it. */
-function persistedMutations(page: Page) {
-  return page.evaluate(async () => {
-    // Do not create the database by looking for it.
-    const databases = await indexedDB.databases()
-    if (!databases.some((d) => d.name === 'finders-eaters')) return 0
-    return new Promise<number>((resolve, reject) => {
-      const open = indexedDB.open('finders-eaters')
-      open.onerror = () => reject(new Error('indexedDB open failed'))
-      open.onsuccess = () => {
-        const db = open.result
-        if (!db.objectStoreNames.contains('query-cache')) {
-          db.close()
-          return resolve(0)
-        }
-        const req = db.transaction('query-cache').objectStore('query-cache').get('client')
-        req.onerror = () => {
-          db.close()
-          reject(new Error('indexedDB read failed'))
-        }
-        req.onsuccess = () => {
-          db.close()
-          const record = req.result as { clientState?: { mutations?: unknown[] } } | undefined
-          resolve(record?.clientState?.mutations?.length ?? 0)
-        }
-      }
-    })
-  })
 }
 
 test('the manifest makes the app installable and standalone', async ({ page, request }) => {
@@ -89,24 +61,21 @@ test('a mutation made offline survives a reload and replays on reconnect', async
     received.push(route.request().postDataJSON())
     await route.fulfill({ status: 204 })
   })
-  await visitUnderServiceWorker(page)
+  // The queue sends only as the account that made the change.
+  await signInOnScreen(page, createHousehold('E2E offline reload'))
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
 
   await context.setOffline(true)
-  await page.evaluate(() => {
-    const { queryClient } = (
-      window as unknown as { __fe: { queryClient: import('@tanstack/react-query').QueryClient } }
-    ).__fe
-    void queryClient
-      .getMutationCache()
-      .build(queryClient, { mutationKey: ['offline-probe'] })
-      .execute({ id: 'tick-1' })
-  })
+  await queueProbe(page, 'tick-1')
   await expect.poll(() => persistedMutations(page)).toBe(1)
 
   await page.reload() // still offline
   await expect.poll(() => persistedMutations(page)).toBe(1)
   expect(received).toEqual([])
 
+  // Back online, the device asks who is signed in, then sends.
   await context.setOffline(false)
   await expect.poll(() => received).toEqual([{ id: 'tick-1' }])
   await expect.poll(() => persistedMutations(page)).toBe(0)
