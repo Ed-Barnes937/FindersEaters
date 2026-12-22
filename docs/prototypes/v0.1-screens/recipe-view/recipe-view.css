@@ -129,6 +129,7 @@ a.chip:hover { border-color: var(--color-accent); }
 }
 .field .caret { width: 2px; align-self: stretch; margin: var(--space-3) 0; background: var(--color-text); }
 .field .grow { flex: 1; }
+.field .icon-btn { margin-right: calc(-1 * var(--space-3)); }
 .ac { margin: 0; padding: var(--space-1) 0; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-raised); box-shadow: var(--elevation-1); }
 .ac li { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target-min); padding: 0 var(--space-4); }
 .ac li + li { border-top: 1px solid var(--color-border); }
@@ -138,7 +139,7 @@ a.chip:hover { border-color: var(--color-accent); }
 /* Ingredients */
 .times {
   display: flex; gap: var(--space-2); margin: 0; padding: var(--space-3);
-  border-radius: var(--radius-md); background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-sunken);
   font: var(--type-body-sm);
 }
 .times svg { margin-top: 2px; color: var(--color-accent); }

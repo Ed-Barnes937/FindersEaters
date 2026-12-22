@@ -278,27 +278,30 @@
     ],
   };
 
-  const shakshuka = {
-    title: 'Shakshuka', back: 'Recipes',
+  // Short title so the overflow menu, anchored under the More button, leaves it readable.
+  const harira = {
+    title: 'Harira', back: 'Recipes',
     prov: { from: 'BBC Good Food' },
-    facts: ['30 min', 'Easy', 'Last cooked 20 Oct'],
-    tags: [['Meal', ['Breakfast', 'Lunch']], ['Cuisine', ['Middle Eastern']], ['Main protein', ['Egg']], ['Method', ['Simmer']], ['Effort', ['Easy']], ['Diet', ['Vegetarian', 'Gluten free']]],
+    facts: ['1 hr', 'Easy', 'Last cooked 20 Oct'],
+    tags: [['Meal', ['Lunch', 'Dinner']], ['Cuisine', ['North African']], ['Main protein', ['Lamb', 'Pulses']], ['Method', ['Simmer']], ['Effort', ['Easy']], ['Diet', ['Dairy free']]],
     yours: [],
-    serv: { val: '2 servings' },
+    serv: { val: '4 servings' },
     lines: [
       { t: '1 tbsp olive oil' },
-      { t: '1 onion, sliced' },
-      { t: '2 red peppers, sliced' },
-      { t: '1 tsp ground cumin' },
+      { t: '250g diced lamb' },
+      { t: '1 onion, chopped' },
+      { t: '1 tsp ground cinnamon' },
       { t: '1 x 400g can chopped tomatoes' },
-      { t: '4 eggs' },
+      { t: '1 x 400g can chickpeas, drained' },
+      { t: '100g red lentils' },
+      { t: '1.2 litres stock' },
     ],
-    method: ['Soften the onion and peppers in the oil.', 'Add the cumin and tomatoes and simmer for 10 minutes.', 'Make four wells, crack in the eggs, cover and cook until set.'],
+    method: ['Brown the lamb in the oil, then soften the onion.', 'Add the cinnamon, tomatoes, lentils and stock. Simmer for 40 minutes.', 'Stir in the chickpeas, heat through and serve with lemon.'],
   };
 
   // ---------- States ----------
   const STATES = [
-    { id: 'base', name: 'Base view, as written', desc: 'Provenance linking out, favourite off, facts, fixed tags as search links with the dietary note under Diet, your tags, servings stepper at x1 (original text, metric hints on cup lines), method, Add to plan.', r: dal },
+    { id: 'base', name: 'Base view, as written', desc: 'Provenance linking out, favourite off, facts, fixed tags as search links with the dietary note under Diet, your tags, servings stepper at ×1 (original text, metric hints on cup lines), method, Add to plan.', r: dal },
     { id: 'base-favourite-add-tag', name: 'Favourite on, adding a tag', desc: 'Same recipe with the heart on and "+ Add tag" open: the field, autocomplete from the household’s tags (case-insensitive) and the option to add a new one.', r: Object.assign({}, dal, { fav: true }), addTag: true },
     { id: 'scaled', name: 'Scaled ×1.5', desc: 'Stepper at 6 servings (recipe serves 4), factor badge, the times-and-sizes line, changed quantities marked, whole-only rounding (bay leaves), part tin, metric hint scaled with the line.', r: chilli15 },
     { id: 'scaled-x2', name: 'Scaled ×2', desc: 'Stepper at 8 servings: seasoning notes (above ×1.5), g promoted to kg, pack count scaled while the pack size stays, metric hint.', r: chilli2 },
@@ -309,8 +312,8 @@
     { id: 'plan-item', name: 'Opened from a plan item', desc: 'Back goes to Plan. The stepper is labelled "For this plan" and edits that plan item: 2 servings of a recipe that serves 4 (×½), with a part tin. The bar shows the plan item instead of Add to plan.', r: pasta },
     { id: 'needs-review', name: 'Things to check', desc: 'The "3 things to check" banner under provenance, linking to the review screen.', r: tikka },
     { id: 'still-being-read', name: 'Still being read', desc: 'A partial read: lines and method as written, no fixed tags, no stepper and no metric hints until the read finishes. Your tags and Add to plan still work.', r: curry },
-    { id: 'delete-menu', name: 'Overflow menu', desc: 'The overflow menu: Review and correct, Delete.', r: shakshuka, overlay: 'menu' },
-    { id: 'delete-confirm', name: 'Delete confirmation', desc: 'Delete asks first and says what else is affected.', r: shakshuka, overlay: 'delete' },
+    { id: 'delete-menu', name: 'Overflow menu', desc: 'The overflow menu: Review and correct, Delete.', r: harira, overlay: 'menu' },
+    { id: 'delete-confirm', name: 'Delete confirmation', desc: 'Delete asks first and says what else is affected.', r: harira, overlay: 'delete' },
   ];
 
   // ---------- Rendering ----------
@@ -349,7 +352,7 @@
   function yourTags(tags, adding) {
     const chips = tags.map((t) => `<span class="chip removable">${esc(t)}<button type="button" aria-label="Remove ${esc(t)}">${I.x}</button></span>`).join('');
     const add = adding
-      ? `<div class="tag-add"><div class="field"><span>Fri</span><span class="caret" aria-hidden="true"></span><span class="grow"></span><button class="icon-btn" type="button" aria-label="Cancel" style="margin-right:calc(-1 * var(--space-3))">${I.x}</button></div>
+      ? `<div class="tag-add"><div class="field"><span>Fri</span><span class="caret" aria-hidden="true"></span><span class="grow"></span><button class="icon-btn" type="button" aria-label="Cancel">${I.x}</button></div>
          <ul class="ac" role="listbox"><li role="option"><span><mark>fri</mark>day night</span></li><li role="option" class="new">${I.plus}<span>Add "Fri"</span></li></ul></div>`
       : '<button class="chip add" type="button">+ Add tag</button>';
     return `<h2 class="sec">Your tags</h2>${adding ? `<div class="chips">${chips}</div>${add}` : `<div class="chips">${chips}${add}</div>`}`;
