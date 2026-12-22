@@ -9,19 +9,37 @@ import { expect, test } from '@playwright/test'
 const TYPES: Record<string, string> = { '.png': 'image/png', '.ico': 'image/vnd.microsoft.icon' }
 
 test('Chromium finds no installability errors once the service worker controls the page', async ({
-  page,
+  playwright,
+  baseURL,
 }) => {
-  await page.goto('/')
-  await page.evaluate(() => navigator.serviceWorker.ready)
-  await page.reload()
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  // The check needs full Chromium (new headless) with a profile: the headless
+  // shell answers an empty list for any page, and an incognito context, as
+  // Playwright's usual one is, always fails it.
+  const context = await playwright.chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    const page = context.pages()[0] ?? (await context.newPage())
+    await page.goto('/')
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await page.reload()
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
 
-  const cdp = await page.context().newCDPSession(page)
-  const { url, errors } = await cdp.send('Page.getAppManifest')
-  expect(url).toMatch(/\/manifest\.webmanifest$/)
-  expect(errors).toEqual([])
-  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
-  expect(installabilityErrors).toEqual([])
+    const cdp = await context.newCDPSession(page)
+    const { url, errors } = await cdp.send('Page.getAppManifest')
+    expect(url).toBe(`${baseURL}/manifest.webmanifest`)
+    expect(errors).toEqual([])
+    // The app id is only computed for a manifest Chromium has fully checked.
+    expect(await cdp.send('Page.getAppId')).toEqual({ appId: `${baseURL}/`, recommendedId: '/' })
+    const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+    expect(installabilityErrors).toEqual([])
+  } finally {
+    await context.close()
+  }
 })
 
 test('every icon in the head and the manifest is served as the type it declares', async ({
