@@ -10,6 +10,8 @@ test('the typefaces are served by the app, never a font CDN', async ({ page, bas
   })
 
   await page.goto('/')
+  // The start page renders a screen once the session check has answered.
+  await expect(page.getByRole('heading', { level: 1, name: 'Finders Eaters' })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
 
   const loaded = await page.evaluate(() =>

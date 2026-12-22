@@ -22,6 +22,8 @@ export const serverEnv = {
   DATABASE_URL_DIRECT: DATABASE_URL,
   BETTER_AUTH_SECRET: 'e2e-only-secret-that-is-long-enough-for-better-auth',
   BETTER_AUTH_URL: `http://localhost:${PORT}`,
+  // The UI flows sign in more than five times a minute from one address.
+  TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: '1000',
 }
 
 export default defineConfig({
