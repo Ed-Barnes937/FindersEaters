@@ -1,0 +1,35 @@
+// The offline and back-online banners of the prototypes (docs/prototypes/
+// v0.1-screens, shop "offline" and "synced", recipes "offline"): under the
+// header, inset to the screen's margins. The live region around them is
+// unstyled: empty, it takes no room, and it is never hidden, because a screen
+// reader only announces changes to a region it already knows.
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 var(--space-4) var(--space-1);
+  padding: var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  font: var(--type-body-sm);
+  font-weight: 700;
+  animation: banner-in var(--motion-sheet);
+}
+
+.offline {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.backOnline {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+// The motion tokens are zero under reduced motion, so the banner then just appears.
+@keyframes banner-in {
+  from {
+    opacity: 0;
+  }
+}
