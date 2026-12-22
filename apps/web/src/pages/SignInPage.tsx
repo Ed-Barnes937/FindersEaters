@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import type { SignInResult } from '../auth/auth-client.ts'
+import { OfflineBanner } from '../offline/OfflineBanner.tsx'
 import { Button } from '../ui/Button.tsx'
 import { TextField } from '../ui/TextField.tsx'
 import styles from './SignInPage.module.scss'
@@ -60,6 +61,10 @@ export function SignInPage({ signIn, onSignedIn, installedAppHint }: SignInPageP
 
   return (
     <main className={styles.page}>
+      <OfflineBanner
+        offline="You're offline. Signing in needs a connection."
+        className={styles.offline}
+      />
       <form className={styles.form} onSubmit={(e) => void submit(e)}>
         <h1 className={styles.wordmark}>Finders Eaters</h1>
         {installedAppHint && (

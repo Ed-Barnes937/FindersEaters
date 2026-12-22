@@ -7,6 +7,11 @@
   padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 
+// Above the form, outside its gaps, so the empty live region adds no space.
+.offline {
+  margin: 0 0 var(--space-5);
+}
+
 .form {
   display: flex;
   flex-direction: column;

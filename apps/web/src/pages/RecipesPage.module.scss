@@ -6,6 +6,11 @@
   min-height: calc(100dvh - var(--bottom-nav-height) - env(safe-area-inset-bottom));
 }
 
+// Under the header, inset to the screen's margins (prototype recipes "offline").
+.offline {
+  margin: 0 var(--space-4) var(--space-1);
+}
+
 .empty {
   display: flex;
   flex: 1;

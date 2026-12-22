@@ -40,6 +40,11 @@ export interface OfflineBannerProps {
   offline?: ReactNode
   /** What the green banner says for a moment on reconnect, such as "Synced". */
   backOnline?: ReactNode
+  /**
+   * Places the banner on the screen: it has no margins of its own. Under a
+   * header the prototypes inset it to the screen's margins.
+   */
+  className?: string
 }
 
 /**
@@ -50,18 +55,20 @@ export interface OfflineBannerProps {
 export function OfflineBanner({
   offline = "You're offline",
   backOnline = 'Back online',
+  className,
 }: OfflineBannerProps) {
   const phase = useConnectionPhase()
+  const banner = cx(styles.banner, className)
   return (
     <div role="status">
       {phase === 'offline' && (
-        <p className={cx(styles.banner, styles.offline)}>
+        <p className={cx(banner, styles.offline)}>
           <OfflineIcon />
           <span>{offline}</span>
         </p>
       )}
       {phase === 'back-online' && (
-        <p className={cx(styles.banner, styles.backOnline)}>
+        <p className={cx(banner, styles.backOnline)}>
           <CheckIcon />
           <span>{backOnline}</span>
         </p>

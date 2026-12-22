@@ -87,9 +87,7 @@ it('times a flapping connection from the last reconnect', () => {
 })
 
 it("says the screen's own words when it has them", () => {
-  render(
-    <OfflineBanner offline="Offline · 3 ticks saved on this phone" backOnline="Synced" />,
-  )
+  render(<OfflineBanner offline="Offline · 3 ticks saved on this phone" backOnline="Synced" />)
   go(false)
   expect(region().textContent).toBe('Offline · 3 ticks saved on this phone')
   go(true)
