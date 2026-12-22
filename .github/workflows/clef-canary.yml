@@ -1,0 +1,111 @@
+# The Clef canary (docs/adr/0002-clef-on-workers-ai.md, docs/spec/operations.md
+# section 3). Once a day it runs the engine over the dev golden lines against
+# hosted Clef on Workers AI, fingerprints the answers (choices and
+# probabilities) and compares the fingerprint with the one in engine
+# configuration. On a mismatch the job fails and opens (or updates) one issue
+# with the per-stage dev scores and the changed answers; production keeps
+# running. About $0.04 a run, and its requests count against the Clef spend cap.
+#
+# Inert until the owner switches it on: it calls nothing unless the repository
+# variable CLEF_CANARY_ENABLED is "true" AND the repository secrets
+# CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN exist. It also does nothing
+# while the fingerprint in engine configuration is null (not baselined). Only
+# dev lines are ever sent. Retries are 0.
+name: Clef canary
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: clef-canary
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: canary switched on?
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          ENABLED: ${{ vars.CLEF_CANARY_ENABLED }}
+          HAS_SECRETS: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          if [ "$ENABLED" != "true" ]; then
+            echo "::notice::Clef canary skipped: it is off. The owner turns it on by setting the repository variable CLEF_CANARY_ENABLED=true (packages/engine/README.md)."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$HAS_SECRETS" != "true" ]; then
+            echo "::notice::Clef canary skipped: CLEF_CANARY_ENABLED is on but the repository secrets CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are not both set."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+  canary:
+    name: dev golden requests against hosted Clef
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Where the issue body goes
+        run: echo "ISSUE_BODY=$RUNNER_TEMP/clef-canary-issue.md" >> "$GITHUB_ENV"
+
+      - uses: pnpm/action-setup@v6 # version comes from package.json packageManager
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile --filter '@finders-eaters/engine...'
+
+      # Not baselined (a null fingerprint) is a notice and a pass here: there is
+      # nothing to compare yet. The command never prints the secrets or the URL.
+      - name: Canary
+        id: canary
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          OUT: ${{ runner.temp }}/clef-canary-out.txt
+        run: |
+          code=0
+          pnpm --silent --filter @finders-eaters/engine canary check --request-budget 60 --issue-body "$ISSUE_BODY" > "$OUT" 2>&1 || code=$?
+          cat "$OUT"
+          { echo '```'; cat "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: Open or update the canary issue
+        if: always() && steps.canary.outcome == 'failure'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -s "$ISSUE_BODY" ]; then
+            echo "The canary failed before it could compare answers (see the Canary step), so no issue is opened."
+            exit 0
+          fi
+          title="Clef canary: the answer fingerprint changed"
+          gh label create clef-canary --description "Opened by the daily Clef canary" --color B60205 2>/dev/null || true
+          number=$(gh issue list --state open --label clef-canary --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --title "$title" --body-file "$ISSUE_BODY"
+            echo "Updated issue #$number."
+          else
+            gh issue create --title "$title" --label clef-canary --body-file "$ISSUE_BODY"
+          fi

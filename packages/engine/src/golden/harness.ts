@@ -1,7 +1,7 @@
 import { EngineOutput, type DecisionSource } from '../output.ts'
 import { run, type EngineDeps } from '../run.ts'
 import { normalise, originalSpan } from '../stages/normalise.ts'
-import { engineVersion } from '../config.ts'
+import { engineVersion, type EngineConfig } from '../config.ts'
 import { linesOf, type GoldenLine, type GoldenSet, type GoldenSetName } from './golden-set.ts'
 
 /**
@@ -20,6 +20,12 @@ export interface FieldScore {
   unknown: number
   /** How the decided (right or wrong) values were decided. */
   bySource: Partial<Record<DecisionSource, number>>
+  /**
+   * The model's decisions at or above the stage's gate (engine configuration),
+   * and how many of them were right: the numbers the pass rule's acc@gate and
+   * the canary's re-baseline read.
+   */
+  atGate: { n: number; correct: number }
 }
 
 export interface Miss {
@@ -62,7 +68,22 @@ const FIELDS = [
 ] as const
 type Field = (typeof FIELDS)[number]
 
-type Got = { source: DecisionSource | null; value: unknown }
+/** Which configured Clef question decides each field, for its gate. */
+const FIELD_QUESTION: Partial<Record<Field, keyof EngineConfig['questions']>> = {
+  'segment.role': 'segmentRole',
+  'segment.structure': 'segmentStructure',
+  'classify.kind': 'classifyKind',
+  'extract.quantity': 'extract',
+  'extract.unit': 'extract',
+  'extract.size': 'extract',
+  'extract.ingredient': 'extract',
+  'extract.prep': 'extract',
+  'extract.note': 'extract',
+  'resolve.ingredient': 'resolveIngredient',
+  'resolve.unit_system': 'unitSystem',
+}
+
+type Got = { source: DecisionSource | null; value: unknown; confidence?: number }
 
 export async function runGolden(
   golden: GoldenSet,
@@ -71,7 +92,10 @@ export async function runGolden(
 ): Promise<GoldenReport> {
   const lines = linesOf(golden, set)
   const scores = new Map<Field, FieldScore>(
-    FIELDS.map((field) => [field, { field, n: 0, correct: 0, wrong: 0, unknown: 0, bySource: {} }]),
+    FIELDS.map((field) => [
+      field,
+      { field, n: 0, correct: 0, wrong: 0, unknown: 0, bySource: {}, atGate: { n: 0, correct: 0 } },
+    ]),
   )
   const misses: Miss[] = []
   const runs = { complete: 0, partial: 0 }
@@ -84,6 +108,16 @@ export async function runGolden(
       return
     }
     score.bySource[got.source] = (score.bySource[got.source] ?? 0) + 1
+    const question = FIELD_QUESTION[field]
+    if (
+      got.source === 'model' &&
+      question &&
+      got.confidence !== undefined &&
+      got.confidence >= deps.config.questions[question].gate
+    ) {
+      score.atGate.n += 1
+      if (ok) score.atGate.correct += 1
+    }
     if (ok) {
       score.correct += 1
       return
