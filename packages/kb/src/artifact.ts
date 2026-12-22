@@ -85,6 +85,8 @@ export const artifactSchema = z.strictObject({
   ),
   aisles: z.array(z.strictObject({ ingredient: id, aisle: z.string().min(1), source })),
   proteinBranches: z.array(z.strictObject({ protein: z.string().min(1), ingredient: id })),
+  /** Ingredients the always-have editor suggests, in the own layer's order. */
+  alwaysHaveSuggestions: z.array(id),
   expectations: z.array(z.strictObject({ name: z.string().min(1), slug: z.string().min(1) })),
   audit: z.strictObject({
     /** Facts that lost on precedence, kept so the build can show what was overridden. */

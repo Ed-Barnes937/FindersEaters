@@ -441,6 +441,11 @@ export function buildArtifact(inputs: BuildInputs): Artifact {
       if (target) proteinBranches.push({ protein: b.protein, ingredient: target.id })
     }
   }
+  const alwaysHaveSuggestions: string[] = []
+  for (const slug of own.alwaysHave) {
+    const target = resolve(slug, 'always-have.yaml')
+    if (target && !alwaysHaveSuggestions.includes(target.id)) alwaysHaveSuggestions.push(target.id)
+  }
 
   if (problems.length > 0) throw new KbBuildError(problems)
 
@@ -468,6 +473,7 @@ export function buildArtifact(inputs: BuildInputs): Artifact {
     proteinBranches: proteinBranches.sort(
       (a, b) => cmp(a.protein, b.protein) || cmp(a.ingredient, b.ingredient),
     ),
+    alwaysHaveSuggestions,
     expectations: [...own.expectations].sort((a, b) => cmp(a.name, b.name)),
     audit: {
       candidates: audit.candidates.sort(

@@ -182,6 +182,18 @@ describe('own-layer references', () => {
     ).toThrow(/unobtainium/)
   })
 
+  it('fails the build on an always-have suggestion that does not exist', () => {
+    expect(() => build({ ...ownFiles, 'always-have.yaml': '- unobtainium' })).toThrow(
+      /always-have.yaml.*unobtainium/,
+    )
+  })
+
+  it('carries the always-have suggestions in the own layer order', () => {
+    const a = build({ ...ownFiles, 'always-have.yaml': '- onion\n- cheddar' })
+    const id = (slug: string) => a.ingredients.find((i) => i.slug === slug)!.id
+    expect(a.alwaysHaveSuggestions).toEqual([id('onion'), id('cheddar')])
+  })
+
   it('lists every problem at once', () => {
     try {
       build({

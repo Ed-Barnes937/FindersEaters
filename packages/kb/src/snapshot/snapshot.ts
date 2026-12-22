@@ -76,6 +76,8 @@ export interface KbSnapshot {
   /** The ingredient's own aisle or the nearest ancestor's; null when none is set. */
   aisle(id: string): string | null
   dietary(id: string): Dietary
+  /** Ingredient ids the always-have editor suggests, most common first. */
+  alwaysHaveSuggestions(): string[]
 }
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -248,6 +250,7 @@ export function snapshotFromArtifact(artifact: Artifact): KbSnapshot {
       }
     },
     packs: (id) => packs.get(id) ?? [],
+    alwaysHaveSuggestions: () => [...artifact.alwaysHaveSuggestions],
     aisle: (id) => {
       for (const a of ancestors(id)) {
         const aisle = aisles.get(a)

@@ -124,6 +124,9 @@ const retired = z.array(
     ),
 )
 
+/** A short list of common ingredients the always-have editor suggests (shopping-list.md section 5). */
+const alwaysHave = z.array(slug)
+
 const expectations = z.array(z.strictObject({ name: z.string().min(1), slug }))
 
 const files = {
@@ -138,6 +141,7 @@ const files = {
   'protein-branches.yaml': proteinBranches,
   'retired.yaml': retired,
   'expectations.yaml': expectations,
+  'always-have.yaml': alwaysHave,
 } as const
 
 export const OWN_FILE_NAMES = Object.keys(files)
@@ -155,6 +159,8 @@ export interface OwnLayer {
   retired: z.infer<typeof retired>
   /** Names that must resolve to a given ingredient (the known UK clashes). */
   expectations: z.infer<typeof expectations>
+  /** Slugs suggested to a household's always-have list, most common first. */
+  alwaysHave: z.infer<typeof alwaysHave>
 }
 
 function read<K extends keyof typeof files>(
@@ -189,6 +195,7 @@ export function parseOwnLayer(contents: Record<string, string>): OwnLayer {
     proteinBranches: read(contents, 'protein-branches.yaml'),
     retired: read(contents, 'retired.yaml'),
     expectations: read(contents, 'expectations.yaml'),
+    alwaysHave: read(contents, 'always-have.yaml'),
   }
 }
 
