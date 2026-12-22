@@ -32,7 +32,7 @@ describe('normalise', () => {
     ['writes a mixed number with a space', '1½ tsp ground cumin', '1 1/2 tsp ground cumin'],
     ['writes an entity fraction as n/d', '&frac34; cup sugar', '3/4 cup sugar'],
     ['turns a fraction slash into a slash', '1⁄2 cup milk', '1/2 cup milk'],
-    ['unifies dashes', '2–3 cloves — or 4− 5', '2-3 cloves - or 4- 5'],
+    ['unifies dashes', '2–3 cloves \u2014 or 4− 5', '2-3 cloves - or 4- 5'],
     ['unifies quotes', '“Mutti” tomatoes, cook’s choice', '"Mutti" tomatoes, cook\'s choice'],
     ['strips bullets', '• 200g basmati rice', '200g basmati rice'],
     ['strips a leading dash bullet', '- 2 eggs', '2 eggs'],
