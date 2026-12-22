@@ -109,4 +109,7 @@
   --bottom-nav-height: 64px;
   --opacity-muted: .55; /* sheet: ticked rows; also disabled controls */
   --sheet-max-height: 90dvh;
+  --layer-bar: 1; /* sticky header, bottom navigation */
+  --layer-sheet: 2;
+  --layer-toast: 3;
 }

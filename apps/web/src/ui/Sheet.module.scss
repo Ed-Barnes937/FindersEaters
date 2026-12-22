@@ -1,6 +1,7 @@
 .scrim {
   position: fixed;
   inset: 0;
+  z-index: var(--layer-sheet);
   background: var(--color-scrim);
   opacity: calc(1 - var(--drawer-swipe-progress, 0));
   transition: opacity var(--motion-sheet);
@@ -18,6 +19,7 @@
 .viewport {
   position: fixed;
   inset: 0;
+  z-index: var(--layer-sheet);
   display: flex;
   align-items: flex-end;
   justify-content: center;

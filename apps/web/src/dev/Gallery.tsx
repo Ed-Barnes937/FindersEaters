@@ -133,13 +133,14 @@ export function Gallery() {
       </Section>
 
       <Section title="Bottom navigation">
+        <div className={styles.frame}>
+          <BottomNav placement="inline" />
+        </div>
         <p className={styles.note}>
-          Fixed to the bottom of the screen. The current destination is marked on /recipes, /plan
-          and /shopping.
+          In the app it is fixed to the bottom of the screen and marks the current destination: see
+          /recipes, /plan and /shopping.
         </p>
       </Section>
-
-      <BottomNav />
     </main>
   )
 }

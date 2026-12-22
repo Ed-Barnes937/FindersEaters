@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 
 import styles from './BottomNav.module.scss'
+import { cx } from './cx.ts'
 import { PlanIcon, RecipesIcon, ShoppingIcon } from './icons.tsx'
 
 const DESTINATIONS = [
@@ -11,11 +12,12 @@ const DESTINATIONS = [
 
 /**
  * The three destinations, Recipes first (docs/spec/design-brief.md section 3).
- * The current one is marked by shape and weight as well as colour.
+ * The current one is marked by shape and weight as well as colour. Fixed to
+ * the bottom of the screen, or inline where it is shown on its own.
  */
-export function BottomNav() {
+export function BottomNav({ placement = 'fixed' }: { placement?: 'fixed' | 'inline' }) {
   return (
-    <nav className={styles.nav} aria-label="Main">
+    <nav className={cx(styles.nav, placement === 'fixed' && styles.fixed)} aria-label="Main">
       {DESTINATIONS.map(({ to, label, Icon }) => (
         <Link key={to} to={to} className={styles.item}>
           <span className={styles.indicator}>

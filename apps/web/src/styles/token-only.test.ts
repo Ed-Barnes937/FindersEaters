@@ -29,7 +29,10 @@ it('keeps every stylesheet but the token file to tokens', () => {
   )
   expect(sheets.length).toBeGreaterThan(5)
   const offenders = sheets
-    .map((f) => [f, hardCoded(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'))])
+    .map((f): [string, string[]] => [
+      f,
+      hardCoded(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8')),
+    ])
     .filter(([, found]) => found.length > 0)
   expect(offenders).toEqual([])
 })
