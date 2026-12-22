@@ -1,5 +1,5 @@
 // Recipe storage (docs/spec/data-model.md sections 4.1 to 4.6).
-import type { EngineOutput } from '@finders-eaters/engine/output'
+import type { EngineOutput } from '@finders-eaters/recipe-documents/output'
 import { eq } from 'drizzle-orm'
 import { describe, expect, inject, test } from 'vitest'
 import { connect } from '../client.ts'

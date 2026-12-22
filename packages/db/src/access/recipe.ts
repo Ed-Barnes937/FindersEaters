@@ -1,7 +1,7 @@
 // Household-scoped recipe access (docs/spec/data-model.md sections 4.1 to 4.6).
 // Reads exclude soft-deleted recipes. The child tables carry no household id,
 // so every read of them joins the recipe and filters it with `ownedBy`.
-import type { EngineOutput } from '@finders-eaters/engine/output'
+import type { EngineOutput } from '@finders-eaters/recipe-documents/output'
 import { and, eq, getTableColumns, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../client.ts'
 import { recipe, recipeCapture, recipeLine, recipeTag } from '../schema/index.ts'

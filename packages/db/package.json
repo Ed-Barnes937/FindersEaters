@@ -18,7 +18,7 @@
     "migrations:lint": "node src/migrations-lint/cli.ts migrations"
   },
   "dependencies": {
-    "@finders-eaters/engine": "workspace:*",
+    "@finders-eaters/recipe-documents": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
     "uuid": "^14.0.3"

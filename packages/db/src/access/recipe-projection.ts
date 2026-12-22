@@ -1,6 +1,6 @@
 // The one function that derives the projections from an engine output
 // (docs/spec/data-model.md section 4.3). Pure: no database access.
-import type { EngineOutput } from '@finders-eaters/engine/output'
+import type { EngineOutput } from '@finders-eaters/recipe-documents/output'
 
 export interface ProjectedLine {
   lineIndex: number

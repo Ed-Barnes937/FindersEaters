@@ -48,7 +48,7 @@ Import tokens belong to the household and are specified by the auth ticket.
 
 `output` holds the **effective output**: since corrections are pins fed into the engine, what it produces already has them applied. It contains, per engine pipeline spec: lines in original order with their role, parts, kind, extracted fields, `optional` mark, resolution (ingredient id and `exact`/`parent`/`unresolved`), canonical amount (min/max or two-measure expression), offsets for highlighting; recipe-level facts (yield kind, servings, total time, unit system, tags); every decided value with its source (`correction`, `rule`, `model`, `derived`), and for Clef decisions the confidence and top three alternatives; and the flags (target, code, severity, the engine's answer, alternatives), including `orphaned_correction` flags.
 
-Why JSON and not tables: only the current output is kept, it is regenerable, and its shape is versioned by the engine version. A new field or a reshaped stage is a re-parse, not a migration. The recipe view and the review screen each read one recipe's whole output, which a document serves in one read. The zod type for the document lives in the engine package and is the contract.
+Why JSON and not tables: only the current output is kept, it is regenerable, and its shape is versioned by the engine version. A new field or a reshaped stage is a re-parse, not a migration. The recipe view and the review screen each read one recipe's whole output, which a document serves in one read. The zod type for the document is the contract. It lives in the leaf package `@finders-eaters/recipe-documents` (zod only), which the engine re-exports, so the database can type its column without depending on the engine.
 
 ### 4.3 Projections for cross-recipe queries
 

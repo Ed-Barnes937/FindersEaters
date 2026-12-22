@@ -3,8 +3,8 @@
 // section 7). `source` is immutable (a trigger, see the migration), the engine
 // output is one JSON document, and `recipe_tag` and `recipe_line` are rebuilt
 // from it.
-import type { SourceDocument } from '@finders-eaters/engine'
-import type { EngineOutput } from '@finders-eaters/engine/output'
+import type { SourceDocument } from '@finders-eaters/recipe-documents/source'
+import type { EngineOutput } from '@finders-eaters/recipe-documents/output'
 import {
   boolean,
   customType,
