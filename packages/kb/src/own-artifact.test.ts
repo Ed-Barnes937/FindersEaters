@@ -2,16 +2,22 @@
 // Needs `pnpm kb build` first, as CI does before the tests; elsewhere it skips when there is
 // no artifact, and CI never skips it.
 import { existsSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-import { decodeArtifact } from './artifact.ts'
-import { snapshotFromArtifact } from './snapshot/snapshot.ts'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { decodeArtifact, type Artifact } from './artifact.ts'
+import { snapshotFromArtifact, type KbSnapshot } from './snapshot/snapshot.ts'
 import { defaults } from './paths.ts'
 
 const present = existsSync(defaults.artifact)
 
 describe.skipIf(!present && !process.env.CI)('the own layer on the built artifact', () => {
-  const artifact = decodeArtifact(readFileSync(defaults.artifact))
-  const snapshot = snapshotFromArtifact(artifact)
+  // describe.skipIf still runs this body, so the file is read in beforeAll, which a skip
+  // never reaches. In CI a missing artifact makes the read throw, failing the suite.
+  let artifact: Artifact
+  let snapshot: KbSnapshot
+  beforeAll(() => {
+    artifact = decodeArtifact(readFileSync(defaults.artifact))
+    snapshot = snapshotFromArtifact(artifact)
+  })
   const id = (slug: string) => {
     const found = snapshot.bySlug(slug)
     if (!found) throw new Error(`no ingredient ${slug}`)
