@@ -85,7 +85,7 @@ jobs:
           OUT: ${{ runner.temp }}/clef-canary-out.txt
         run: |
           code=0
-          pnpm --silent --filter @finders-eaters/engine canary check --issue-body "$ISSUE_BODY" > "$OUT" 2>&1 || code=$?
+          pnpm --silent --filter @finders-eaters/engine canary check --request-budget 60 --issue-body "$ISSUE_BODY" > "$OUT" 2>&1 || code=$?
           cat "$OUT"
           { echo '```'; cat "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
