@@ -1,0 +1,66 @@
+{
+  "framingVersion": "v2",
+  "modelId": "@cf/cloudflare/clef",
+  "requestHash": "89c68dcdd0e2001650d994f500da08bab4daa71953ac454bf72af7cab740e11c",
+  "answerFingerprint": "9df2d6fe5cf117ef39ad881f58b37d122fb867e32614d1649d4ec8e07d122092",
+  "request": {
+    "state": {
+      "line": "Salt and pepper"
+    },
+    "questions": {
+      "role": {
+        "type": "choice",
+        "instructions": "What kind of line is `line` in a recipe's ingredient list?",
+        "criteria": {
+          "header": "A section heading inside the ingredient list, such as 'For the dressing:'. Names no ingredient to buy.",
+          "ingredient": "Names a food or drink item used in the recipe, with or without an amount.",
+          "note": "A remark, tip, serving count or instruction that names no ingredient to buy."
+        }
+      },
+      "compound": {
+        "type": "choice",
+        "instructions": "How many separate ingredients does `line` name?",
+        "criteria": {
+          "single": "Exactly one ingredient, even if its name contains 'and' (e.g. 'sweet and sour sauce', 'fish and chip seasoning').",
+          "compound": "Two or more separate ingredients on one line that would be bought or fetched separately (e.g. 'oil and vinegar').",
+          "alternatives": "One ingredient slot with interchangeable options (e.g. 'lard or dripping')."
+        }
+      },
+      "kind": {
+        "type": "choice",
+        "instructions": "Would you buy or get out the item in `line`, and does it state an amount?",
+        "criteria": {
+          "quantified": "An ingredient with an amount, even a vague one ('150g pasta', 'a dash of soy sauce'). It scales and goes on the shopping list.",
+          "unquantified": "An ingredient you would buy or get out, but with no amount ('sea salt', 'vegetable oil, for deep-frying').",
+          "not_ingredient": "Not something you would buy or get out; it belongs in the method ('a little hot water to loosen')."
+        }
+      }
+    }
+  },
+  "answers": {
+    "role": {
+      "choice": "ingredient",
+      "probabilities": {
+        "header": 0.01,
+        "ingredient": 0.98,
+        "note": 0.01
+      }
+    },
+    "compound": {
+      "choice": "compound",
+      "probabilities": {
+        "single": 0.2,
+        "compound": 0.7,
+        "alternatives": 0.1
+      }
+    },
+    "kind": {
+      "choice": "unquantified",
+      "probabilities": {
+        "quantified": 0.02,
+        "unquantified": 0.96,
+        "not_ingredient": 0.02
+      }
+    }
+  }
+}
