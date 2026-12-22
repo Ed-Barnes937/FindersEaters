@@ -1,13 +1,21 @@
+// The form sits in the middle row, centred by the equal rows around it, and
+// the offline banner at the top of the first row: the form stays put while
+// the banner comes and goes. Only a screen too short for both moves the form.
 .page {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  row-gap: var(--space-5);
   min-height: 100dvh;
   padding: var(--space-6) var(--space-5);
   padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
 }
 
+.offline {
+  margin: 0;
+}
+
 .form {
+  grid-row: 2;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
