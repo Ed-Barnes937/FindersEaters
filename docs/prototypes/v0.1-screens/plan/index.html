@@ -27,7 +27,7 @@ a { color: var(--color-accent); }
 <main>
   <div>
     <h1>Plan screen, suggestions and plan lifecycle</h1>
-    <p class="muted">Prototype for issue #85. The Plan screen with its plan items, day picker and servings, a plan with dates and its empty days, the suggest bar, suggestion cards, Why this?, Add and Add all, at 390 px, in light and dark. States only, no working logic. Each state opens in <a href="screens.html">screens.html</a>, which has a state list and a System, Light and Dark switch beside the phone. Pages open straight from the file system with no network.</p>
+    <p class="muted">Prototype for issue #85. The Plan screen with its plan items, day picker and servings, a plan with dates and its empty days, the suggest bar, suggestion cards, Why this?, Add, Add all, Another (New pick) and Swap, the pool running out and empty, first run, and the plan lifecycle (finished-plan banner, plan menu, New plan, past plans and a past plan), at 390 px, in light and dark. States only, no working logic. Each state opens in <a href="screens.html">screens.html</a>, which has a state list and a System, Light and Dark switch beside the phone. Pages open straight from the file system with no network.</p>
   </div>
 
   <section>
@@ -44,8 +44,29 @@ a { color: var(--color-accent); }
     <ul>
       <li><a href="screens.html?state=suggestions">Suggested cards<span class="ref">planner-screen 2 and 3, suggestion-scoring 5, design reference README, BRIEF 6.8, screenshots 48 to 50</span></a><a class="theme" href="screens.html?state=suggestions&amp;theme=light">Light</a><a class="theme" href="screens.html?state=suggestions&amp;theme=dark">Dark</a></li>
       <li><a href="screens.html?state=why-this">Why this?<span class="ref">planner-screen 3, suggestion-scoring 5, design reference README, component sheet section 2, screenshot 51</span></a><a class="theme" href="screens.html?state=why-this&amp;theme=light">Light</a><a class="theme" href="screens.html?state=why-this&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=new-pick">Another: New pick<span class="ref">planner-screen 4 (Another), design reference README (Another), BRIEF 6.8, screenshot 53</span></a><a class="theme" href="screens.html?state=new-pick&amp;theme=light">Light</a><a class="theme" href="screens.html?state=new-pick&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=swap">Swap<span class="ref">planner-screen 4 (Swap), BRIEF 6.8, screenshot 52</span></a><a class="theme" href="screens.html?state=swap&amp;theme=light">Light</a><a class="theme" href="screens.html?state=swap&amp;theme=dark">Dark</a></li>
       <li><a href="screens.html?state=added">One added<span class="ref">planner-screen 4 (Add), BRIEF 6.8, screenshot 54</span></a><a class="theme" href="screens.html?state=added&amp;theme=light">Light</a><a class="theme" href="screens.html?state=added&amp;theme=dark">Dark</a></li>
       <li><a href="screens.html?state=add-all">After Add all<span class="ref">planner-screen 4 (Add all), BRIEF 6.8, screenshot 58</span></a><a class="theme" href="screens.html?state=add-all&amp;theme=light">Light</a><a class="theme" href="screens.html?state=add-all&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=pool-running-out">Pool running out<span class="ref">planner-screen 3 (Empty pool) and 7, BRIEF 6.8, screenshots 63 and 64</span></a><a class="theme" href="screens.html?state=pool-running-out&amp;theme=light">Light</a><a class="theme" href="screens.html?state=pool-running-out&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=pool-empty">Empty pool<span class="ref">planner-screen 3 (Empty pool), BRIEF 6.8, screenshot 65</span></a><a class="theme" href="screens.html?state=pool-empty&amp;theme=light">Light</a><a class="theme" href="screens.html?state=pool-empty&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>First run</h2>
+    <ul>
+      <li><a href="screens.html?state=first-run">No plan yet<span class="ref">planner-screen 6, BRIEF 6.8, screenshot 60</span></a><a class="theme" href="screens.html?state=first-run&amp;theme=light">Light</a><a class="theme" href="screens.html?state=first-run&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=first-picks">First picks<span class="ref">planner-screen 7, suggestion-scoring 5 (fresh reason), BRIEF 6.8, screenshot 61</span></a><a class="theme" href="screens.html?state=first-picks&amp;theme=light">Light</a><a class="theme" href="screens.html?state=first-picks&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>Plan lifecycle</h2>
+    <ul>
+      <li><a href="screens.html?state=finished">Finished plan banner<span class="ref">plan-lifecycle 4, BRIEF 6.8, wireframe plan-lifecycle, screenshot 72</span></a><a class="theme" href="screens.html?state=finished&amp;theme=light">Light</a><a class="theme" href="screens.html?state=finished&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=plan-menu">Plan menu<span class="ref">planner-screen 2, BRIEF 6.8 item 1, wireframe plan-lifecycle, screenshot 70</span></a><a class="theme" href="screens.html?state=plan-menu&amp;theme=light">Light</a><a class="theme" href="screens.html?state=plan-menu&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=new-plan">New plan<span class="ref">plan-lifecycle 5, planner-screen 6, BRIEF 6.8, wireframe plan-lifecycle, screenshot 71</span></a><a class="theme" href="screens.html?state=new-plan&amp;theme=light">Light</a><a class="theme" href="screens.html?state=new-plan&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=past-plans">Past plans<span class="ref">plan-lifecycle 6, BRIEF 6.8, wireframe plan-lifecycle, screenshot 73</span></a><a class="theme" href="screens.html?state=past-plans&amp;theme=light">Light</a><a class="theme" href="screens.html?state=past-plans&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=past-plan">A past plan<span class="ref">plan-lifecycle 6, BRIEF 6.8, wireframe plan-lifecycle, screenshot 74</span></a><a class="theme" href="screens.html?state=past-plan&amp;theme=light">Light</a><a class="theme" href="screens.html?state=past-plan&amp;theme=dark">Dark</a></li>
     </ul>
   </section>
 </main>

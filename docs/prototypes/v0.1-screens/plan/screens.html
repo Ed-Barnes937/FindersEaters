@@ -212,6 +212,7 @@ p { margin: 0; }
 /* Pool running out: an inline note under the cards */
 .pool-note { display: flex; gap: var(--space-2); align-items: flex-start; font: var(--type-body-sm); color: var(--color-text-muted); }
 .pool-note svg { width: 20px; height: 20px; color: var(--color-info-text); }
+.pool-note .link-btn { margin-left: calc(-1 * var(--space-2)); }
 
 /* Banners (finished plan, past plan) */
 .banner { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border-radius: var(--radius-md); font: var(--type-body-sm); }
@@ -268,6 +269,42 @@ p { margin: 0; }
 .for .track i { left: 50%; background: var(--color-reason-positive); }
 .against .track i { right: 50%; background: var(--color-reason-negative); }
 
+/* Fresh reason (zero contribution, "A first pick: nothing to match yet"): a neutral marker, not a plus */
+.reasons .zero { color: var(--color-text-muted); font-weight: 700; }
+
+/* Swap: the next five for the slot, each with its compact reasons and Add, then Search all recipes */
+.alts li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+.alts li:first-child { padding-top: 0; }
+.alts .what { flex: 1; }
+.alts .btn { flex: none; }
+
+/* Banner extras: the action button and dismiss on the finished banner, the link on the past plan banner */
+.banner .btn { min-height: var(--target-min); padding: 0 var(--space-4); }
+.banner .icon-btn { margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0; color: inherit; }
+.banner .link-btn { margin: calc(-1 * var(--space-3)) 0; padding: 0; color: inherit; }
+.banner strong { font-weight: 700; }
+.banner.mid { align-items: center; }
+
+/* Menu rows: icon and label */
+.menu li svg { color: var(--color-text-muted); }
+
+/* New plan sheet: single-choice date chips, the chosen range, Bring over N */
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip.on { background: var(--color-accent-subtle); border-color: var(--color-accent); color: var(--color-on-accent-subtle); }
+.field { display: flex; flex-direction: column; gap: var(--space-2); }
+.check { display: flex; gap: var(--space-3); align-items: flex-start; min-height: var(--target-min); }
+.check .box { flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: var(--color-accent); color: var(--color-on-accent); }
+.check .box svg { width: 18px; height: 18px; stroke-width: 2.5; }
+.check .txt { display: flex; flex-direction: column; gap: var(--space-1); }
+.check .txt b { font-weight: 700; }
+
+/* Past plans: a back link to Plan, then one row per plan by date range */
+.back { display: inline-flex; align-items: center; gap: 2px; min-height: var(--target-min); margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2) 0 0; border: 0; background: none; color: var(--color-accent); font: var(--type-body); font-weight: 700; }
+.rows { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.rows li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }
+.rows li:first-child { border-top: 0; }
+.rows li > svg { color: var(--color-text-muted); }
+
 /* Control panel (prototype chrome, not part of the design) */
 .panel { width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: var(--space-5); }
 .panel h1 { margin: 0; font: var(--type-title-sheet); }
@@ -294,6 +331,9 @@ p { margin: 0; }
     <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2"/></symbol>
     <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
@@ -346,6 +386,36 @@ p { margin: 0; }
   </section>
 </template>
 
+<!-- The plan with dates (13-19 Oct) used by the ranged and lifecycle states: three dated dinners, two for any day -->
+<template id="t-plan-ranged">
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <ul class="items">
+      <li class="day-h">Mon 13 Oct</li>
+      <div data-t="t-item-pasta" data-v-day="Mon 13 Oct" data-day-on></div>
+      <li class="day-h">Tue 14 Oct</li>
+      <li class="nothing">Nothing yet</li>
+      <li class="day-h">Wed 15 Oct</li>
+      <div data-t="t-item-dal" data-v-day="Wed 15 Oct" data-day-on></div>
+      <li class="day-h">Thu 16 Oct</li>
+      <li class="nothing">Nothing yet</li>
+      <li class="day-h">Fri 17 Oct</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Lemon roast chicken</span><span class="m">1 hr 30 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Lemon roast chicken"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip on">Fri 17 Oct</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">4 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+      <li class="day-h">Sat 18 Oct</li>
+      <li class="nothing">Nothing yet</li>
+      <li class="day-h">Sun 19 Oct</li>
+      <li class="nothing">Nothing yet</li>
+      <li class="day-h">Any day</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Shakshuka</span><span class="m">30 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Shakshuka"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Pasta e ceci</span><span class="m">35 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Pasta e ceci"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+    </ul>
+    <div data-t="t-add"></div>
+  </section>
+</template>
+
+<!-- The finished-plan banner (plan-lifecycle 4), used by the finished and New plan states -->
+<template id="t-finished"><div class="banner banner-info page-banner" role="status"><svg class="i"><use href="#i-info"/></svg><div class="grow"><span>This plan ended on Sun 19 Oct</span><button class="btn btn-secondary auto">Start a new plan</button></div><button class="icon-btn" aria-label="Dismiss"><svg class="i sm"><use href="#i-x"/></svg></button></div></template>
+
 <!-- Suggestion cards. Reasons point at each other (lime), as the variant A verdict describes. -->
 <template id="t-sug-traybake"><article class="sug"><div class="sug-head"><div class="what"><span class="t">Fennel, orange and chicken traybake</span><span class="m">50 min &middot; Easy</span></div></div><ul class="reasons"><li><span class="plus" aria-hidden="true">+</span><span>Uses the rest of the fennel from Fennel and sausage pasta</span></li><li><span class="plus" aria-hidden="true">+</span><span>Easy</span></li></ul><button class="link-btn why">Why this?</button><div class="sug-acts"><button class="btn btn-primary">Add</button><button class="btn btn-secondary">Another</button><button class="btn btn-secondary">Swap</button></div></article></template>
 <template id="t-sug-coriander"><article class="sug"><div class="sug-head"><div class="what"><span class="t">Coriander chicken with lime rice</span><span class="m">35 min &middot; Medium</span></div></div><ul class="reasons"><li><span class="plus" aria-hidden="true">+</span><span>Uses the rest of the lime from Fish tacos</span></li></ul><button class="link-btn why">Why this?</button><div class="sug-acts"><button class="btn btn-primary">Add</button><button class="btn btn-secondary">Another</button><button class="btn btn-secondary">Swap</button></div></article></template>
@@ -378,31 +448,10 @@ p { margin: 0; }
   </div>
 </section>
 
-<section class="screen" data-state="ranged" data-group="Plan" data-name="Plan with dates, empty days" data-ref="planner-screen 2 (grouped by day once any item is dated, then Any day) and 5 (with a date range every day shows, empty ones as a thin Nothing yet row); BRIEF 6.8 item 2; screenshots 56, 62. Range 13-19 Oct; count default 7 days minus 4 dinners = 3." hidden>
-  <div data-t="t-head" data-v-sub="13-19 Oct &middot; 4 recipes &middot; 3 on a day"></div>
-  <section class="sec" aria-label="In the plan">
-    <div class="sec-h"><span class="label">In the plan</span></div>
-    <ul class="items">
-      <li class="day-h">Mon 13 Oct</li>
-      <div data-t="t-item-pasta" data-v-day="Mon 13 Oct" data-day-on></div>
-      <li class="day-h">Tue 14 Oct</li>
-      <li class="nothing">Nothing yet</li>
-      <li class="day-h">Wed 15 Oct</li>
-      <div data-t="t-item-dal" data-v-day="Wed 15 Oct" data-day-on></div>
-      <li class="day-h">Thu 16 Oct</li>
-      <li class="nothing">Nothing yet</li>
-      <li class="day-h">Fri 17 Oct</li>
-      <li class="item"><div class="item-top"><div class="what"><span class="t">Lemon roast chicken</span><span class="m">1 hr 30 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Lemon roast chicken"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip on">Fri 17 Oct</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">4 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
-      <li class="day-h">Sat 18 Oct</li>
-      <li class="nothing">Nothing yet</li>
-      <li class="day-h">Sun 19 Oct</li>
-      <li class="nothing">Nothing yet</li>
-      <li class="day-h">Any day</li>
-      <li class="item"><div class="item-top"><div class="what"><span class="t">Shakshuka</span><span class="m">30 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Shakshuka"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
-    </ul>
-    <div data-t="t-add"></div>
-  </section>
-  <div data-t="t-bar" data-v-count="3"></div>
+<section class="screen" data-state="ranged" data-group="Plan" data-name="Plan with dates, empty days" data-ref="planner-screen 2 (grouped by day once any item is dated, then Any day) and 5 (with a date range every day shows, empty ones as a thin Nothing yet row); BRIEF 6.8 item 2; screenshots 56, 62. Range 13-19 Oct; count default 7 days minus 5 dinners = 2." hidden>
+  <div data-t="t-head" data-v-sub="13-19 Oct &middot; 5 recipes &middot; 3 on a day"></div>
+  <div data-t="t-plan-ranged"></div>
+  <div data-t="t-bar" data-v-count="2"></div>
   <div class="dock"><div data-t="t-nav"></div></div>
 </section>
 
@@ -441,6 +490,42 @@ p { margin: 0; }
   </div>
 </section>
 
+<section class="screen" data-state="new-pick" data-group="Suggestions" data-name="Another: New pick" data-ref="planner-screen 4 (Another: the recipe is skipped, exactly that slot is re-picked and the new card replaces the old one in place with a brief highlight) and 3 (reasons describe the current set); design reference README (Another, replaced in place: accent-subtle fill and New pick for 2 s); BRIEF 6.8; screenshot 53. Another on Coriander chicken with lime rice: Chickpea and spinach curry takes its slot. Fish tacos keeps its slot, but its lime reason no longer has a partner, so its reasons refresh to A favourite and Easy." hidden>
+  <div data-t="t-head" data-v-sub="4 recipes"></div>
+  <div data-t="t-plan-undated"></div>
+  <div data-t="t-bar" data-v-count="3"></div>
+  <section class="sec" aria-label="Suggested">
+    <div data-t="t-suggested-head"></div>
+    <div data-t="t-sug-traybake"></div>
+    <article class="sug new"><div class="sug-head"><div class="what"><span class="t">Chickpea and spinach curry</span><span class="m">35 min &middot; Easy</span></div><span class="new-pick">New pick</span></div><ul class="reasons"><li><span class="plus" aria-hidden="true">+</span><span>Uses the rest of the spinach from Tarka dal</span></li><li><span class="plus" aria-hidden="true">+</span><span>Easy</span></li></ul><button class="link-btn why">Why this?</button><div class="sug-acts"><button class="btn btn-primary">Add</button><button class="btn btn-secondary">Another</button><button class="btn btn-secondary">Swap</button></div></article>
+    <article class="sug"><div class="sug-head"><div class="what"><span class="t">Fish tacos</span><span class="m">25 min &middot; Easy &middot; Favourite</span></div></div><ul class="reasons"><li><span class="plus" aria-hidden="true">+</span><span>A favourite</span></li><li><span class="plus" aria-hidden="true">+</span><span>Easy</span></li></ul><button class="link-btn why">Why this?</button><div class="sug-acts"><button class="btn btn-primary">Add</button><button class="btn btn-secondary">Another</button><button class="btn btn-secondary">Swap</button></div></article>
+  </section>
+  <div class="dock">
+    <div class="foot"><button class="btn btn-secondary auto">Clear</button><button class="btn btn-primary">Add all 3</button></div>
+    <div data-t="t-nav"></div>
+  </div>
+</section>
+
+<section class="screen fixed" data-state="swap" data-group="Suggestions" data-name="Swap" data-ref="planner-screen 4 (Swap: a sheet Instead of X lists the next five candidates for that slot, each with its compact reasons, and a Search all recipes row that opens Recipes in pick mode; choosing one adds it straight to the plan and skips X); BRIEF 6.8; screenshot 52. Swap on the Fish tacos card; the reasons score against the plan plus the other two pending suggestions. Search all recipes is a solid button: a dashed edge only means a suggestion." hidden>
+  <div data-t="t-head" data-v-sub="4 recipes"></div>
+  <div data-t="t-plan-undated"></div>
+  <div data-t="t-bar" data-v-count="3"></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Instead of Fish tacos">
+    <div class="sheet-top"><div class="handle"></div><div class="sheet-head"><h2>Instead of Fish tacos</h2><button class="link-btn">Close</button></div><p class="small muted">Choosing one adds it straight to the plan.</p></div>
+    <div class="sheet-body">
+      <ul class="alts">
+        <li><div class="what"><span class="t">Chickpea and spinach curry</span><span class="m">Uses the rest of the spinach from Tarka dal &middot; A favourite</span></div><button class="btn btn-primary auto" aria-label="Add Chickpea and spinach curry">Add</button></li>
+        <li><div class="what"><span class="t">Creamy mushroom and leek pasta</span><span class="m">Shares cr&egrave;me fra&icirc;che and penne with Fennel and sausage pasta &middot; Easy</span></div><button class="btn btn-primary auto" aria-label="Add Creamy mushroom and leek pasta">Add</button></li>
+        <li><div class="what"><span class="t">Prawn pad thai</span><span class="m">Shares lime and coriander with Coriander chicken with lime rice</span></div><button class="btn btn-primary auto" aria-label="Add Prawn pad thai">Add</button></li>
+        <li><div class="what"><span class="t">Thai green curry</span><span class="m">Uses the rest of the chicken thighs from Fennel, orange and chicken traybake</span></div><button class="btn btn-primary auto" aria-label="Add Thai green curry">Add</button></li>
+        <li><div class="what"><span class="t">Sweet potato and black bean chilli</span><span class="m">Different from the rest of the plan</span></div><button class="btn btn-primary auto" aria-label="Add Sweet potato and black bean chilli">Add</button></li>
+      </ul>
+      <button class="btn btn-secondary"><svg class="i"><use href="#i-search"/></svg>Search all recipes</button>
+    </div>
+  </div>
+</section>
+
 <section class="screen" data-state="added" data-group="Suggestions" data-name="One added" data-ref="planner-screen 4 (Add: the suggestion becomes a plan item with default servings, no date, appended; toast with Undo; other cards keep their recipe); BRIEF 6.8; screenshot 54. Count default now 5 minus 3 dinners = 2." hidden>
   <div data-t="t-head" data-v-sub="5 recipes"></div>
   <section class="sec" aria-label="In the plan">
@@ -473,6 +558,149 @@ p { margin: 0; }
     <div class="toast" role="status"><span>Added 3 to the plan</span><button class="link-btn">Undo</button></div>
     <div data-t="t-nav"></div>
   </div>
+</section>
+
+<section class="screen" data-state="pool-running-out" data-group="Suggestions" data-name="Pool running out" data-ref="planner-screen 3 (Empty pool: when the pool gives fewer than asked, a toast and an inline note say Only 3 dinners left to suggest) and 7 (tiny library); BRIEF 6.8; screenshots 63, 64. Asked for 5 more dinners; the pool had 3." hidden>
+  <div data-t="t-head" data-v-sub="4 recipes"></div>
+  <div data-t="t-plan-undated"></div>
+  <div data-t="t-bar" data-v-count="5"></div>
+  <section class="sec" aria-label="Suggested">
+    <div data-t="t-suggested-head"></div>
+    <div data-t="t-sug-traybake"></div>
+    <div data-t="t-sug-coriander"></div>
+    <div data-t="t-sug-tacos"></div>
+    <p class="pool-note"><svg class="i"><use href="#i-info"/></svg><span>Only 3 dinners left to suggest</span></p>
+  </section>
+  <div class="dock">
+    <div class="toast" role="status"><span>Only 3 dinners left to suggest</span></div>
+    <div class="foot"><button class="btn btn-secondary auto">Clear</button><button class="btn btn-primary">Add all 3</button></div>
+    <div data-t="t-nav"></div>
+  </div>
+</section>
+
+<section class="screen" data-state="pool-empty" data-group="Suggestions" data-name="Empty pool" data-ref="planner-screen 3 (Empty pool: No dinners left to suggest, with a link to Recipes to loosen filters or import); BRIEF 6.8; screenshot 65. After Add all, Suggest found no dinners left: a toast and an inline note, no Suggested cards, no footer. Count default 1." hidden>
+  <div data-t="t-head" data-v-sub="7 recipes"></div>
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <ul class="items"><div data-t="t-item-pasta"></div><div data-t="t-item-dal"></div><div data-t="t-item-crumble"></div><div data-t="t-item-buns"></div><div data-t="t-item-traybake"></div><div data-t="t-item-coriander"></div><div data-t="t-item-tacos"></div></ul>
+    <div data-t="t-add"></div>
+  </section>
+  <div data-t="t-bar" data-v-count="1"></div>
+  <section class="sec" aria-label="Suggested">
+    <div class="pool-note"><svg class="i"><use href="#i-info"/></svg><div><p>No dinners left to suggest</p><button class="link-btn">Go to Recipes</button></div></div>
+  </section>
+  <div class="dock">
+    <div class="toast" role="status"><span>No dinners left to suggest</span></div>
+    <div data-t="t-nav"></div>
+  </div>
+</section>
+
+<!-- ============ First run ============ -->
+<section class="screen" data-state="first-run" data-group="First run" data-name="No plan yet" data-ref="planner-screen 6 (no plan yet: the suggest bar and + Add recipes over an empty plan; the first add or suggestion creates the plan with no range); BRIEF 6.8; screenshot 60. Copy from the behaviour prototype. Count default 5 minus 0 dinners = 5. No range and no recipes, so the header has no line under Plan." hidden>
+  <div data-t="t-head"></div>
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <p class="muted">Nothing in the plan yet. Add a recipe you already want, or ask for suggestions.</p>
+    <div data-t="t-add"></div>
+  </section>
+  <div data-t="t-bar" data-v-count="5"></div>
+  <div class="dock"><div data-t="t-nav"></div></div>
+</section>
+
+<section class="screen" data-state="first-picks" data-group="First run" data-name="First picks" data-ref="planner-screen 7 (no anchors: the first card says A first pick: nothing to match yet only when nothing positive applies; once two suggestions are on screen they usually explain each other); suggestion-scoring 5 (fresh reason, zero contribution, shown with a neutral marker instead of a plus); BRIEF 6.8; screenshot 61. Asked for 3 dinners with nothing in the plan." hidden>
+  <div data-t="t-head"></div>
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <p class="muted">Nothing in the plan yet. Add a recipe you already want, or ask for suggestions.</p>
+    <div data-t="t-add"></div>
+  </section>
+  <div data-t="t-bar" data-v-count="3"></div>
+  <section class="sec" aria-label="Suggested">
+    <div data-t="t-suggested-head"></div>
+    <article class="sug"><div class="sug-head"><div class="what"><span class="t">Thai green curry</span><span class="m">35 min &middot; Medium</span></div></div><ul class="reasons"><li><span class="zero" aria-hidden="true">&middot;</span><span>A first pick: nothing to match yet</span></li></ul><button class="link-btn why">Why this?</button><div class="sug-acts"><button class="btn btn-primary">Add</button><button class="btn btn-secondary">Another</button><button class="btn btn-secondary">Swap</button></div></article>
+    <div data-t="t-sug-tacos"></div>
+    <div data-t="t-sug-coriander"></div>
+  </section>
+  <div class="dock">
+    <div class="foot"><button class="btn btn-secondary auto">Clear</button><button class="btn btn-primary">Add all 3</button></div>
+    <div data-t="t-nav"></div>
+  </div>
+</section>
+
+<!-- ============ Plan lifecycle ============ -->
+<section class="screen" data-state="finished" data-group="Plan lifecycle" data-name="Finished plan banner" data-ref="plan-lifecycle 4 (finished: the plan has a range and today is after ends_on; one banner This plan ended on Sun 19 Oct. Start a new plan, dismissible per plan; no automatic new plan); BRIEF 6.8 Plan lifecycle; wireframe plan-lifecycle; screenshot 72. Today is Mon 20 Oct. The plan is still current, so the suggest bar stays." hidden>
+  <div data-t="t-head" data-v-sub="13-19 Oct &middot; 5 recipes &middot; 3 on a day"></div>
+  <div data-t="t-finished"></div>
+  <div data-t="t-plan-ranged"></div>
+  <div data-t="t-bar" data-v-count="2"></div>
+  <div class="dock"><div data-t="t-nav"></div></div>
+</section>
+
+<section class="screen" data-state="plan-menu" data-group="Plan lifecycle" data-name="Plan menu" data-ref="planner-screen 2 item 1 (a menu holds New plan and past plans); BRIEF 6.8 item 1; wireframe plan-lifecycle; screenshot 70." hidden>
+  <div class="top"><div class="plan-head"><div><h1>Plan</h1><div class="sub">13-19 Oct &middot; 5 recipes &middot; 3 on a day</div></div><div class="top-actions"><button class="icon-btn" aria-label="Plan menu" aria-haspopup="menu" aria-expanded="true"><svg class="i"><use href="#i-more"/></svg></button>
+    <ul class="menu" role="menu" aria-label="Plan"><li role="menuitem"><svg class="i sm"><use href="#i-plus"/></svg>New plan</li><li role="menuitem"><svg class="i sm"><use href="#i-history"/></svg>Past plans</li></ul>
+  </div></div></div>
+  <div data-t="t-plan-ranged"></div>
+  <div data-t="t-bar" data-v-count="2"></div>
+  <div class="dock"><div data-t="t-nav"></div></div>
+</section>
+
+<section class="screen fixed" data-state="new-plan" data-group="Plan lifecycle" data-name="New plan" data-ref="plan-lifecycle 5 (date chips; Bring over N recipes not cooked yet, ticked by default, shown when N is above 0; not cooked yet means undated or dated today or later; moved items carry their ticks as Bought for last plan) and planner-screen 6 (This week Mon-Sun, Next 7 days, Pick dates, No dates); BRIEF 6.8 Plan lifecycle; wireframe plan-lifecycle; screenshot 71. Opened from the finished banner on Mon 20 Oct: the three dated dinners are past and stay as history, the two Any day recipes come over. The two lines under Bring over and the button are the wireframe's copy." hidden>
+  <div data-t="t-head" data-v-sub="13-19 Oct &middot; 5 recipes &middot; 3 on a day"></div>
+  <div data-t="t-finished"></div>
+  <div data-t="t-plan-ranged"></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="New plan">
+    <div class="sheet-top"><div class="handle"></div><div class="sheet-head"><h2>New plan</h2><button class="link-btn">Close</button></div></div>
+    <div class="sheet-body">
+      <div class="field" role="group" aria-label="Dates">
+        <span class="label">Dates</span>
+        <div class="chips"><button class="chip on" aria-pressed="true">This week</button><button class="chip" aria-pressed="false">Next 7 days</button><button class="chip" aria-pressed="false">Pick dates</button><button class="chip" aria-pressed="false">No dates</button></div>
+        <span class="days-range">Mon 20 - Sun 26 Oct</span>
+      </div>
+      <div class="check"><span class="box" role="checkbox" aria-checked="true" aria-labelledby="bring-n" tabindex="0"><svg class="i"><use href="#i-check"/></svg></span><span class="txt"><b id="bring-n">Bring over 2 recipes not cooked yet</b><span class="small muted">Shakshuka (Any day), Pasta e ceci (Any day). Their ticks come too, as &ldquo;Bought for last plan&rdquo;.</span></span></div>
+      <p class="small muted">Ticks on the shopping list start fresh.</p>
+    </div>
+    <div class="sheet-foot"><button class="btn btn-primary">Start new plan</button></div>
+  </div>
+</section>
+
+<section class="screen" data-state="past-plans" data-group="Plan lifecycle" data-name="Past plans" data-ref="plan-lifecycle 6 (past plans open from the Plan header menu); BRIEF 6.8 Plan lifecycle (a list by date range); wireframe plan-lifecycle; screenshot 73. Newest first; the current plan (13-19 Oct) is not listed." hidden>
+  <div class="top"><button class="back"><svg class="i"><use href="#i-back"/></svg>Plan</button><h1>Past plans</h1></div>
+  <section class="sec" aria-label="Past plans">
+    <ul class="rows">
+      <li><div class="what"><span class="t">6-12 Oct</span><span class="m">6 recipes</span></div><svg class="i"><use href="#i-next"/></svg></li>
+      <li><div class="what"><span class="t">29 Sept - 5 Oct</span><span class="m">5 recipes</span></div><svg class="i"><use href="#i-next"/></svg></li>
+      <li><div class="what"><span class="t">No dates &middot; started 24 Sept</span><span class="m">4 recipes</span></div><svg class="i"><use href="#i-next"/></svg></li>
+      <li><div class="what"><span class="t">15-21 Sept</span><span class="m">7 recipes</span></div><svg class="i"><use href="#i-next"/></svg></li>
+    </ul>
+  </section>
+  <div class="dock"><div data-t="t-nav"></div></div>
+</section>
+
+<section class="screen" data-state="past-plan" data-group="Plan lifecycle" data-name="A past plan" data-ref="plan-lifecycle 6 (past plans open in the same Plan screen with a banner Past plan, Go to current plan; they stay editable, re-dating or removing items corrects cooking history, but show no suggest bar); BRIEF 6.8 Plan lifecycle; wireframe plan-lifecycle (no suggest bar, no + Add recipes); screenshot 74. Day chips, servings and remove stay live. Every day of the range shows, as on the current plan." hidden>
+  <div data-t="t-head" data-v-sub="6-12 Oct &middot; 6 recipes &middot; 6 on a day"></div>
+  <div class="banner banner-info page-banner mid" role="status"><svg class="i"><use href="#i-info"/></svg><span class="grow"><strong>Past plan</strong></span><button class="link-btn">Go to current plan</button></div>
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <ul class="items">
+      <li class="day-h">Mon 6 Oct</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Thai green curry</span><span class="m">35 min &middot; Medium</span></div><button class="icon-btn rm" aria-label="Remove Thai green curry"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip on">Mon 6 Oct</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+      <li class="day-h">Tue 7 Oct</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Penne arrabbiata</span><span class="m">20 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Penne arrabbiata"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip on">Tue 7 Oct</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+      <li class="day-h">Wed 8 Oct</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Fish tacos</span><span class="m">25 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Fish tacos"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip on">Wed 8 Oct</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+      <li class="day-h">Thu 9 Oct</li>
+      <li class="nothing">Nothing yet</li>
+      <li class="day-h">Fri 10 Oct</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Cottage pie</span><span class="m">1 hr 30 min &middot; Medium</span></div><button class="icon-btn rm" aria-label="Remove Cottage pie"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip on">Fri 10 Oct</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">4 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+      <li class="day-h">Sat 11 Oct</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Egg fried rice</span><span class="m">15 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Egg fried rice"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip on">Sat 11 Oct</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+      <li class="day-h">Sun 12 Oct</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Lemon roast chicken</span><span class="m">1 hr 30 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Lemon roast chicken"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip on">Sun 12 Oct</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">4 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+    </ul>
+  </section>
+  <div class="dock"><div data-t="t-nav"></div></div>
 </section>
 
 </main>
