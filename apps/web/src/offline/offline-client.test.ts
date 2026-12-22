@@ -18,8 +18,16 @@ beforeEach(() => {
   indexedDB = new IDBFactory()
 })
 
-/** The app as main.tsx wires it: restore, then persist every change. */
-async function app(name: string, probe?: (vars: unknown) => Promise<unknown>) {
+/**
+ * The app as main.tsx wires it: restore, persist every change, resume the
+ * restored queue, and confirm who is signed in (`as`; null leaves it unknown,
+ * as when the app opens offline).
+ */
+async function app(
+  name: string,
+  probe?: (vars: unknown) => Promise<unknown>,
+  { as = 'ann' }: { as?: string | null } = {},
+) {
   const client = createOfflineClient({
     dbName: name,
     retryDelay: () => 1, // a tiny backoff so the retry test is quick
@@ -32,11 +40,55 @@ async function app(name: string, probe?: (vars: unknown) => Promise<unknown>) {
         }),
     },
   })
-  const [stopPersisting, restored] = persistQueryClient({ ...client, maxAge: PERSIST_MAX_AGE_MS })
+  const [stopPersisting, restored] = persistQueryClient({
+    queryClient: client.queryClient,
+    ...client.persistOptions,
+  })
   client.queryClient.mount() // what QueryClientProvider does: resume on reconnect
   await restored // the subscription starts once the restore settles
+  void client.queryClient.resumePausedMutations()
+  if (as !== null) await client.signedInAs(as)
   return { ...client, stopPersisting }
 }
+
+function queue(client: { queryClient: import('@tanstack/react-query').QueryClient }, vars: object) {
+  const { queryClient } = client
+  void queryClient
+    .getMutationCache()
+    .build(queryClient, { mutationKey: KEY })
+    .execute(vars)
+    .catch(() => undefined)
+}
+
+const unauthorized = () => Promise.reject(Object.assign(new Error('Unauthorized'), { status: 401 }))
+
+async function persistedQueue(persister: { restoreClient: () => Promise<unknown> }) {
+  const restored = (await persister.restoreClient()) as
+    | { clientState: { mutations: { state: { variables: unknown } }[] } }
+    | undefined
+  return restored?.clientState.mutations.map((m) => m.state.variables) ?? []
+}
+
+describe('the session ends while changes are queued (auth.md section 6)', () => {
+  it('pauses on UNAUTHORIZED instead of failing: the changes stay queued and the app is told once', async () => {
+    const events: unknown[] = []
+    const ann = await app('u1', unauthorized)
+    ann.subscribe((e) => events.push(e))
+
+    queue(ann, { n: 1 })
+    queue(ann, { n: 2 })
+
+    await vi.waitFor(() => expect(events).toEqual([{ type: 'unauthorized' }]))
+    await vi.waitFor(async () =>
+      expect(await persistedQueue(ann.persister)).toEqual([{ n: 1 }, { n: 2 }]),
+    )
+    expect(ann.queryClient.getMutationCache().getAll().map((m) => m.state.status)).toEqual([
+      'pending',
+      'pending',
+    ])
+    expect(events).toEqual([{ type: 'unauthorized' }])
+  })
+})
 
 describe('offline mutation queue', () => {
   it('pauses a mutation while offline and sends it on reconnect', async () => {
@@ -67,12 +119,17 @@ describe('offline mutation queue', () => {
     first.stopPersisting() // the page goes away
     first.queryClient.clear()
 
-    const second = await app('b')
+    // The reload happens offline.
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      await app('b')
+    } finally {
+      onLine.mockRestore()
+    }
     expect(sent).toEqual([])
     onlineManager.setOnline(true)
-    await second.queryClient.resumePausedMutations()
 
-    expect(sent).toEqual([{ n: 2 }])
+    await vi.waitFor(() => expect(sent).toEqual([{ n: 2 }]))
   })
 })
 
