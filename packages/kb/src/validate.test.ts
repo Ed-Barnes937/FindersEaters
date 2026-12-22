@@ -35,7 +35,7 @@ describe('validateArtifact', () => {
       { ingredient: onion, flag: 'seasoning', value: true, source: 'own' },
       { ingredient: onion, flag: 'seasoning', value: false, source: 'own' },
     ]
-    expect(validateArtifact(a).join('\n')).toMatch(/seasoning.*onion.*more than once/i)
+    expect(validateArtifact(a).join('\n')).toMatch(/seasoning.*more than once.*onion/i)
   })
 
   it('fails on a scaling flag that is not whole_only or seasoning', () => {
