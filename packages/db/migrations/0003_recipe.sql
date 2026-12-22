@@ -26,9 +26,9 @@ CREATE TABLE "recipe" (
 	"ran_at" timestamp with time zone,
 	"title" text,
 	"title_sort" text,
-	"total_minutes" integer,
+	"total_minutes" numeric,
 	"yield_kind" "yield_kind",
-	"servings" integer,
+	"servings" numeric,
 	"unit_system" text,
 	"needs_review" boolean DEFAULT false NOT NULL
 );
@@ -43,7 +43,8 @@ CREATE TABLE "recipe_capture" (
 	"http_status" integer,
 	"html" "bytea",
 	"extractor_version" text NOT NULL,
-	"report" jsonb NOT NULL
+	"report" jsonb NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "recipe_line" (

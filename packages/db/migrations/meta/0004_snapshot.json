@@ -1,6 +1,6 @@
 {
-  "id": "d6385819-b13c-45cb-8a6a-d49a308c2c28",
-  "prevId": "4c56f4c0-c5a6-4143-b5bf-4d447c8fcf45",
+  "id": "c78aff92-aa3d-4e8d-9e74-8a1855450bdf",
+  "prevId": "9c650059-71d3-42de-8c81-d3548925aa0a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1484,7 +1484,7 @@
         },
         "total_minutes": {
           "name": "total_minutes",
-          "type": "integer",
+          "type": "numeric",
           "primaryKey": false,
           "notNull": false
         },
@@ -1497,7 +1497,7 @@
         },
         "servings": {
           "name": "servings",
-          "type": "integer",
+          "type": "numeric",
           "primaryKey": false,
           "notNull": false
         },
@@ -1637,6 +1637,13 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},

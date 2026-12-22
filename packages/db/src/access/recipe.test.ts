@@ -233,6 +233,17 @@ describe('insertRecipeCapture', () => {
     expect(await insertRecipeCapture(db, h.id, capture(r.id))).toEqual({ status: 'replay' })
   })
 
+  dbTest('stamps created_at on the capture', async ({ db }) => {
+    const h = await createHousehold(db)
+    const r = await createRecipe(db, h.id)
+
+    await insertRecipeCapture(db, h.id, capture(r.id))
+
+    const stored = await getRecipeCapture(db, h.id, r.id)
+    expect(stored?.createdAt).toBeInstanceOf(Date)
+    expect(Math.abs(Date.now() - stored!.createdAt.getTime())).toBeLessThan(60_000)
+  })
+
   dbTest('refuses a soft-deleted recipe', async ({ db }) => {
     const h = await createHousehold(db)
     const r = await createRecipe(db, h.id)
@@ -274,6 +285,22 @@ describe('writeRecipeOutput', () => {
       [0, 0, 'quantified'],
       [1, 0, 'quantified'],
     ])
+  })
+
+  dbTest('round-trips decimal servings and minutes as numbers', async ({ db }) => {
+    const h = await createHousehold(db)
+    const r = await createRecipe(db, h.id)
+
+    await writeRecipeOutput(db, h.id, r.id, 1, {
+      output: outputWith(1),
+      facts: { ...facts, servings: 4.5, totalMinutes: 90.5 },
+      ranAt,
+    })
+
+    const row = await getRecipe(db, h.id, r.id)
+    expect(row?.servings).toBe(4.5)
+    expect(row?.totalMinutes).toBe(90.5)
+    expect((await listRecipes(db, h.id))[0]).toMatchObject({ servings: 4.5, totalMinutes: 90.5 })
   })
 
   dbTest('a stale revision loses and writes nothing', async ({ db }) => {

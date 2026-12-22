@@ -11,6 +11,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -71,9 +72,12 @@ export const recipe = pgTable(
     title: text('title'),
     /** Lowercased effective title without a leading article. */
     titleSort: text('title_sort'),
-    totalMinutes: integer('total_minutes'),
+    // `numeric` columns, mapped to JS numbers (`mode: 'number'`): drizzle
+    // would otherwise hand back strings. A range is reduced to one number
+    // upstream, so there is no low/high pair.
+    totalMinutes: numeric('total_minutes', { mode: 'number' }),
     yieldKind: yieldKindEnum('yield_kind'),
-    servings: integer('servings'),
+    servings: numeric('servings', { mode: 'number' }),
     unitSystem: text('unit_system'),
     needsReview: boolean('needs_review').notNull().default(false),
   },
@@ -98,6 +102,7 @@ export const recipeCapture = pgTable('recipe_capture', {
   html: bytea('html'),
   extractorVersion: text('extractor_version').notNull(),
   report: jsonb('report').notNull(),
+  createdAt: createdAt(),
 })
 
 /** Effective tags, one row per value (section 4.3). Derived. */
