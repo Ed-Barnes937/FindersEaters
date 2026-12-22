@@ -36,8 +36,7 @@ describe('readConfig', () => {
     const local = { ...valid, BETTER_AUTH_URL: 'http://localhost:4173' }
 
     expect(
-      readConfig({ ...local, TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: '100' }).auth
-        .signInLimitPerMinute,
+      readConfig({ ...local, TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: '100' }).auth.signInLimitPerMinute,
     ).toBe(100)
     expect(() => readConfig({ ...valid, TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: '100' })).toThrow(
       'TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE is for local test servers only (BETTER_AUTH_URL on localhost)',
