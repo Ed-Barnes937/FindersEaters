@@ -2,6 +2,7 @@
 // (docs/spec/query-model.md, "How the plain filter UI compiles to it").
 import { fieldOf, isLeaf } from './registry.ts'
 import { normalise } from './normalise.ts'
+import { querySchema } from './schema.ts'
 import type { Leaf, Node, Query } from './types.ts'
 
 export type FlatTerm = { negated: boolean; leaf: Leaf }
@@ -27,6 +28,7 @@ export function toFlatForm(query: Query): FlatForm | null {
   return { terms }
 }
 
+/** Builds the query, throwing when a leaf is not one the text form could have produced. */
 export function fromFlatForm(flat: FlatForm): Query {
   const children: Node[] = flat.terms.map(({ negated, leaf }) =>
     negated ? { kind: 'not', child: leaf } : leaf,
@@ -34,7 +36,7 @@ export function fromFlatForm(flat: FlatForm): Query {
   const [only] = children
   const root: Node | null =
     children.length === 0 ? null : children.length === 1 && only ? only : { kind: 'and', children }
-  return normalise({ v: 1, root })
+  return querySchema.parse(normalise({ v: 1, root }))
 }
 
 /** The plain-English chip label for one flat-form term. */

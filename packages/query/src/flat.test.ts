@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chipLabel, fromFlatForm, parse, print, toFlatForm } from './index.ts'
-import type { FlatForm, Query } from './index.ts'
+import type { FlatForm, Leaf, Query } from './index.ts'
 
 const query = (text: string): Query => {
   const { tree, errors } = parse(text)
@@ -96,7 +96,26 @@ describe('chipLabel', () => {
     expect(label('ing:sweet-potatoes')).toEqual(['With sweet potatoes'])
     expect(label('-cuisine:middle_eastern')).toEqual(['Not Middle Eastern'])
     expect(label('time:<=1h')).toEqual(['Up to 1 hour'])
-    expect(label('cuisine:unknown')).toEqual(['Cuisine unknown'])
+    expect(label('cuisine:unknown')).toEqual(['Cuisine not set'])
+    expect(label('-cuisine:unknown')).toEqual(['Cuisine set'])
+    expect(label('time:unknown')).toEqual(['Time not set'])
     expect(label('tag:"from gran"')).toEqual(['Tagged from gran'])
+  })
+})
+
+describe('fromFlatForm validation', () => {
+  const term = (leaf: Leaf): FlatForm => ({ terms: [{ negated: false, leaf }] })
+
+  it('rejects a dimension value that is not in the taxonomy', () => {
+    expect(() => fromFlatForm(term({ kind: 'in', field: 'cuisine', values: ['foo'] }))).toThrow()
+  })
+
+  it('rejects an empty value list', () => {
+    expect(() => fromFlatForm(term({ kind: 'in', field: 'tag', values: [] }))).toThrow()
+  })
+
+  it('still builds the tree the text form would from valid leaves', () => {
+    const leaf: Leaf = { kind: 'in', field: 'cuisine', values: ['italian'] }
+    expect(fromFlatForm(term(leaf))).toEqual(query('cuisine:italian'))
   })
 })
