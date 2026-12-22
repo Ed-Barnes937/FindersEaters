@@ -66,7 +66,8 @@ export function wordsByRule(
 
   // The clauses after the first comma, and every bracketed aside.
   const { clauses, brackets } = tailOf(normalised.text)
-  notes.push(...brackets)
+  // A bracketed pack size the measure used is the size, not a note.
+  notes.push(...brackets.filter(([start]) => start !== reading.aside?.[0]))
   for (const clause of clauses) {
     if (rules.noteStarts.includes(lower(clause[0]))) {
       notes.push([clause[0]!.start, clause.at(-1)!.end])

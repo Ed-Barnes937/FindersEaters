@@ -47,7 +47,14 @@ describe('canonical measure from unit facts', () => {
     ['a teaspoon', '1½ tsp ground cumin', millilitres(7.5)],
     ['a count of packs, through the stated pack size', '2 x 400g cans chickpeas', grams(800)],
     ['a pack size with no count', '400g can black beans', grams(400)],
+    ['a bracketed pack size', '1 tin (400g) butter beans', grams(400)],
     ['a two-measure expression in one dimension', '1 cup + 2 tbsp milk', millilitres(280)],
+    // UK cup 250 ml, tablespoon 15 ml: the least is 500 - 60, the most 750 - 30.
+    [
+      'a minus expression of two ranges',
+      '2-3 cups minus 2-4 tbsp flour',
+      millilitres(440, 720),
+    ],
   ])('converts %s', async (_name, line, canonical) => {
     expect((await runOn(line)).part.canonical).toEqual({ source: 'derived', value: canonical })
   })
@@ -73,6 +80,8 @@ describe('canonical measure from unit facts', () => {
     ['a count-like unit', 'a pinch of saffron'],
     ['an unquantified line', 'salt, to taste'],
     ['two measures across dimensions', '1 cup plus 50g sugar'],
+    // Tap water is not an ingredient: stage 7 and the plausibility check skip it.
+    ['a not-an-ingredient line', '6 l water'],
   ])('leaves %s unknown, with no flag', async (_name, line) => {
     const { output, part } = await runOn(line)
     expect(part.canonical).toEqual({ source: null, value: null })

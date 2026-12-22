@@ -27,6 +27,8 @@ export interface Extracted {
 export interface Reading extends Extracted {
   lead: number
   end: number
+  /** A bracketed aside read as the pack size ("(400g)"), as a range of the normalised line. */
+  aside: [number, number] | null
 }
 
 /**
@@ -42,11 +44,12 @@ export function measureByRule(
   rules: ExtractRules,
 ): Reading | null {
   const tokens = headTokens(normalised.text)
-  const span = (from: number, to: number): { text: string; span: TextSpan } => {
-    const start = normalised.offsets[tokens[from]!.start]![0]
-    const end = normalised.offsets[tokens[to - 1]!.end - 1]![1]
+  const spanOf = (first: Token, last: Token): { text: string; span: TextSpan } => {
+    const start = normalised.offsets[first.start]![0]
+    const end = normalised.offsets[last.end - 1]![1]
     return { text: original.slice(start, end), span: [start, end] }
   }
+  const span = (from: number, to: number) => spanOf(tokens[from]!, tokens[to - 1]!)
   const measureOf = (amount: AmountAt, unit: UnitAt | null): Measure => ({
     ...span(amount.start, unit?.end ?? amount.end),
     min: amount.min,
@@ -80,9 +83,13 @@ export function measureByRule(
     const unit = unitAt(tokens, measure.unit.end, rules)
     return unit?.kind === 'pack' ? { measure: measureOf(measure.amount, measure.unit), unit } : null
   }
-  const settled = (result: Extracted, end: number): Reading | null =>
+  const settled = (
+    result: Extracted,
+    end: number,
+    aside: Reading['aside'] = null,
+  ): Reading | null =>
     // A number the reading did not use means a shape the rules do not know.
-    tokens.slice(end).some((t) => isNumber(t)) ? null : { ...result, lead: start, end }
+    tokens.slice(end).some((t) => isNumber(t)) ? null : { ...result, lead: start, end, aside }
 
   const start = tokens.findIndex(
     (t, i) =>
@@ -92,7 +99,7 @@ export function measureByRule(
   )
   if (start < 0) {
     const none = noAmount(tokens, normalised.text, rules, span)
-    return none && { ...none.extracted, lead: 0, end: none.end }
+    return none && { ...none.extracted, lead: 0, end: none.end, aside: null }
   }
 
   // A pack size with no count: "400g can".
@@ -128,6 +135,12 @@ export function measureByRule(
   next = unit.end
   const quantity = quantityOf(amount)
 
+  // A pack size in brackets right after a pack unit: "1 tin (400g)".
+  const bracketed = !size && unit.kind === 'pack' ? bracketedPackAfter(tokens[next - 1]!) : null
+  if (bracketed) {
+    return settled({ quantity, unit: unitOf(unit), size: bracketed.size }, next, bracketed.aside)
+  }
+
   // A slashed conversion: "250g/9oz".
   if (tokens[next]?.text === '/') {
     const alternative = measureAt(next + 1)
@@ -146,6 +159,26 @@ export function measureByRule(
     }
   }
   return settled({ quantity, unit: unitOf(unit), size }, next)
+
+  /** A bracketed aside holding only a mass or volume measure, right after `last`. */
+  function bracketedPackAfter(last: Token): { size: Size; aside: [number, number] } | null {
+    const all = tokenise(normalised.text)
+    const open = all.find((t) => t.start >= last.end)
+    if (open?.text !== '(' && open?.text !== '[') return null
+    const inner = all.slice(all.indexOf(open) + 1)
+    const amount = amountAt(inner, 0, rules)
+    if (!amount || amount === 'vague' || !isNumber(inner[0])) return null
+    const unit = unitAt(inner, amount.end, rules)
+    const close = inner[unit?.end ?? -1]
+    if (!unit || !isMeasureUnit(unit) || (close?.text !== ')' && close?.text !== ']')) return null
+    const pack: Measure = {
+      ...spanOf(inner[0]!, inner[unit.end - 1]!),
+      min: amount.min,
+      max: amount.max,
+      unit: unit.id,
+    }
+    return { size: sizeOf(pack), aside: [open.start, close.end] }
+  }
 
   function countMeasureAt(i: number) {
     const amount = amountAt(tokens, i, rules)

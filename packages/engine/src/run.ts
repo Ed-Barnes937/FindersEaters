@@ -188,6 +188,8 @@ export async function run(
       ? (draft.kind ?? fromClef(clef.kind, 'classifyKind', 'kind'))
       : null
     const measure = kind ? extractMeasure(draft, clef.extract) : null
+    // Unquantified and not-an-ingredient lines skip stage 7, and so its plausibility check.
+    const skipsCanonical = kind?.value === 'unquantified' || kind?.value === 'not_ingredient'
     return {
       line: {
         index: draft.index,
@@ -195,7 +197,17 @@ export async function run(
         offsets: draft.normalised.offsets,
         role,
         split,
-        parts: kind && measure ? [partOf(0, kind, measure, canonicalFor(measure))] : [],
+        parts:
+          kind && measure
+            ? [
+                partOf(
+                  0,
+                  kind,
+                  measure,
+                  skipsCanonical ? unknownDecision : canonicalFor(measure),
+                ),
+              ]
+            : [],
       },
       flags: lineFlags,
     }

@@ -40,10 +40,10 @@ export function canonicalOf(
   const { operator, second } = quantity.arithmetic
   const other = base(second, second.unit)
   if (!other || other.dimension !== first.dimension) return null
-  const sign = operator === 'plus' ? 1 : -1
-  return canonical({
-    dimension: first.dimension,
-    min: Math.max(0, first.min + sign * other.min),
-    max: Math.max(0, first.max + sign * other.max),
-  })
+  // A minus pairs the ends crosswise: the least is the least first less the most taken away.
+  const [min, max] =
+    operator === 'plus'
+      ? [first.min + other.min, first.max + other.max]
+      : [first.min - other.max, first.max - other.min]
+  return canonical({ dimension: first.dimension, min: Math.max(0, min), max: Math.max(0, max) })
 }

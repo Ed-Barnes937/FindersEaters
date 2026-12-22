@@ -99,12 +99,26 @@ describe('extract: quantity and unit by rule', () => {
   })
 
   it('reads a pack size with no count ("400g can") as no quantity, the pack unit and its size', async () => {
-    const part = await partOf('400g can plum tomatoes')
+    const part = await partOf('400g can cherry tomatoes')
     expect(part.quantity).toEqual({ source: 'rule', value: null })
     expect(part.unit).toMatchObject({ source: 'rule', value: { id: 'can', text: 'can' } })
     expect(part.size).toMatchObject({
       source: 'rule',
       value: { pack: { text: '400g', min: 400, unit: 'g' } },
+    })
+  })
+
+  it('reads a bracketed measure right after a pack unit ("1 tin (400g)") as the pack size', async () => {
+    const part = await partOf('1 tin (400g) butter beans')
+    expect(part.quantity).toMatchObject({ source: 'rule', value: { text: '1', min: 1 } })
+    expect(part.unit).toMatchObject({ source: 'rule', value: { id: 'tin', text: 'tin' } })
+    expect(part.size).toMatchObject({
+      source: 'rule',
+      value: {
+        text: '400g',
+        span: [7, 11],
+        pack: { text: '400g', span: [7, 11], min: 400, max: 400, unit: 'g' },
+      },
     })
   })
 

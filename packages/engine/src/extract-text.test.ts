@@ -89,6 +89,8 @@ describe('extract: words of the line by rule', () => {
     ],
     ['freshly ground black pepper', null, 'black pepper', 'freshly ground', null],
     ['400g can black beans', '400g', 'black beans', null, null],
+    // A bracketed pack size is the size, not a note.
+    ['1 tin (400g) butter beans', '400g', 'butter beans', null, null],
   ])('reads "%s"', async (line, size, ingredient, prep, note) => {
     const part = await partOf(line)
 

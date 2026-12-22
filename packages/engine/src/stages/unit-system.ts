@@ -66,20 +66,27 @@ export function systemOfDomain(
   return null
 }
 
-/** The first line that writes a unit the systems disagree on, or null when none does. */
+/** Units the v2 question asks about by name ("the cup or pint measures"), so they tell most. */
+const TELLING_UNITS: readonly string[] = ['cup', 'pint']
+
+/**
+ * The line to ask about: the first that writes a cup or a pint, else the first
+ * that writes any unit the systems disagree on, else null.
+ */
 export function firstAmbiguousLine(
   lines: string[],
   rules: EngineConfig['rules']['extract'],
 ): string | null {
-  return (
-    lines.find((line) => {
-      const tokens = tokenise(normalise(line).text)
-      return tokens.some((_, i) => {
-        const unit = unitAt(tokens, i, rules)
-        return unit !== null && dependsOnSystem(unit.id)
-      })
-    }) ?? null
-  )
+  const unitsOf = (line: string) => {
+    const tokens = tokenise(normalise(line).text)
+    return tokens.flatMap((_, i) => unitAt(tokens, i, rules)?.id ?? [])
+  }
+  const units = lines.map(unitsOf)
+  const first = (test: (id: string) => boolean) => {
+    const at = units.findIndex((ids) => ids.some(test))
+    return at < 0 ? null : lines[at]!
+  }
+  return first((id) => TELLING_UNITS.includes(id)) ?? first(dependsOnSystem)
 }
 
 /** The v2 unit system options, as the recipe's unit system; `not_applicable` is none. */

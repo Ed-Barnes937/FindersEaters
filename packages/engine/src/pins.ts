@@ -27,7 +27,10 @@ export function lineHash(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
-/** The line fields the built stages read pins for, with the values each takes. */
+/**
+ * The line fields read from pins so far, with the values each takes. Extract's
+ * fields (quantity, unit and the rest) take pins with #49.
+ */
 const LINE_FIELDS = { role: Role, split: Split, kind: LineKind } as const
 type PinnedLineField = keyof typeof LINE_FIELDS
 
@@ -47,8 +50,8 @@ export interface PinIndex {
 /**
  * Sorts pins onto the lines they anchor to. A pin whose line text changed,
  * whose part no longer exists or whose value the field does not take is
- * orphaned: kept, not applied, flagged with its old value. Pins for fields of
- * stages not built yet are left alone.
+ * orphaned: kept, not applied, flagged with its old value. Pins for fields not
+ * read from pins yet are left alone.
  */
 export function indexPins(input: SourceDocument, pins: Pin[]): PinIndex {
   const lines: LinePins[] = input.ingredientLines.map(() => ({ kind: new Map() }))

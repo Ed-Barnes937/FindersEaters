@@ -110,6 +110,14 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
     expect(output.flags).toEqual([])
   })
 
+  it('asks about the first cup or pint line before an earlier tablespoon line', async () => {
+    const clef = clefAnswering({ us_customary: 1, uk_imperial: 0, metric_cup: 0, not_applicable: 0 })
+    await runOn(['1 tbsp oil', '2 cups flour'], null, clef.client)
+
+    const asked = clef.requests.find((r) => 'unit_system' in r.questions)!
+    expect(asked.state).toEqual({ line: '2 cups flour', source_site: '' })
+  })
+
   it("applies UK below the gate and flags unit_system_assumed with Clef's answer as the alternative", async () => {
     const clef = clefAnswering({
       us_customary: 0.6,
