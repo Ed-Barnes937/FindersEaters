@@ -22,6 +22,20 @@
       "when": 1795523330930,
       "tag": "0002_knowledge_base",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797968053025,
+      "tag": "0003_recipe",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797968059885,
+      "tag": "0004_recipe_source_immutable",
+      "breakpoints": true
     }
   ]
 }
