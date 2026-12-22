@@ -3,7 +3,7 @@
 // them, so the rest of the app never depends on the auth library.
 
 export type SignInResult =
-  | { kind: 'signed-in' }
+  | { kind: 'signed-in'; userId: string }
   | { kind: 'wrong-password' }
   | { kind: 'too-many-attempts'; retryAfterSeconds: number }
   | { kind: 'unreachable' }
@@ -23,7 +23,10 @@ export async function signIn(email: string, password: string): Promise<SignInRes
   } catch {
     return { kind: 'unreachable' }
   }
-  if (res.ok) return { kind: 'signed-in' }
+  if (res.ok) {
+    const userId = await userIdOf(res)
+    return userId === undefined ? { kind: 'unreachable' } : { kind: 'signed-in', userId }
+  }
   // 400 is a malformed email or a password outside the allowed length: to the
   // person it is the same as a wrong password.
   if (res.status === 401 || res.status === 400) return { kind: 'wrong-password' }
@@ -35,6 +38,16 @@ export async function signIn(email: string, password: string): Promise<SignInRes
     }
   }
   return { kind: 'unreachable' }
+}
+
+/** The user a Better Auth answer names (`{ user: { id } }`), if any. */
+async function userIdOf(res: Response): Promise<string | undefined> {
+  try {
+    const id = ((await res.json()) as { user?: { id?: unknown } } | null)?.user?.id
+    return typeof id === 'string' ? id : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -50,7 +63,18 @@ export type SessionStatus = 'signed-in' | 'signed-out' | 'unknown'
 export interface Session {
   status(): Promise<SessionStatus>
   /** Records a sign-in made on this device. */
-  signedIn(): void
+  signedIn(userId: string): Promise<void>
+  /** The API refused a request for want of a session: the next status() asks the server. */
+  ended(): void
+}
+
+export interface SessionOptions {
+  /**
+   * Told who the server says is signed in, each time it says so, before the
+   * answer is given: the offline queue replays or discards on it (auth.md
+   * section 6).
+   */
+  onSignedIn?: (userId: string) => Promise<void>
 }
 
 /**
@@ -58,34 +82,46 @@ export interface Session {
  * page's life, so moving between screens does not ask again; a session that
  * ends meanwhile surfaces as an `UNAUTHORIZED` from the API (auth.md section 6).
  */
-export function createSession(): Session {
+export function createSession({ onSignedIn = async () => {} }: SessionOptions = {}): Session {
   let known = false
-  return {
+  const session: Session = {
     async status() {
       if (known) return 'signed-in'
       // Signed out is a 200 with a null body, so a signed-out start logs no
       // failed request in the browser console.
-      let body: unknown
+      let res: Response
       const abort = new AbortController()
       const timer = setTimeout(() => abort.abort(), SESSION_CHECK_TIMEOUT_MS)
       try {
-        const res = await fetch('/api/auth/get-session', {
+        res = await fetch('/api/auth/get-session', {
           credentials: 'same-origin',
           signal: abort.signal,
         })
         if (!res.ok) return 'unknown'
-        body = await res.json()
+        const body: unknown = await res.clone().json()
+        if (body === null) return 'signed-out'
       } catch {
         return 'unknown'
       } finally {
         clearTimeout(timer)
       }
-      if (body === null) return 'signed-out'
-      known = true
+      const userId = await userIdOf(res)
+      if (userId === undefined) return 'unknown'
+      await session.signedIn(userId)
       return 'signed-in'
     },
-    signedIn() {
+    async signedIn(userId) {
+      await onSignedIn(userId)
       known = true
     },
+    ended() {
+      known = false
+    },
   }
+  // Let in while the server could not be asked, the device asks again once it
+  // is back online, so changes queued meanwhile can be sent.
+  window.addEventListener('online', () => {
+    if (!known) void session.status()
+  })
+  return session
 }

@@ -10,7 +10,7 @@ import styles from './SignInPage.module.scss'
 
 export interface SignInPageProps {
   signIn: (email: string, password: string) => Promise<SignInResult>
-  onSignedIn: () => void
+  onSignedIn: (userId: string) => void
   /** Open in an iOS browser rather than the installed app. */
   installedAppHint: boolean
 }
@@ -46,7 +46,7 @@ export function SignInPage({ signIn, onSignedIn, installedAppHint }: SignInPageP
     setSubmitting(true)
     const result = await signIn(form.get('email') as string, form.get('password') as string)
     setSubmitting(false)
-    if (result.kind === 'signed-in') return onSignedIn()
+    if (result.kind === 'signed-in') return onSignedIn(result.userId)
     setProblem(result.kind)
     if (result.kind === 'too-many-attempts') setRetryAfterMs(result.retryAfterSeconds * 1000)
   }

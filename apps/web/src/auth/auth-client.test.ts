@@ -15,11 +15,12 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('signIn', () => {
   it('posts the email and password to the sign-in endpoint', async () => {
-    const fetch = answer(200)
+    const fetch = answer(200, {}, JSON.stringify({ token: 't', user: { id: 'u1' } }))
     vi.stubGlobal('fetch', fetch)
 
     expect(await signIn('ed@example.test', 'correct horse battery')).toEqual({
       kind: 'signed-in',
+      userId: 'u1',
     })
     const [url, init] = fetch.mock.calls[0]!
     expect(url).toBe('/api/auth/sign-in/email')
@@ -28,6 +29,12 @@ describe('signIn', () => {
       email: 'ed@example.test',
       password: 'correct horse battery',
     })
+  })
+
+  it('treats a success that names no user as a server failure', async () => {
+    vi.stubGlobal('fetch', answer(200, {}, '{}'))
+
+    expect(await signIn('ed@example.test', 'pw')).toEqual({ kind: 'unreachable' })
   })
 
   it('says the email and password did not match', async () => {
@@ -127,10 +134,55 @@ describe('session', () => {
     const session = createSession()
     expect(await session.status()).toBe('signed-out')
 
-    session.signedIn()
+    await session.signedIn('u1')
 
     expect(await session.status()).toBe('signed-in')
     expect(await session.status()).toBe('signed-in')
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the offline queue who the server says is signed in, before answering', async () => {
+    vi.stubGlobal('fetch', answer(200, {}, SESSION))
+    const seen: string[] = []
+    const session = createSession({
+      onSignedIn: async (userId) => {
+        await Promise.resolve()
+        seen.push(userId)
+      },
+    })
+
+    expect(await session.status()).toBe('signed-in')
+    expect(seen).toEqual(['u1'])
+    await session.signedIn('u2')
+
+    expect(seen).toEqual(['u1', 'u2'])
+  })
+
+  it('asks the server again after the API says the session ended', async () => {
+    const fetch = answer(200, {}, SESSION)
+    vi.stubGlobal('fetch', fetch)
+    const session = createSession()
+    expect(await session.status()).toBe('signed-in')
+
+    session.ended()
+    vi.stubGlobal('fetch', answer(200, {}, 'null'))
+
+    expect(await session.status()).toBe('signed-out')
+  })
+
+  it('asks again when the device comes back online after an unknown answer, so the queue can go', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))
+    const seen: string[] = []
+    const session = createSession({ onSignedIn: async (userId) => void seen.push(userId) })
+    expect(await session.status()).toBe('unknown')
+
+    // A fresh answer per request: sessions from other tests listen too.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() => Promise.resolve(new Response(SESSION, { status: 200 }))),
+    )
+    window.dispatchEvent(new Event('online'))
+
+    await vi.waitFor(() => expect(seen).toEqual(['u1']))
   })
 })
