@@ -3,9 +3,11 @@
 // that nothing a deployed server runs can reach it.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { readConfig } from '../config.ts'
+import { testAuthConfig } from '../testing.ts'
+import { createAuth } from './auth.ts'
 import { testOnlyPasswordHasher } from './test-only-hasher.ts'
 
 describe('test-only password hasher', () => {
@@ -39,15 +41,41 @@ describe('production cannot reach the test-only hasher', () => {
     expect(auth.passwordHasher).toBeUndefined()
   })
 
-  it('is imported only by test files and the test support module', () => {
+  it('is refused by createAuth when NODE_ENV is production', () => {
+    const db = {} as Parameters<typeof createAuth>[0]
+    vi.stubEnv('NODE_ENV', 'production')
+    try {
+      expect(() => createAuth(db, testAuthConfig)).toThrow(/passwordHasher.*production/)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('is accepted by createAuth outside production, and no hasher is fine in production', () => {
+    const db = {} as Parameters<typeof createAuth>[0]
+    expect(() => createAuth(db, testAuthConfig)).not.toThrow()
+    vi.stubEnv('NODE_ENV', 'production')
+    try {
+      expect(() => createAuth(db, { ...testAuthConfig, passwordHasher: undefined })).not.toThrow()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('is imported only by test files and the test support module, and nothing else imports that module', () => {
     const root = join(import.meta.dirname, '..')
-    const offenders = sourceFiles(root).filter(
-      (file) =>
-        !/\.test\.ts$/.test(file) &&
-        !file.endsWith('/testing.ts') &&
-        !file.endsWith('/test-only-hasher.ts') &&
-        /test-only-hasher/.test(readFileSync(file, 'utf8')),
-    )
+    const isTestFile = (file: string) => /\.test\.(ts|tsx|mts|js)$/.test(file)
+    const offenders = sourceFiles(root).filter((file) => {
+      if (isTestFile(file) || file.endsWith('/testing.ts')) return false
+      const text = readFileSync(file, 'utf8')
+      if (file.endsWith('/test-only-hasher.ts')) return false
+      return (
+        /test-only-hasher/.test(text) ||
+        /from\s+['"]\.[^'"]*\/testing(\.[mc]?[jt]sx?)?['"]|import\(\s*['"]\.[^'"]*\/testing(\.[mc]?[jt]sx?)?['"]/.test(
+          text,
+        )
+      )
+    })
 
     expect(offenders).toEqual([])
   })
@@ -57,7 +85,7 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory()
       ? sourceFiles(join(dir, entry.name))
-      : entry.name.endsWith('.ts')
+      : /\.(ts|tsx|mts|js)$/.test(entry.name)
         ? [join(dir, entry.name)]
         : [],
   )

@@ -43,6 +43,11 @@ export const PASSWORD_MIN_LENGTH = 12
 export const PASSWORD_MAX_LENGTH = 128
 
 export function createAuth(db: Db, config: AuthConfig) {
+  if (config.passwordHasher && process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'AuthConfig.passwordHasher is test-only and must never be set when NODE_ENV is production',
+    )
+  }
   return betterAuth({
     secret: config.secret,
     baseURL: config.baseURL,
