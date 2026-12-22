@@ -595,11 +595,12 @@ if [[ "$ENVIRONMENT" == staging ]]; then
     deployed=true
   fi
 else
-  say "Production deploys fail closed until the Clef canary (#66) replaces the"
-  say "placeholder step, so only switch them on once #66 is on main. They also"
-  say "stop unless a staging refresh on develop passed at the same tree as main"
-  say "(docs/spec/operations.md section 6), which needs the backup switched on."
-  if confirm "Is the Clef canary (#66) on main and has the staging refresh passed? Turn production deploys on and deploy main now?"; then
+  say "Every production deploy runs the Clef canary first and fails closed: it"
+  say "stops unless the CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN secrets"
+  say "are set and a fingerprint is baselined (packages/engine/README.md). They"
+  say "also stop unless a staging refresh on develop passed at the same tree as"
+  say "main (docs/spec/operations.md section 6), which needs the backup switched on."
+  if confirm "Are the Cloudflare secrets set, the canary baselined and the staging refresh passed? Turn production deploys on and deploy main now?"; then
     set_var DEPLOY_PRODUCTION_ENABLED true
     deploy_now
     deployed=true
