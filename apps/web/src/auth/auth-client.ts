@@ -1,7 +1,6 @@
 // The web app's view of the server's auth API (docs/spec/auth.md sections 3
-// and 6). Sign-in posts to Better Auth's endpoint; whether this device is
-// signed in is asked of the app's own API (`account.me`), so the rest of the
-// app never depends on the auth library.
+// and 6): Better Auth's sign-in and session endpoints. Only this module knows
+// them, so the rest of the app never depends on the auth library.
 
 export type SignInResult =
   | { kind: 'signed-in' }
@@ -57,17 +56,19 @@ export function createSession(): Session {
   return {
     async status() {
       if (known) return 'signed-in'
-      let res: Response
+      // Signed out is a 200 with a null body, so a signed-out start logs no
+      // failed request in the browser console.
+      let body: unknown
       try {
-        res = await fetch('/trpc/account.me', { credentials: 'same-origin' })
+        const res = await fetch('/api/auth/get-session', { credentials: 'same-origin' })
+        if (!res.ok) return 'unknown'
+        body = await res.json()
       } catch {
         return 'unknown'
       }
-      if (res.ok) {
-        known = true
-        return 'signed-in'
-      }
-      return res.status === 401 ? 'signed-out' : 'unknown'
+      if (body === null) return 'signed-out'
+      known = true
+      return 'signed-in'
     },
     signedIn() {
       known = true

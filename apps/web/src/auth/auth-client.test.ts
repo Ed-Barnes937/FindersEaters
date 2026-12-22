@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSession, signIn } from './auth-client.ts'
 
-function answer(status: number, headers: Record<string, string> = {}) {
-  return vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status, headers }))
+function answer(status: number, headers: Record<string, string> = {}, body = '{}') {
+  return vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status, headers }))
 }
+
+const SESSION = JSON.stringify({ session: { id: 's1' }, user: { id: 'u1' } })
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -62,18 +64,24 @@ describe('signIn', () => {
 })
 
 describe('session', () => {
-  it('is signed in when the API knows the account', async () => {
-    const fetch = answer(200)
+  it('is signed in when the server has a session for this device', async () => {
+    const fetch = answer(200, {}, SESSION)
     vi.stubGlobal('fetch', fetch)
 
     expect(await createSession().status()).toBe('signed-in')
-    expect(fetch.mock.calls[0]![0]).toBe('/trpc/account.me')
+    expect(fetch.mock.calls[0]![0]).toBe('/api/auth/get-session')
   })
 
-  it('is signed out when the API refuses the request', async () => {
-    vi.stubGlobal('fetch', answer(401))
+  it('is signed out when the server has no session for this device', async () => {
+    vi.stubGlobal('fetch', answer(200, {}, 'null'))
 
     expect(await createSession().status()).toBe('signed-out')
+  })
+
+  it('is unknown when the server fails', async () => {
+    vi.stubGlobal('fetch', answer(503))
+
+    expect(await createSession().status()).toBe('unknown')
   })
 
   it('is unknown when the server cannot be reached, and asks again next time', async () => {
@@ -81,12 +89,12 @@ describe('session', () => {
     const session = createSession()
     expect(await session.status()).toBe('unknown')
 
-    vi.stubGlobal('fetch', answer(200))
+    vi.stubGlobal('fetch', answer(200, {}, SESSION))
     expect(await session.status()).toBe('signed-in')
   })
 
   it('remembers a signed-in answer, and a sign-in on this device', async () => {
-    const fetch = answer(401)
+    const fetch = answer(200, {}, 'null')
     vi.stubGlobal('fetch', fetch)
     const session = createSession()
     expect(await session.status()).toBe('signed-out')

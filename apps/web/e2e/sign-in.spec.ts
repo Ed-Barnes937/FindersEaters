@@ -1,6 +1,6 @@
 // The admin creates a household with the CLI, and its user signs in over the
-// production server's HTTP API (docs/spec/auth.md sections 4 to 6). The sign-in
-// and Recipes screens join this flow when their designs land (#32).
+// production server's HTTP API and on the sign-in screen (docs/spec/auth.md
+// sections 3 to 6).
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 
@@ -49,4 +49,37 @@ test('a wrong password gets no session', async ({ request }) => {
   expect(signIn.status()).toBe(401)
 
   expect((await request.get('/trpc/account.me')).status()).toBe(401)
+})
+
+test('a CLI-created user signs in on the screen and lands on Recipes', async ({ page }) => {
+  const { email, password } = createHousehold('E2E screen sign-in')
+
+  await page.goto('/recipes')
+  await expect(page).toHaveURL(/\/sign-in\?redirect=%2Frecipes$/)
+  await expect(page.getByRole('heading', { name: 'Finders Eaters' })).toBeVisible()
+
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+
+  await expect(page).toHaveURL(/\/recipes$/)
+  await expect(page.getByRole('navigation')).toBeVisible()
+
+  // Signed in, the sign-in screen sends this device back to Recipes.
+  await page.goto('/sign-in')
+  await expect(page).toHaveURL(/\/recipes$/)
+})
+
+test('a wrong password says so on the sign-in screen', async ({ page }) => {
+  const { email } = createHousehold('E2E screen wrong password')
+
+  await page.goto('/sign-in')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill('not-the-right-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText(
+    "That email and password don't match. Try again.",
+  )
+  await expect(page).toHaveURL(/\/sign-in$/)
 })
