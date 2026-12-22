@@ -232,7 +232,7 @@ function scalePart(
     // The stated pack size in the line, else the KB's size for this ingredient's pack noun.
     const stated = part.size.value?.pack
     const each = stated
-      ? packAmount({ amount: stated.min, unit: stated.unit })
+      ? packAmount({ amount: stated.min, unit: stated.unit ?? '' })
       : ingredient !== null
         ? kb
             .packs(ingredient)
