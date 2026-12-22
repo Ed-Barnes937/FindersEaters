@@ -12,7 +12,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "golden": "node src/golden/cli.ts"
+    "golden": "node src/golden/cli.ts",
+    "record": "node src/record.ts",
+    "canary": "node src/canary.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

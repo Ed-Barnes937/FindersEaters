@@ -14,7 +14,7 @@ const staging: Reply[] = [
 
 const production = (canaryLanded: boolean): Reply[] => [
   {
-    prompt: /Is the Clef canary \(#66\) on main and has the staging refresh passed\?/,
+    prompt: /Are the Cloudflare secrets set, the canary baselined and the staging refresh passed\?/,
     reply: canaryLanded ? 'y' : 'n',
   },
   { prompt: /access key ID/, reply: 'tid_fake_key' },
@@ -111,7 +111,7 @@ describe('provision.sh production --dry-run', () => {
     expect(fake(state, 'household/users/partner@example.com')).toBe('member Sam Jo')
   })
 
-  it('leaves production deploys off until the Clef canary lands, and says what is left', async () => {
+  it('leaves production deploys off until the canary prerequisites are met, and says what is left', async () => {
     const state = await stagingDone()
 
     const run = await runWizard(['production', '--dry-run'], production(false), { state })

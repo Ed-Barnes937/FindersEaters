@@ -12,6 +12,40 @@ describe('validateArtifact', () => {
     expect(validateArtifact(clone())).toEqual([])
   })
 
+  it('fails when an ingredient has no aisle of its own or inherited down "is a"', () => {
+    const a = clone()
+    const cheddar = id(a, 'cheddar')
+    a.aisles = a.aisles.filter((x) => x.ingredient !== cheddar)
+    a.aisles = a.aisles.filter(
+      (x) => !a.ancestors.some((n) => n.node === cheddar && n.ancestor === x.ingredient),
+    )
+    expect(validateArtifact(a).join('\n')).toMatch(/no aisle.*cheddar/i)
+  })
+
+  it('fails on an aisle that is not one of the nine', () => {
+    const a = clone()
+    a.aisles[0]!.aisle = 'deli'
+    expect(validateArtifact(a).join('\n')).toMatch(/unknown aisle "deli"/i)
+  })
+
+  it('fails when a scaling flag is set twice on one ingredient', () => {
+    const a = clone()
+    const onion = id(a, 'onion')
+    a.scalingFlags = [
+      { ingredient: onion, flag: 'seasoning', value: true, source: 'own' },
+      { ingredient: onion, flag: 'seasoning', value: false, source: 'own' },
+    ]
+    expect(validateArtifact(a).join('\n')).toMatch(/seasoning.*more than once.*onion/i)
+  })
+
+  it('fails on a scaling flag that is not whole_only or seasoning', () => {
+    const a = clone()
+    a.scalingFlags = [
+      { ingredient: id(a, 'onion'), flag: 'bulky' as never, value: true, source: 'own' },
+    ]
+    expect(validateArtifact(a).join('\n')).toMatch(/unknown scaling flag "bulky"/i)
+  })
+
   it('fails on a duplicate slug', () => {
     const a = clone()
     a.ingredients[1]!.slug = a.ingredients[0]!.slug

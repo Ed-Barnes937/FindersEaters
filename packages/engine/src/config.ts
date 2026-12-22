@@ -50,6 +50,9 @@ export interface EngineConfig {
     segmentRole: QuestionMode
     segmentStructure: QuestionMode
     classifyKind: QuestionMode
+    extract: QuestionMode
+    resolveIngredient: QuestionMode
+    unitSystem: QuestionMode
   }
   rules: {
     segment: {
@@ -124,6 +127,11 @@ export const defaultConfig: EngineConfig = {
     segmentRole: { mode: 'auto', gate: 0.8 },
     segmentStructure: { mode: 'review-first', gate: 0.8 },
     classifyKind: { mode: 'auto', gate: 0.8 },
+    // Extract failed the pass rule; `auto` at 0.6 is the owner's post-hoc setting of
+    // 2026-10-14, guarded by the revert trigger in section 4. Reverting is this line only.
+    extract: { mode: 'auto', gate: 0.6 },
+    resolveIngredient: { mode: 'auto', gate: 0.8 },
+    unitSystem: { mode: 'auto', gate: 0.8 },
   },
   rules: {
     segment: {

@@ -220,6 +220,18 @@ export const ownFiles: Record<string, string> = {
   aisle: fruit-and-veg
 - ingredient: chicken-stock
   aisle: cupboard
+- ingredient: animal-product
+  aisle: meat-and-fish
+- ingredient: dairy
+  aisle: dairy-and-eggs
+- ingredient: wheat-flour
+  aisle: cupboard
+- ingredient: tomato-concentrate
+  aisle: cupboard
+- ingredient: bicarbonate-of-soda
+  aisle: cupboard
+- ingredient: onion-powder
+  aisle: spices-and-seasonings
 `,
   'links.yaml': `
 - ingredient: onion

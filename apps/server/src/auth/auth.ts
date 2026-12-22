@@ -7,14 +7,34 @@ import { account, newId, session, user, verification, type Db } from '@finders-e
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 
+/** The password hasher Better Auth accepts. Only tests supply one (see `AuthConfig`). */
+export interface TestOnlyPasswordHasher {
+  hash: (password: string) => Promise<string>
+  verify: (data: { hash: string; password: string }) => Promise<boolean>
+}
+
 export interface AuthConfig {
   /** `BETTER_AUTH_SECRET`: signs the session cookie. */
   secret: string
   /** `BETTER_AUTH_URL`: the app's own origin, the only trusted origin. */
   baseURL: string
+  /**
+   * Test-only override of the sign-in attempts allowed per address per
+   * minute (default 5). Set only from `TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE`
+   * on a localhost server (../config.ts).
+   */
+  signInLimitPerMinute?: number
+  /**
+   * Test-only cheap password hasher (see the test support module). Never set by
+   * `readConfig`, so a deployed server always uses Better Auth's default.
+   */
+  passwordHasher?: TestOnlyPasswordHasher
 }
 
 const DAY_SECONDS = 24 * 60 * 60
+
+/** Sign-in attempts allowed per client address per minute (auth.md section 2). */
+export const SIGN_IN_LIMIT_PER_MINUTE = 5
 
 /** The request header the Fastify bridge sets to the client address it resolved. */
 export const CLIENT_IP_HEADER = 'x-fe-client-ip'
@@ -23,6 +43,11 @@ export const PASSWORD_MIN_LENGTH = 12
 export const PASSWORD_MAX_LENGTH = 128
 
 export function createAuth(db: Db, config: AuthConfig) {
+  if (config.passwordHasher && process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'AuthConfig.passwordHasher is test-only and must never be set when NODE_ENV is production',
+    )
+  }
   return betterAuth({
     secret: config.secret,
     baseURL: config.baseURL,
@@ -37,6 +62,7 @@ export function createAuth(db: Db, config: AuthConfig) {
       disableSignUp: true,
       minPasswordLength: PASSWORD_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
+      ...(config.passwordHasher && { password: config.passwordHasher }),
     },
     session: {
       expiresIn: 90 * DAY_SECONDS,
@@ -49,7 +75,10 @@ export function createAuth(db: Db, config: AuthConfig) {
       enabled: true,
       storage: 'memory',
       customRules: {
-        '/sign-in/email': { window: 60, max: 5 },
+        '/sign-in/email': {
+          window: 60,
+          max: config.signInLimitPerMinute ?? SIGN_IN_LIMIT_PER_MINUTE,
+        },
       },
     },
     advanced: {
