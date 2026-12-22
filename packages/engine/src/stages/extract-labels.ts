@@ -61,6 +61,32 @@ export function tokenQuestion(
   }
 }
 
+/**
+ * The v2 span pick: every contiguous run of word tokens as a verbatim slice of
+ * the line (at most 254, as the spike sent), then the template's criteria.
+ */
+export function spanQuestion(
+  template: ChoiceTemplate,
+  line: string,
+  tokens: LineToken[],
+): { question: ClefQuestion; options: string[] } {
+  const spans: string[] = []
+  tokens.forEach((first, a) => {
+    for (const last of tokens.slice(a)) {
+      const span = line.slice(first.start, last.end)
+      if (!spans.includes(span)) spans.push(span)
+    }
+  })
+  const criteria: Record<string, string | null> = Object.fromEntries(
+    spans.slice(0, 254).map((span) => [span, null]),
+  )
+  Object.assign(criteria, template.criteria)
+  return {
+    question: { type: 'choice', instructions: template.instructions, criteria },
+    options: Object.keys(criteria),
+  }
+}
+
 /** A field read from Clef's labels: its value, or the text that failed the label check. */
 export type FromLabels<T> = { value: T | null } | { failed: string }
 

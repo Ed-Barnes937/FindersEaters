@@ -32,6 +32,7 @@ import { measureByRule, type Reading } from './stages/extract.ts'
 import {
   quantityFromLabels,
   sizeFromLabels,
+  spanQuestion,
   textFromLabels,
   TokenLabel,
   tokenQuestion,
@@ -86,6 +87,8 @@ type LineQuestion = 'role' | 'compound' | 'kind' | 'extract'
 interface TokenAnswers {
   tokens: LineToken[]
   decisions: ModelDecision<TokenLabel>[]
+  /** The ingredient span pick: a span of the line, or `none`. */
+  span: ModelDecision<string>
 }
 
 /** Clef's unit system answer, with its top option's probability for the assumed-UK flag. */
@@ -283,6 +286,17 @@ export async function run(
       const text = (label: 'ingredient' | 'prep' | 'note') =>
         decide({ value: textFromLabels(draft.original, labels.tokens, values, label) }, label)
       const ingredient = text('ingredient')
+      // The span pick cross-checks the ingredient labels: a disagreement flags.
+      const pick = labels.span.answer === 'none' ? null : labels.span.answer
+      if (pick !== (ingredient.value?.text ?? null)) {
+        lineFlags.push({
+          target: target('ingredient'),
+          code: 'extract_disagreement',
+          severity: 'check',
+          answer: labels.span.answer,
+          alternatives: labels.span.alternatives.filter((a) => a.probability > 0),
+        })
+      }
       const prep = text('prep')
       const note = text('note')
       const optionalWords = config.rules.extract.optionalWords
@@ -477,12 +491,16 @@ async function askClef(
         if (draft.ask.length === 0) return {}
         const questions: Record<string, ClefQuestion> = {}
         const tokens = wordTokens(draft.original)
+        const spanPick = spanQuestion(framing.questions.ingredientSpan, draft.original, [
+          ...tokens.values(),
+        ])
         for (const id of draft.ask) {
           if (id !== 'extract') questions[id] = choiceQuestion(framing.questions[id])
           else {
             for (const [tokenId, token] of tokens) {
               questions[tokenId] = tokenQuestion(framing.questions.token, draft.original, token)
             }
+            if (tokens.size > 0) questions.ingredient_span = spanPick.question
           }
         }
         // The v2 framing's state is the line as captured (the spike sent the raw line).
@@ -509,6 +527,7 @@ async function askClef(
                 decisions: [...tokens.keys()].map((tokenId) =>
                   modelDecision(raw[tokenId], TokenLabel, confidenceFormula),
                 ),
+                span: modelDecision(raw.ingredient_span, spanPick.options, confidenceFormula),
               }
               break
           }

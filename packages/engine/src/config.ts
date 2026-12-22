@@ -53,6 +53,12 @@ export interface EngineConfig {
        */
       token: ChoiceTemplate
       /**
+       * Extract's ingredient span pick, a cross-check on the token labels.
+       * Code puts every run of word tokens of the line first as options,
+       * then these criteria (the `none` option).
+       */
+      ingredientSpan: ChoiceTemplate
+      /**
        * Stage 6's unit system question, asked for an unknown domain whose
        * recipe uses a unit the systems disagree on. State: `line` (the first
        * such line) and `source_site`.
@@ -205,6 +211,12 @@ export const defaultConfig: EngineConfig = {
       token: {
         instructions: 'In the ingredient line "{marked}", which part is the marked word «{token}»?',
         criteria: TOKEN_CRITERIA,
+      },
+      // SPAN_INSTRUCTIONS_V2 and NONE in run_spike.py, unchanged.
+      ingredientSpan: {
+        instructions:
+          "Which span of `line` is the shopping name of the ingredient, without amount, unit, pack size, preparation or notes? Keep words that pick out the product, as in 'smoked paprika', 'frozen spinach' or 'caster sugar'.",
+        criteria: { none: 'The line names no ingredient.' },
       },
       unitSystem: {
         instructions:

@@ -176,6 +176,8 @@ const tokenLabels = (overrides: Record<string, unknown> = {}) => ({
   tok_3: label('size'),
   tok_4: label('ingredient'),
   tok_5: label('ingredient'),
+  // The span pick agrees with the ingredient labels.
+  ingredient_span: { choice: 'chopped tomatoes', probabilities: { 'chopped tomatoes': 1 } },
   ...overrides,
 })
 
@@ -232,6 +234,7 @@ describe('extract: Clef token labels for lines the rules leave open', () => {
       'tok_3',
       'tok_4',
       'tok_5',
+      'ingredient_span',
     ])
     expect(questions['tok_2']).toEqual({
       type: 'choice',

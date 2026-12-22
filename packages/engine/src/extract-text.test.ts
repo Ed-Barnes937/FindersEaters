@@ -145,3 +145,74 @@ describe('extract: words of the line by rule', () => {
     expect(part.ingredient).toEqual({ source: null, value: null })
   })
 })
+
+describe('extract: the ingredient span pick cross-checks Clef token labels', () => {
+  const LABELS = ['quantity', 'unit', 'size', 'ingredient', 'prep', 'note', 'filler']
+  const label = (choice: string) => ({
+    choice,
+    probabilities: Object.fromEntries(LABELS.map((l) => [l, l === choice ? 0.9 : 0.1 / 6])),
+  })
+  const span = (choice: string) => ({ choice, probabilities: { [choice]: 0.9, none: 0.1 } })
+
+  // "1 x 400g" with no pack word is a shape the rules leave to Clef.
+  async function runWithSpan(pick: string) {
+    const requests: ClefRequest[] = []
+    const clef: ClefClient = {
+      ask: (request) => {
+        requests.push(request)
+        return Promise.resolve({
+          kind: {
+            choice: 'quantified',
+            probabilities: { quantified: 1, unquantified: 0, not_ingredient: 0 },
+          },
+          tok_0: label('quantity'),
+          tok_1: label('filler'),
+          tok_2: label('size'),
+          tok_3: label('size'),
+          tok_4: label('ingredient'),
+          tok_5: label('ingredient'),
+          ingredient_span: span(pick),
+        })
+      },
+    }
+    const source = sourceOf(['1 x 400g chopped tomatoes'], { sourceDomain: 'bbcgoodfood.com' })
+    const output = await run(source, [], testDeps({ clef }))
+    expect(EngineOutput.parse(output)).toEqual(output)
+    return { output, requests }
+  }
+
+  it("asks the spike's span question: every run of word tokens, verbatim, and none", async () => {
+    const { requests } = await runWithSpan('chopped tomatoes')
+
+    const question = requests[0]!.questions.ingredient_span
+    expect(question).toMatchObject({
+      type: 'choice',
+      instructions:
+        "Which span of `line` is the shopping name of the ingredient, without amount, unit, pack size, preparation or notes? Keep words that pick out the product, as in 'smoked paprika', 'frozen spinach' or 'caster sugar'.",
+    })
+    const criteria = question?.type === 'choice' ? question.criteria : {}
+    expect(Object.keys(criteria)).toContain('chopped tomatoes')
+    expect(Object.keys(criteria)).toContain('1 x 400g chopped tomatoes')
+    expect(Object.keys(criteria).at(-1)).toBe('none')
+    expect(criteria.none).toBe('The line names no ingredient.')
+    expect(criteria['chopped tomatoes']).toBeNull()
+  })
+
+  it('raises no flag when the pick agrees with the labels', async () => {
+    const { output } = await runWithSpan('chopped tomatoes')
+    expect(output.flags.filter((f) => f.code === 'extract_disagreement')).toEqual([])
+  })
+
+  it('flags the ingredient when the pick disagrees with the labels', async () => {
+    const { output } = await runWithSpan('tomatoes')
+    expect(output.flags.filter((f) => f.code === 'extract_disagreement')).toEqual([
+      {
+        target: { scope: 'line', lineIndex: 0, partIndex: 0, field: 'ingredient' },
+        code: 'extract_disagreement',
+        severity: 'check',
+        answer: 'tomatoes',
+        alternatives: [{ value: 'none', probability: 0.1 }],
+      },
+    ])
+  })
+})
