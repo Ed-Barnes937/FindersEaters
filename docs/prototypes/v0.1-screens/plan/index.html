@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype #85: Plan screen, suggestions and plan lifecycle</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--type-body); -webkit-font-smoothing: antialiased; }
+main { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-7); display: flex; flex-direction: column; gap: var(--space-5); }
+h1 { margin: 0; font: var(--type-title-screen); }
+h2 { margin: 0 0 var(--space-2); font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+p { margin: 0; }
+.muted { color: var(--color-text-muted); font: var(--type-body-sm); }
+ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border); }
+li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); min-height: var(--target-min); }
+li > a:first-child { flex: 1; color: var(--color-text); font-weight: 700; text-decoration: none; }
+li .ref { display: block; font: var(--type-body-sm); color: var(--color-text-muted); font-weight: 400; }
+li .theme { font: var(--type-body-sm); color: var(--color-accent); }
+a { color: var(--color-accent); }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Plan screen, suggestions and plan lifecycle</h1>
+    <p class="muted">Prototype for issue #85. The Plan screen with its plan items, day picker and servings, a plan with dates and its empty days, the suggest bar, suggestion cards, Why this?, Add and Add all, at 390 px, in light and dark. States only, no working logic. Each state opens in <a href="screens.html">screens.html</a>, which has a state list and a System, Light and Dark switch beside the phone. Pages open straight from the file system with no network.</p>
+  </div>
+
+  <section>
+    <h2>Plan</h2>
+    <ul>
+      <li><a href="screens.html?state=plan-items">Plan items, no dates<span class="ref">planner-screen 2 and 5, BRIEF 6.8 items 1 to 4, component sheet section 2, screenshot 47</span></a><a class="theme" href="screens.html?state=plan-items&amp;theme=light">Light</a><a class="theme" href="screens.html?state=plan-items&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=day-picker">Day picker<span class="ref">planner-screen 5, BRIEF 6.8, screenshot 55</span></a><a class="theme" href="screens.html?state=day-picker&amp;theme=light">Light</a><a class="theme" href="screens.html?state=day-picker&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=ranged">Plan with dates, empty days<span class="ref">planner-screen 2 and 5, BRIEF 6.8 item 2, screenshots 56 and 62</span></a><a class="theme" href="screens.html?state=ranged&amp;theme=light">Light</a><a class="theme" href="screens.html?state=ranged&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Suggestions</h2>
+    <ul>
+      <li><a href="screens.html?state=suggestions">Suggested cards<span class="ref">planner-screen 2 and 3, suggestion-scoring 5, design reference README, BRIEF 6.8, screenshots 48 to 50</span></a><a class="theme" href="screens.html?state=suggestions&amp;theme=light">Light</a><a class="theme" href="screens.html?state=suggestions&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=why-this">Why this?<span class="ref">planner-screen 3, suggestion-scoring 5, design reference README, component sheet section 2, screenshot 51</span></a><a class="theme" href="screens.html?state=why-this&amp;theme=light">Light</a><a class="theme" href="screens.html?state=why-this&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=added">One added<span class="ref">planner-screen 4 (Add), BRIEF 6.8, screenshot 54</span></a><a class="theme" href="screens.html?state=added&amp;theme=light">Light</a><a class="theme" href="screens.html?state=added&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=add-all">After Add all<span class="ref">planner-screen 4 (Add all), BRIEF 6.8, screenshot 58</span></a><a class="theme" href="screens.html?state=add-all&amp;theme=light">Light</a><a class="theme" href="screens.html?state=add-all&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

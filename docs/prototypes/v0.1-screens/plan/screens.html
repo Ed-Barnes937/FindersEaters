@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: Plan screen, suggestions and plan lifecycle</title>
+<link rel="stylesheet" href="fonts.css">
+<!-- The tokens below are docs/design-reference/tokens.css copied byte for byte. They are inlined (not linked)
+     so the theme switch can force light or dark: browsers block script access to a linked stylesheet's rules
+     on file:// pages. Do not edit values here; change tokens.css and copy it again. -->
+<style id="tokens">
+/* Finders Eaters V0.1 design tokens. Fonts: https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next, https://fonts.google.com/specimen/Newsreader */
+:root {
+  --color-bg: #F6F3EE;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-sunken: #EEEAE3;
+  --color-text: #1E1C19;
+  --color-text-muted: #5F5A52;
+  --color-border: #DCD5CA;
+  --color-border-strong: #8F8678;
+  --color-accent: #2F5D46;
+  --color-on-accent: #FFFFFF;
+  --color-accent-subtle: #E2ECE5;
+  --color-on-accent-subtle: #1E4231;
+  --color-focus: #2C5FD8;
+  --color-info-bg: #E5ECF5;
+  --color-info-text: #213F6B;
+  --color-warning-bg: #FBEBC6;
+  --color-warning-text: #5C3B00;
+  --color-warning-border: #D9A441;
+  --color-success-bg: #E0EEE4;
+  --color-success-text: #1E5132;
+  --color-danger: #A3302A;
+  --color-highlight: #F9DE8C;
+  --color-on-highlight: #1E1C19;
+  --color-reason-positive: #3F7A5A;
+  --color-reason-negative: #B0582F;
+  --color-reason-track: #EEEAE3;
+  --color-scrim: rgba(30, 28, 25, .45);
+
+  --font-ui: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-title: 'Newsreader', Georgia, serif;
+  --type-title-screen: 600 30px/36px var(--font-title);
+  --type-title-sheet: 600 22px/28px var(--font-title);
+  --type-heading: 700 18px/24px var(--font-ui);
+  --type-body: 400 17px/24px var(--font-ui);
+  --type-body-sm: 400 15px/20px var(--font-ui);
+  --type-label: 700 13px/16px var(--font-ui); /* uppercase, letter-spacing .06em */
+  --type-amount: 500 17px/24px var(--font-ui); /* font-variant-numeric: tabular-nums */
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 18px; --radius-pill: 999px;
+  --elevation-1: 0 1px 2px rgba(30,28,25,.08), 0 2px 6px rgba(30,28,25,.06);
+  --elevation-2: 0 -2px 8px rgba(30,28,25,.08), 0 8px 28px rgba(30,28,25,.16);
+
+  --motion-press: 150ms ease-out;
+  --motion-sheet: 240ms cubic-bezier(.2,.8,.2,1);
+  --motion-settle: 1300ms;
+  --target-min: 44px;
+  --target-shopping-row: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #161513;
+    --color-surface: #1F1D1A;
+    --color-surface-raised: #2A2723;
+    --color-surface-sunken: #121110;
+    --color-text: #EEEAE3;
+    --color-text-muted: #ADA69B;
+    --color-border: #3A3631;
+    --color-border-strong: #7A7368;
+    --color-accent: #8CC4A2;
+    --color-on-accent: #10241A;
+    --color-accent-subtle: #213A2C;
+    --color-on-accent-subtle: #BFE3CC;
+    --color-focus: #8DB0FF;
+    --color-info-bg: #1E2A3B;
+    --color-info-text: #B9CDEB;
+    --color-warning-bg: #3B2D10;
+    --color-warning-text: #F4D18A;
+    --color-warning-border: #7A5A1C;
+    --color-success-bg: #1B3325;
+    --color-success-text: #A9DBBB;
+    --color-danger: #F0918A;
+    --color-highlight: #5A4712;
+    --color-on-highlight: #FFF3CF;
+    --color-reason-positive: #7DBE97;
+    --color-reason-negative: #E09468;
+    --color-reason-track: #121110;
+    --color-scrim: rgba(0, 0, 0, .6);
+    --elevation-1: none;
+    --elevation-2: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-press: 0ms; --motion-sheet: 0ms; --motion-settle: 0ms; }
+}
+</style>
+<style>
+/* Prototype styles. Colour, type, spacing, radius and elevation come only from the tokens above.
+   Shared look with prototypes #81 and #83: header, sheet, chips, 48 px pill buttons, bottom navigation.
+   Plan item and suggestion card follow the component sheet (docs/design-reference/components, section 2). */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; }
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; background: var(--color-surface-sunken); color: var(--color-text); font: var(--type-body); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+svg.i { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 20px; height: 20px; }
+svg.i.xs { width: 16px; height: 16px; }
+ul { list-style: none; margin: 0; padding: 0; }
+p { margin: 0; }
+.muted { color: var(--color-text-muted); }
+.small { font: var(--type-body-sm); }
+.label { font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+
+/* Layout: phone beside the control panel on a wide window, panel below on a narrow one */
+.layout { display: flex; flex-wrap: wrap; gap: var(--space-6); justify-content: center; align-items: flex-start; padding: var(--space-6) var(--space-4); }
+.phone { width: 390px; flex: none; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--elevation-1); }
+.bare body, html.bare { background: var(--color-bg); }
+.bare .layout { padding: 0; display: block; }
+.bare .phone { border: 0; border-radius: 0; box-shadow: none; width: 100%; max-width: 390px; }
+.bare .panel { display: none; }
+.shot *, .shot *::before, .shot *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
+
+/* A screen fills a 390 x 844 phone and grows when its content is longer */
+.screen { position: relative; min-height: 844px; display: flex; flex-direction: column; }
+.screen[hidden] { display: none; }
+.screen.fixed { height: 844px; overflow: hidden; }
+
+/* Top bar: "Plan", the range and count, the plan menu */
+.top { padding: var(--space-3) var(--space-4) var(--space-2); }
+.top h1 { margin: 0; font: var(--type-title-screen); }
+.top .sub { font: var(--type-body-sm); color: var(--color-text-muted); min-height: 20px; }
+.plan-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-2); }
+.top-actions { position: relative; display: flex; gap: var(--space-1); }
+.icon-btn { width: var(--target-min); height: var(--target-min); display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; border-radius: var(--radius-pill); color: var(--color-text); padding: 0; }
+.icon-btn[aria-expanded="true"] { background: var(--color-surface-sunken); }
+
+/* Menu (the plan menu: New plan, Past plans) */
+.menu { position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 3; width: 240px; margin: 0; padding: var(--space-1) 0; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--elevation-2); }
+.menu li { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-4); }
+
+/* Sections of the plan screen */
+.sec { margin: var(--space-4) var(--space-4) 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.sec-h { display: flex; flex-direction: column; gap: 2px; }
+.sec-h .small { color: var(--color-text-muted); }
+
+/* Plan item: a solid surface card (component sheet). Title, time and effort, remove, day chip, servings stepper. */
+.items { display: flex; flex-direction: column; gap: var(--space-3); }
+.item { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.item-top { display: flex; justify-content: space-between; gap: var(--space-2); }
+.what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.what .t { font: var(--type-body); font-weight: 700; }
+.what .m { font: var(--type-body-sm); color: var(--color-text-muted); }
+.item .rm { margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0; color: var(--color-text-muted); }
+.item-ctl { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+/* Day chip and stepper look 36 px tall; their tap areas are stretched to the 44 px minimum */
+.daychip { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-height: calc(var(--target-min) - var(--space-2)); padding: 0 var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: var(--type-body-sm); font-weight: 700; white-space: nowrap; }
+.daychip.on { background: var(--color-accent-subtle); border-color: var(--color-accent-subtle); color: var(--color-on-accent-subtle); }
+.daychip svg { width: 16px; height: 16px; }
+.daychip[aria-expanded="true"] { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-focus); }
+.daychip::after, .stepper button::after, .chip::after { content: ""; position: absolute; left: 0; right: 0; top: calc(-1 * var(--space-1)); bottom: calc(-1 * var(--space-1)); }
+.stepper { display: inline-flex; align-items: center; height: calc(var(--target-min) - var(--space-2)); border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-surface); }
+.stepper button { position: relative; width: var(--target-min); height: 100%; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; padding: 0; color: var(--color-text); border-radius: var(--radius-pill); }
+.stepper button svg { width: 18px; height: 18px; }
+.stepper button[disabled] { color: var(--color-text-muted); opacity: .45; cursor: not-allowed; }
+.stepper .v { font: var(--type-body-sm); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: var(--space-5); text-align: center; }
+
+/* Ranged plan: every day of the range as a header, empty days as a thin "Nothing yet" row, then Any day */
+.day-h { margin: var(--space-2) 0 calc(-1 * var(--space-1)); font: var(--type-body-sm); font-weight: 700; color: var(--color-text-muted); }
+.day-h:first-child { margin-top: 0; }
+.nothing { padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); font: var(--type-body-sm); color: var(--color-text-muted); }
+.day-h + .nothing { margin-top: calc(-1 * var(--space-2)); }
+
+/* Add recipes (opens Recipes in pick mode). Solid, not dashed: dashed edges belong to suggestions only. */
+.btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-pill); border: 1px solid transparent; font: var(--type-body); font-weight: 700; text-decoration: none; }
+.btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
+.btn.auto { width: auto; }
+.btn svg { width: 20px; height: 20px; }
+.link-btn { display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent); font: var(--type-body-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Suggest bar: "Suggest [-] 3 [+] more [Dinners v]", Under 30 min, Filters, Suggest */
+.sbar { margin: var(--space-5) 0 0; padding: var(--space-3) var(--space-4) var(--space-4); background: var(--color-surface-sunken); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); display: flex; flex-direction: column; gap: var(--space-3); }
+.sbar-row { display: flex; align-items: center; gap: var(--space-2); }
+.sbar-row .grow { flex: 1; }
+.sel { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-min); padding: 0 var(--space-2) 0 var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: var(--type-body); font-weight: 700; }
+.chip { position: relative; display: inline-flex; align-items: center; gap: var(--space-1); min-height: calc(var(--target-min) - var(--space-2)); padding: 0 var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: var(--type-body-sm); font-weight: 700; white-space: nowrap; }
+.chip svg { width: 16px; height: 16px; }
+.chip.inc { background: var(--color-accent-subtle); border-color: var(--color-accent); color: var(--color-on-accent-subtle); }
+.ctl { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-min); padding: 0 var(--space-4); border-radius: var(--radius-pill); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: var(--type-body-sm); font-weight: 700; }
+.ctl .n { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 var(--space-1); border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-on-accent); font: var(--type-label); }
+
+/* Suggestion card: no fill, 1.5 px dashed strong edge (component sheet), reasons, Why this?, Add / Another / Swap */
+.sug { border: 1.5px dashed var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.sug-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-2); }
+.reasons { display: flex; flex-direction: column; gap: var(--space-1); }
+.reasons li { display: grid; grid-template-columns: var(--space-4) 1fr; gap: var(--space-2); font: var(--type-body-sm); }
+.reasons .plus { color: var(--color-reason-positive); font-weight: 700; }
+.sug .why { align-self: flex-start; margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2)); }
+.sug-acts { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: var(--space-2); }
+.sug-acts .btn { padding: 0 var(--space-2); }
+/* Replaced in place (Another): fills with accent-subtle and says "New pick" (design reference README) */
+.sug.new { background: var(--color-accent-subtle); }
+.sug .new-pick { flex: none; padding-top: var(--space-1); font: var(--type-label); color: var(--color-on-accent-subtle); }
+/* Pool running out: an inline note under the cards */
+.pool-note { display: flex; gap: var(--space-2); align-items: flex-start; font: var(--type-body-sm); color: var(--color-text-muted); }
+.pool-note svg { width: 20px; height: 20px; color: var(--color-info-text); }
+
+/* Banners (finished plan, past plan) */
+.banner { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border-radius: var(--radius-md); font: var(--type-body-sm); }
+.banner svg { width: 20px; height: 20px; }
+.banner-info { background: var(--color-info-bg); color: var(--color-info-text); }
+.banner .grow { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.page-banner { margin: var(--space-1) var(--space-4) 0; }
+
+/* Messages (first run, empty pool): text only */
+.msg { padding: var(--space-5) var(--space-4); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); }
+.msg h2 { margin: 0; font: var(--type-heading); }
+.msg p { text-wrap: balance; }
+
+/* Bottom dock: toast above the footer and the tabs */
+.dock { margin-top: auto; position: relative; padding-top: var(--space-5); }
+.toast { position: absolute; left: var(--space-4); right: var(--space-4); bottom: calc(100% - var(--space-5) + var(--space-3)); z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); min-height: 52px; background: var(--color-surface-raised); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--elevation-2); font: var(--type-body-sm); }
+.toast .link-btn { flex: none; padding: 0 var(--space-3); }
+.foot { display: flex; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); background: var(--color-surface-raised); }
+.foot .btn-primary { flex: 1; }
+.nav { display: flex; border-top: 1px solid var(--color-border); background: var(--color-surface); padding-bottom: var(--space-4); }
+.nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0; min-height: 56px; color: var(--color-text-muted); text-decoration: none; font: var(--type-body-sm); }
+.nav a.on { color: var(--color-accent); font-weight: 700; }
+
+/* Bottom sheets. Fit-content by default; .tall fills the phone (as the #83 filter sheet). */
+.scrim { position: absolute; inset: 0; background: var(--color-scrim); z-index: 4; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(100% - var(--space-2)); z-index: 5; background: var(--color-surface-raised); border: 1px solid var(--color-border); border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--elevation-2); display: flex; flex-direction: column; overflow: hidden; }
+.sheet.tall { top: var(--space-2); }
+.sheet-top { padding: var(--space-2) var(--space-4) var(--space-3); display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--color-border); }
+.handle { align-self: center; width: 36px; height: 4px; border-radius: var(--radius-pill); background: var(--color-border-strong); margin-bottom: var(--space-2); }
+.sheet h2 { margin: 0; font: var(--type-title-sheet); }
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); min-height: var(--target-min); }
+.sheet-head h2 { padding-top: var(--space-2); }
+.sheet-head .link-btn { flex: none; margin-right: calc(-1 * var(--space-2)); }
+.sheet-body { padding: var(--space-4) var(--space-4) var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
+.sheet-foot { border-top: 1px solid var(--color-border); background: var(--color-surface-raised); padding: var(--space-3) var(--space-4) var(--space-5); }
+
+/* Day picker: Any day, then the days as a week grid (Mon to Sun) */
+.anyday { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 48px; border-radius: var(--radius-pill); border: 1px solid var(--color-border-strong); background: var(--color-surface); font: var(--type-body); font-weight: 700; }
+.anyday.on, .days button.on { background: var(--color-accent-subtle); border-color: var(--color-accent); color: var(--color-on-accent-subtle); }
+.anyday svg { width: 20px; height: 20px; }
+.days-range { font: var(--type-body-sm); font-weight: 700; color: var(--color-text-muted); }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-1); text-align: center; }
+.days .wd { font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); padding-bottom: var(--space-1); }
+.days button { min-height: 48px; padding: 0; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-surface); font: var(--type-amount); font-variant-numeric: tabular-nums; }
+
+/* Why this?: signed bars around a centre line, Against left, For right, labels on their side, no numbers */
+.axis { display: flex; justify-content: space-between; font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+.bars { display: flex; flex-direction: column; gap: var(--space-4); }
+.bars li { display: flex; flex-direction: column; gap: var(--space-2); font: var(--type-body-sm); }
+.bars li.for { text-align: right; }
+.track { position: relative; height: 10px; border-radius: var(--radius-pill); background: var(--color-reason-track); }
+.track::before { content: ""; position: absolute; left: 50%; top: calc(-1 * var(--space-1)); bottom: calc(-1 * var(--space-1)); width: 2px; margin-left: -1px; background: var(--color-border-strong); }
+.track i { position: absolute; top: 0; bottom: 0; width: var(--w); border-radius: var(--radius-pill); }
+.for .track i { left: 50%; background: var(--color-reason-positive); }
+.against .track i { right: 50%; background: var(--color-reason-negative); }
+
+/* Control panel (prototype chrome, not part of the design) */
+.panel { width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: var(--space-5); }
+.panel h1 { margin: 0; font: var(--type-title-sheet); }
+.panel a { color: var(--color-accent); }
+.panel .stack { display: flex; flex-direction: column; gap: var(--space-3); }
+#state-nav { display: flex; flex-direction: column; gap: var(--space-4); }
+.panel section { display: flex; flex-direction: column; gap: var(--space-2); }
+.panel ul { display: flex; flex-direction: column; }
+.panel li a { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); color: var(--color-text); text-decoration: none; font: var(--type-body-sm); }
+.panel li a[aria-current="true"] { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); font-weight: 700; }
+.panel .note { font: var(--type-body-sm); color: var(--color-text-muted); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); }
+.panel .note strong { color: var(--color-text); }
+.seg { display: flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-md); background: var(--color-surface-sunken); border: 1px solid var(--color-border); }
+.seg button { flex: 1; min-height: var(--target-min); display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: var(--type-body-sm); font-weight: 700; }
+.seg button[aria-pressed="true"] { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); border-color: var(--color-accent); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-recipes" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7.5h6"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 8h16l-1.5 11a1.5 1.5 0 0 1-1.5 1.3H7a1.5 1.5 0 0 1-1.5-1.3zM8.5 8a3.5 3.5 0 0 1 7 0"/></symbol>
+  </defs>
+</svg>
+
+<div class="layout">
+<main class="phone" id="phone" aria-label="Phone, 390 px">
+
+<!-- Reusable bits, cloned by the script so each is written once. A slot's data-v-<name> attributes fill the
+     clone's [data-v="<name>"] elements, so one template serves states that differ only in a count. -->
+<template id="t-head"><div class="top"><div class="plan-head"><div><h1>Plan</h1><div class="sub" data-v="sub"></div></div><div class="top-actions"><button class="icon-btn" aria-label="Plan menu" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button></div></div></div></template>
+<template id="t-nav"><nav class="nav"><a><svg class="i"><use href="#i-recipes"/></svg>Recipes</a><a class="on" aria-current="page"><svg class="i"><use href="#i-plan"/></svg>Plan</a><a><svg class="i"><use href="#i-shop"/></svg>Shopping</a></nav></template>
+<template id="t-add"><button class="btn btn-secondary"><svg class="i"><use href="#i-plus"/></svg>Add recipes</button></template>
+<template id="t-bar">
+  <div class="sbar" role="group" aria-label="Suggest">
+    <div class="sbar-row">
+      <span>Suggest</span>
+      <span class="stepper" role="group" aria-label="How many more"><button aria-label="Fewer"><svg class="i"><use href="#i-minus"/></svg></button><span class="v" data-v="count"></span><button aria-label="More"><svg class="i"><use href="#i-plus"/></svg></button></span>
+      <span>more</span>
+      <button class="sel" aria-haspopup="listbox">Dinners<svg class="i sm"><use href="#i-down"/></svg></button>
+    </div>
+    <div class="sbar-row">
+      <button class="chip" aria-pressed="false">Under 30 min</button>
+      <button class="ctl"><svg class="i sm"><use href="#i-filter"/></svg>Filters</button>
+      <span class="grow"></span>
+      <button class="btn btn-primary auto">Suggest</button>
+    </div>
+  </div>
+</template>
+
+<!-- Plan items. Servings show every stepper form: "2 servings", "As written" (null), a yield kind ("12 buns"). -->
+<template id="t-item-pasta"><li class="item"><div class="item-top"><div class="what"><span class="t">Fennel and sausage pasta</span><span class="m">30 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Fennel and sausage pasta"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip" data-v="day">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li></template>
+<template id="t-item-dal"><li class="item"><div class="item-top"><div class="what"><span class="t">Tarka dal</span><span class="m">40 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Tarka dal"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip" data-v="day">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">4 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li></template>
+<template id="t-item-crumble"><li class="item"><div class="item-top"><div class="what"><span class="t">Rhubarb and ginger crumble</span><span class="m">45 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Rhubarb and ginger crumble"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings" disabled><svg class="i"><use href="#i-minus"/></svg></button><span class="v">As written</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li></template>
+<template id="t-item-buns"><li class="item"><div class="item-top"><div class="what"><span class="t">Cinnamon buns</span><span class="m">2 hr 30 min &middot; Medium</span></div><button class="icon-btn rm" aria-label="Remove Cinnamon buns"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">12 buns</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li></template>
+<template id="t-item-traybake"><li class="item"><div class="item-top"><div class="what"><span class="t">Fennel, orange and chicken traybake</span><span class="m">50 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Fennel, orange and chicken traybake"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li></template>
+<template id="t-item-coriander"><li class="item"><div class="item-top"><div class="what"><span class="t">Coriander chicken with lime rice</span><span class="m">35 min &middot; Medium</span></div><button class="icon-btn rm" aria-label="Remove Coriander chicken with lime rice"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li></template>
+<template id="t-item-tacos"><li class="item"><div class="item-top"><div class="what"><span class="t">Fish tacos</span><span class="m">25 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Fish tacos"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li></template>
+
+<!-- The undated plan used by the plan and suggestion states: two dinners, a pudding and a bake -->
+<template id="t-plan-undated">
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <ul class="items"><div data-t="t-item-pasta"></div><div data-t="t-item-dal"></div><div data-t="t-item-crumble"></div><div data-t="t-item-buns"></div></ul>
+    <div data-t="t-add"></div>
+  </section>
+</template>
+
+<!-- Suggestion cards. Reasons point at each other (lime), as the variant A verdict describes. -->
+<template id="t-sug-traybake"><article class="sug"><div class="sug-head"><div class="what"><span class="t">Fennel, orange and chicken traybake</span><span class="m">50 min &middot; Easy</span></div></div><ul class="reasons"><li><span class="plus" aria-hidden="true">+</span><span>Uses the rest of the fennel from Fennel and sausage pasta</span></li><li><span class="plus" aria-hidden="true">+</span><span>Easy</span></li></ul><button class="link-btn why">Why this?</button><div class="sug-acts"><button class="btn btn-primary">Add</button><button class="btn btn-secondary">Another</button><button class="btn btn-secondary">Swap</button></div></article></template>
+<template id="t-sug-coriander"><article class="sug"><div class="sug-head"><div class="what"><span class="t">Coriander chicken with lime rice</span><span class="m">35 min &middot; Medium</span></div></div><ul class="reasons"><li><span class="plus" aria-hidden="true">+</span><span>Uses the rest of the lime from Fish tacos</span></li></ul><button class="link-btn why">Why this?</button><div class="sug-acts"><button class="btn btn-primary">Add</button><button class="btn btn-secondary">Another</button><button class="btn btn-secondary">Swap</button></div></article></template>
+<template id="t-sug-tacos"><article class="sug"><div class="sug-head"><div class="what"><span class="t">Fish tacos</span><span class="m">25 min &middot; Easy &middot; Favourite</span></div></div><ul class="reasons"><li><span class="plus" aria-hidden="true">+</span><span>Uses the rest of the lime from Coriander chicken with lime rice</span></li><li><span class="plus" aria-hidden="true">+</span><span>A favourite</span></li></ul><button class="link-btn why">Why this?</button><div class="sug-acts"><button class="btn btn-primary">Add</button><button class="btn btn-secondary">Another</button><button class="btn btn-secondary">Swap</button></div></article></template>
+<template id="t-suggested-head"><div class="sec-h"><span class="label">Suggested</span><span class="small">Not in the plan until added</span></div></template>
+
+<!-- ============ Plan ============ -->
+<section class="screen" data-state="plan-items" data-group="Plan" data-name="Plan items, no dates" data-ref="planner-screen 2 (header, In the plan as a flat list, + Add recipes, suggest bar) and 5 (servings); BRIEF 6.8 items 1 to 4; component sheet section 2; screenshot 47. Servings show all three forms: a number of servings, As written (null, minus disabled) and a yield kind (12 buns). Count default: 5 minus the 2 dinners = 3." hidden>
+  <div data-t="t-head" data-v-sub="4 recipes"></div>
+  <div data-t="t-plan-undated"></div>
+  <div data-t="t-bar" data-v-count="3"></div>
+  <div class="dock"><div data-t="t-nav"></div></div>
+</section>
+
+<section class="screen fixed" data-state="day-picker" data-group="Plan" data-name="Day picker" data-ref="planner-screen 5 (the day chip opens a sheet: Any day plus a grid of the plan's range, or the next 14 days from today when the plan has no range); BRIEF 6.8; screenshot 55. Opened from Tarka dal's Any day chip; this plan has no range, so the grid is the next 14 days from Mon 13 Oct." hidden>
+  <div data-t="t-head" data-v-sub="4 recipes"></div>
+  <div data-t="t-plan-undated"></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Day for Tarka dal">
+    <div class="sheet-top"><div class="handle"></div><div class="sheet-head"><h2>Tarka dal</h2><button class="link-btn">Close</button></div></div>
+    <div class="sheet-body">
+      <button class="anyday on" aria-pressed="true"><svg class="i"><use href="#i-check"/></svg>Any day</button>
+      <span class="days-range">13-26 Oct</span>
+      <div class="days">
+        <span class="wd">Mon</span><span class="wd">Tue</span><span class="wd">Wed</span><span class="wd">Thu</span><span class="wd">Fri</span><span class="wd">Sat</span><span class="wd">Sun</span>
+        <button aria-label="Mon 13 Oct">13</button><button aria-label="Tue 14 Oct">14</button><button aria-label="Wed 15 Oct">15</button><button aria-label="Thu 16 Oct">16</button><button aria-label="Fri 17 Oct">17</button><button aria-label="Sat 18 Oct">18</button><button aria-label="Sun 19 Oct">19</button>
+        <button aria-label="Mon 20 Oct">20</button><button aria-label="Tue 21 Oct">21</button><button aria-label="Wed 22 Oct">22</button><button aria-label="Thu 23 Oct">23</button><button aria-label="Fri 24 Oct">24</button><button aria-label="Sat 25 Oct">25</button><button aria-label="Sun 26 Oct">26</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" data-state="ranged" data-group="Plan" data-name="Plan with dates, empty days" data-ref="planner-screen 2 (grouped by day once any item is dated, then Any day) and 5 (with a date range every day shows, empty ones as a thin Nothing yet row); BRIEF 6.8 item 2; screenshots 56, 62. Range 13-19 Oct; count default 7 days minus 4 dinners = 3." hidden>
+  <div data-t="t-head" data-v-sub="13-19 Oct &middot; 4 recipes &middot; 3 on a day"></div>
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <ul class="items">
+      <li class="day-h">Mon 13 Oct</li>
+      <div data-t="t-item-pasta" data-v-day="Mon 13 Oct" data-day-on></div>
+      <li class="day-h">Tue 14 Oct</li>
+      <li class="nothing">Nothing yet</li>
+      <li class="day-h">Wed 15 Oct</li>
+      <div data-t="t-item-dal" data-v-day="Wed 15 Oct" data-day-on></div>
+      <li class="day-h">Thu 16 Oct</li>
+      <li class="nothing">Nothing yet</li>
+      <li class="day-h">Fri 17 Oct</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Lemon roast chicken</span><span class="m">1 hr 30 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Lemon roast chicken"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip on">Fri 17 Oct</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">4 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+      <li class="day-h">Sat 18 Oct</li>
+      <li class="nothing">Nothing yet</li>
+      <li class="day-h">Sun 19 Oct</li>
+      <li class="nothing">Nothing yet</li>
+      <li class="day-h">Any day</li>
+      <li class="item"><div class="item-top"><div class="what"><span class="t">Shakshuka</span><span class="m">30 min &middot; Easy</span></div><button class="icon-btn rm" aria-label="Remove Shakshuka"><svg class="i sm"><use href="#i-x"/></svg></button></div><div class="item-ctl"><button class="daychip">Any day</button><span class="stepper" role="group" aria-label="Servings"><button aria-label="Fewer servings"><svg class="i"><use href="#i-minus"/></svg></button><span class="v">2 servings</span><button aria-label="More servings"><svg class="i"><use href="#i-plus"/></svg></button></span></div></li>
+    </ul>
+    <div data-t="t-add"></div>
+  </section>
+  <div data-t="t-bar" data-v-count="3"></div>
+  <div class="dock"><div data-t="t-nav"></div></div>
+</section>
+
+<!-- ============ Suggestions ============ -->
+<section class="screen" data-state="suggestions" data-group="Suggestions" data-name="Suggested cards" data-ref="planner-screen 2 items 5 and 6, and 3 (card: title, time and effort, Favourite, up to two positive reasons, Why this?, Add, Another, Swap); suggestion-scoring 5 (reason copy); design reference README (Suggestions vs plan items); BRIEF 6.8; screenshots 48 to 50. The lime reasons point at each other, as the variant A verdict describes." hidden>
+  <div data-t="t-head" data-v-sub="4 recipes"></div>
+  <div data-t="t-plan-undated"></div>
+  <div data-t="t-bar" data-v-count="3"></div>
+  <section class="sec" aria-label="Suggested">
+    <div data-t="t-suggested-head"></div>
+    <div data-t="t-sug-traybake"></div>
+    <div data-t="t-sug-coriander"></div>
+    <div data-t="t-sug-tacos"></div>
+  </section>
+  <div class="dock">
+    <div class="foot"><button class="btn btn-secondary auto">Clear</button><button class="btn btn-primary">Add all 3</button></div>
+    <div data-t="t-nav"></div>
+  </div>
+</section>
+
+<section class="screen fixed" data-state="why-this" data-group="Suggestions" data-name="Why this?" data-ref="planner-screen 3 (a bottom sheet listing every reason, penalties included, each as a signed bar around a centre line; no numbers); suggestion-scoring 5; design reference README (Why this?); component sheet section 2; BRIEF 6.8; screenshot 51. Opened from the traybake card: its two card reasons plus the two against it, largest first." hidden>
+  <div data-t="t-head" data-v-sub="4 recipes"></div>
+  <div data-t="t-plan-undated"></div>
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="Why this?">
+    <div class="sheet-top"><div class="handle"></div><div class="sheet-head"><h2>Why Fennel, orange and chicken traybake?</h2><button class="link-btn">Close</button></div><p class="small muted">Longer bars count for more.</p></div>
+    <div class="sheet-body">
+      <div class="axis" aria-hidden="true"><span>&larr; Against</span><span>For &rarr;</span></div>
+      <ul class="bars">
+        <li class="for" style="--w: 42%"><span>Uses the rest of the fennel from Fennel and sausage pasta</span><span class="track"><i></i></span></li>
+        <li class="for" style="--w: 15%"><span>Easy</span><span class="track"><i></i></span></li>
+        <li class="against" style="--w: 13%"><span>Had it 10 days ago</span><span class="track"><i></i></span></li>
+        <li class="against" style="--w: 25%"><span>Another chicken dish</span><span class="track"><i></i></span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="screen" data-state="added" data-group="Suggestions" data-name="One added" data-ref="planner-screen 4 (Add: the suggestion becomes a plan item with default servings, no date, appended; toast with Undo; other cards keep their recipe); BRIEF 6.8; screenshot 54. Count default now 5 minus 3 dinners = 2." hidden>
+  <div data-t="t-head" data-v-sub="5 recipes"></div>
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <ul class="items"><div data-t="t-item-pasta"></div><div data-t="t-item-dal"></div><div data-t="t-item-crumble"></div><div data-t="t-item-buns"></div><div data-t="t-item-traybake"></div></ul>
+    <div data-t="t-add"></div>
+  </section>
+  <div data-t="t-bar" data-v-count="2"></div>
+  <section class="sec" aria-label="Suggested">
+    <div data-t="t-suggested-head"></div>
+    <div data-t="t-sug-coriander"></div>
+    <div data-t="t-sug-tacos"></div>
+  </section>
+  <div class="dock">
+    <div class="toast" role="status"><span>Added Fennel, orange and chicken traybake</span><button class="link-btn">Undo</button></div>
+    <div class="foot"><button class="btn btn-secondary auto">Clear</button><button class="btn btn-primary">Add all 2</button></div>
+    <div data-t="t-nav"></div>
+  </div>
+</section>
+
+<section class="screen" data-state="add-all" data-group="Suggestions" data-name="After Add all" data-ref="planner-screen 4 (Add all: every pending suggestion becomes a plan item, in card order; toast Added 4 to the plan, here 3); BRIEF 6.8; screenshot 58. No pending suggestions, so no Suggested section and no footer. Count default 5 minus 5 dinners, at least 1." hidden>
+  <div data-t="t-head" data-v-sub="7 recipes"></div>
+  <section class="sec" aria-label="In the plan">
+    <div class="sec-h"><span class="label">In the plan</span></div>
+    <ul class="items"><div data-t="t-item-pasta"></div><div data-t="t-item-dal"></div><div data-t="t-item-crumble"></div><div data-t="t-item-buns"></div><div data-t="t-item-traybake"></div><div data-t="t-item-coriander"></div><div data-t="t-item-tacos"></div></ul>
+    <div data-t="t-add"></div>
+  </section>
+  <div data-t="t-bar" data-v-count="1"></div>
+  <div class="dock">
+    <div class="toast" role="status"><span>Added 3 to the plan</span><button class="link-btn">Undo</button></div>
+    <div data-t="t-nav"></div>
+  </div>
+</section>
+
+</main>
+
+<aside class="panel" aria-label="Prototype controls">
+  <div class="stack">
+    <h1>Plan screen, suggestions and plan lifecycle</h1>
+    <p class="small muted">Prototype for issue #85. States only, no working logic. <a href="index.html">All states</a></p>
+  </div>
+  <section>
+    <span class="label">Theme</span>
+    <div class="seg" role="group" aria-label="Theme" id="theme-seg">
+      <button type="button" data-theme-set="system">System</button>
+      <button type="button" data-theme-set="light">Light</button>
+      <button type="button" data-theme-set="dark">Dark</button>
+    </div>
+  </section>
+  <p class="note" id="state-note"></p>
+  <nav id="state-nav" aria-label="States"></nav>
+</aside>
+</div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var root = document.documentElement;
+  if (params.get('bare') === '1') root.classList.add('bare');
+  if (params.get('shot') === '1') root.classList.add('shot');
+
+  // Theme: tokens.css switches on prefers-color-scheme. To force a theme, rewrite that one media rule.
+  var tokenSheet = document.getElementById('tokens').sheet;
+  var darkRule = null;
+  for (var i = 0; i < tokenSheet.cssRules.length; i++) {
+    var r = tokenSheet.cssRules[i];
+    if (r.media && /prefers-color-scheme:\s*dark/.test(r.media.mediaText)) darkRule = r;
+  }
+  var originalMedia = darkRule ? darkRule.media.mediaText : '';
+  function setTheme(t) {
+    if (darkRule) darkRule.media.mediaText = t === 'dark' ? 'all' : t === 'light' ? 'not all' : originalMedia;
+    if (t === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+    document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-theme-set') === t ? 'true' : 'false');
+    });
+    try { localStorage.setItem('fe-proto-theme', t); } catch (e) {}
+  }
+  var theme = params.get('theme');
+  if (!theme) { try { theme = localStorage.getItem('fe-proto-theme'); } catch (e) {} }
+  setTheme(theme === 'light' || theme === 'dark' ? theme : 'system');
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-set')); });
+  });
+
+  // Fill template slots until none are left, so a template may hold slots of its own.
+  // A slot's data-v-<name> attributes set the text of the clone's [data-v="<name>"] elements;
+  // data-day-on marks the clone's day chip as dated.
+  var slot, guard = 0;
+  while ((slot = document.querySelector('[data-t]')) && guard++ < 1000) {
+    var holder = document.createElement('div');
+    holder.appendChild(document.getElementById(slot.getAttribute('data-t')).content.cloneNode(true));
+    Array.prototype.forEach.call(slot.attributes, function (a) {
+      if (a.name.indexOf('data-v-') !== 0) return;
+      holder.querySelectorAll('[data-v="' + a.name.slice(7) + '"]').forEach(function (el) { el.textContent = a.value; });
+    });
+    if (slot.hasAttribute('data-day-on')) holder.querySelectorAll('.daychip').forEach(function (c) { c.classList.add('on'); });
+    holder.querySelectorAll('[data-v]').forEach(function (el) { el.removeAttribute('data-v'); });
+    slot.replaceWith.apply(slot, Array.prototype.slice.call(holder.childNodes));
+  }
+
+  // State switcher
+  var screens = Array.prototype.slice.call(document.querySelectorAll('.screen'));
+  var want = params.get('state');
+  var current = screens.filter(function (s) { return s.dataset.state === want; })[0] || screens[0];
+  current.hidden = false;
+  document.title = current.dataset.group + ': ' + current.dataset.name + ' - prototype #85';
+  var note = document.getElementById('state-note');
+  note.innerHTML = '<strong></strong><br><span></span>';
+  note.firstChild.textContent = current.dataset.group + ': ' + current.dataset.name;
+  note.lastChild.textContent = 'From ' + current.dataset.ref;
+
+  var nav = document.getElementById('state-nav');
+  var groups = {};
+  screens.forEach(function (s) {
+    var g = s.dataset.group;
+    if (!groups[g]) {
+      var sec = document.createElement('section');
+      sec.innerHTML = '<span class="label"></span><ul></ul>';
+      sec.firstChild.textContent = g;
+      nav.appendChild(sec);
+      groups[g] = sec.querySelector('ul');
+    }
+    var li = document.createElement('li');
+    var a = document.createElement('a');
+    a.href = '?state=' + s.dataset.state;
+    a.textContent = s.dataset.name;
+    if (s === current) a.setAttribute('aria-current', 'true');
+    li.appendChild(a);
+    groups[g].appendChild(li);
+  });
+
+  // Keep the bare and shot flags when following links inside the prototype
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="?state="]');
+    if (!a) return;
+    var next = new URLSearchParams(a.getAttribute('href').slice(1));
+    ['bare', 'shot'].forEach(function (k) { if (params.get(k)) next.set(k, params.get(k)); });
+    e.preventDefault();
+    location.search = next.toString();
+  });
+})();
+</script>
+</body>
+</html>
