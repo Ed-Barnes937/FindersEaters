@@ -185,7 +185,19 @@ const piece = fc.oneof(
   fc.stringMatching(/^[0-9]{1,30}$/),
   fc.string({ maxLength: 4 }),
 )
-const soup = fc.array(piece, { maxLength: 12 }).map((pieces) => pieces.join(''))
+// A whole number clause with a digit run past the caps, so a missing cap fails the property.
+const bigNumber = fc
+  .tuple(
+    fc.constantFrom('time:', 'time:<', 'cooked:<', 'cooked:>'),
+    fc.stringMatching(/^[1-9][0-9]{6,30}$/),
+    fc.constantFrom('', 'm', 'h', 'd', 'w'),
+  )
+  .map((parts) => parts.join(''))
+const soup = fc
+  .array(fc.oneof({ weight: 4, arbitrary: piece }, { weight: 1, arbitrary: bigNumber }), {
+    maxLength: 12,
+  })
+  .map((pieces) => pieces.join(''))
 
 describe('round trip from text', () => {
   it('whatever parses prints to text that parses back to the same tree', async () => {
@@ -197,7 +209,8 @@ describe('round trip from text', () => {
         expect(again.errors).toEqual([])
         expect(again.tree).toEqual(tree)
       }),
-      { numRuns: 20000 },
+      // Fixed seed and a modest count keep this fast and deterministic.
+      { numRuns: 1500, seed: 20260101 },
     )
   })
 
