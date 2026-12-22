@@ -96,6 +96,21 @@ const packs = z.array(
 
 const aisles = z.array(z.strictObject({ ingredient: slug, aisle: z.string().min(1) }))
 
+/** The scaling notes' boolean properties (docs/spec/scaling.md section 6); missing means false. */
+export const SCALING_FLAGS = ['whole_only', 'seasoning'] as const
+const scaling = z.array(
+  z
+    .strictObject({
+      ingredient: slug,
+      whole_only: z.boolean().optional(),
+      seasoning: z.boolean().optional(),
+    })
+    .refine(
+      (s) => s.whole_only !== undefined || s.seasoning !== undefined,
+      'set whole_only or seasoning',
+    ),
+)
+
 const links = z.array(
   z.strictObject({
     ingredient: slug,
@@ -124,7 +139,13 @@ const retired = z.array(
     ),
 )
 
+/** A short list of common ingredients the always-have editor suggests (shopping-list.md section 5). */
+const alwaysHave = z.array(slug)
+
 const expectations = z.array(z.strictObject({ name: z.string().min(1), slug }))
+
+/** Golden-set ingredients that deliberately do not resolve; read by `kb gaps`, not by the build. */
+const acceptedGaps = z.array(z.strictObject({ name: z.string().min(1), reason: z.string().min(1) }))
 
 const files = {
   'ingredients.yaml': ingredients,
@@ -134,10 +155,13 @@ const files = {
   'measures.yaml': measures,
   'packs.yaml': packs,
   'aisles.yaml': aisles,
+  'scaling.yaml': scaling,
   'links.yaml': links,
   'protein-branches.yaml': proteinBranches,
   'retired.yaml': retired,
   'expectations.yaml': expectations,
+  'always-have.yaml': alwaysHave,
+  'accepted-gaps.yaml': acceptedGaps,
 } as const
 
 export const OWN_FILE_NAMES = Object.keys(files)
@@ -150,11 +174,15 @@ export interface OwnLayer {
   measures: z.infer<typeof measures>
   packs: z.infer<typeof packs>
   aisles: z.infer<typeof aisles>
+  scaling: z.infer<typeof scaling>
   links: z.infer<typeof links>
   proteinBranches: z.infer<typeof proteinBranches>
   retired: z.infer<typeof retired>
   /** Names that must resolve to a given ingredient (the known UK clashes). */
   expectations: z.infer<typeof expectations>
+  /** Slugs suggested to a household's always-have list, most common first. */
+  alwaysHave: z.infer<typeof alwaysHave>
+  acceptedGaps: z.infer<typeof acceptedGaps>
 }
 
 function read<K extends keyof typeof files>(
@@ -185,10 +213,13 @@ export function parseOwnLayer(contents: Record<string, string>): OwnLayer {
     measures: read(contents, 'measures.yaml'),
     packs: read(contents, 'packs.yaml'),
     aisles: read(contents, 'aisles.yaml'),
+    scaling: read(contents, 'scaling.yaml'),
     links: read(contents, 'links.yaml'),
     proteinBranches: read(contents, 'protein-branches.yaml'),
     retired: read(contents, 'retired.yaml'),
     expectations: read(contents, 'expectations.yaml'),
+    alwaysHave: read(contents, 'always-have.yaml'),
+    acceptedGaps: read(contents, 'accepted-gaps.yaml'),
   }
 }
 

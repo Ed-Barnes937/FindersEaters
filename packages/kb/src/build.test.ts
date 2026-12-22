@@ -182,6 +182,40 @@ describe('own-layer references', () => {
     ).toThrow(/unobtainium/)
   })
 
+  it('fails the build on an always-have suggestion that does not exist', () => {
+    expect(() => build({ ...ownFiles, 'always-have.yaml': '- unobtainium' })).toThrow(
+      /always-have.yaml.*unobtainium/,
+    )
+  })
+
+  it('carries the always-have suggestions in the own layer order', () => {
+    const a = build({ ...ownFiles, 'always-have.yaml': '- onion\n- cheddar' })
+    const id = (slug: string) => a.ingredients.find((i) => i.slug === slug)!.id
+    expect(a.alwaysHaveSuggestions).toEqual([id('onion'), id('cheddar')])
+  })
+
+  it('carries whole_only and seasoning as own-layer flags on the artifact', () => {
+    const a = build({
+      ...ownFiles,
+      'scaling.yaml':
+        '- ingredient: onion\n  whole_only: true\n- ingredient: cheddar\n  seasoning: false',
+    })
+    const id = (slug: string) => a.ingredients.find((i) => i.slug === slug)!.id
+    expect(a.scalingFlags).toEqual(
+      expect.arrayContaining([
+        { ingredient: id('onion'), flag: 'whole_only', value: true, source: 'own' },
+        { ingredient: id('cheddar'), flag: 'seasoning', value: false, source: 'own' },
+      ]),
+    )
+    expect(a.scalingFlags).toHaveLength(2)
+  })
+
+  it('fails on a scaling entry for an unknown ingredient', () => {
+    expect(() =>
+      build({ ...ownFiles, 'scaling.yaml': '- ingredient: nope\n  seasoning: true' }),
+    ).toThrow(KbBuildError)
+  })
+
   it('lists every problem at once', () => {
     try {
       build({

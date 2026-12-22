@@ -18,6 +18,17 @@ const own = {
   slug: brussels-sprouts
   name: Brussels sprouts
 `,
+  'scaling.yaml': `
+- ingredient: onion
+  whole_only: true
+- ingredient: onion-powder
+  whole_only: false
+  seasoning: true
+- ingredient: chicken
+  seasoning: true
+- ingredient: chicken-breast
+  seasoning: false
+`,
   'dietary.yaml': `${ownFiles['dietary.yaml']}
 - ingredient: chicken-stock
   properties:
@@ -134,7 +145,25 @@ describe('measures, packs and aisles', () => {
   it('inherits an aisle from the nearest ancestor with one, own value winning', () => {
     expect(kb.aisle(id('red-onion'))).toBe('fruit-and-veg')
     expect(kb.aisle(id('chicken-stock'))).toBe('cupboard')
-    expect(kb.aisle(id('cheddar'))).toBeNull()
+    expect(kb.aisle(id('cheddar'))).toBe('dairy-and-eggs')
+  })
+})
+
+describe('scaling properties', () => {
+  it('inherits whole_only down "is a", the nearer explicit value winning', () => {
+    expect(kb.wholeOnly(id('onion'))).toBe(true)
+    expect(kb.wholeOnly(id('red-onion'))).toBe(true)
+    expect(kb.wholeOnly(id('onion-powder'))).toBe(false)
+  })
+  it('inherits seasoning the same way, and an explicit false beats an ancestor', () => {
+    expect(kb.seasoning(id('chicken'))).toBe(true)
+    expect(kb.seasoning(id('chicken-breast'))).toBe(false)
+    expect(kb.seasoning(id('onion-powder'))).toBe(true)
+  })
+  it('reads missing as false', () => {
+    expect(kb.wholeOnly(id('cheddar'))).toBe(false)
+    expect(kb.seasoning(id('cheddar'))).toBe(false)
+    expect(kb.seasoning(id('red-onion'))).toBe(false)
   })
 })
 

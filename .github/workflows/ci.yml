@@ -79,6 +79,11 @@ jobs:
       - name: Destructive-statement lint
         run: pnpm --filter @finders-eaters/db migrations:lint
 
+      # Dev golden-set ingredients against the artifact built above (no database):
+      # fails on one that neither resolves nor is in packages/kb/own/accepted-gaps.yaml.
+      - name: KB gap list
+        run: pnpm --filter @finders-eaters/kb kb gaps
+
       - name: Lint, typecheck, unit and database tests, build
         run: pnpm exec turbo run lint typecheck test build
 

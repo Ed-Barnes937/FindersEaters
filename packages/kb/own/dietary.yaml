@@ -1,13 +1,255 @@
-# Direct values, set on high branches; they inherit down "is a" and "made from" at read time.
+# Tri-state dietary properties (docs/spec/food-knowledge-base.md section 5), set on high branches;
+# they inherit down "is a" and "made from" at read time (a "yes" up any chain wins over an
+# inherited "no"; a nearer explicit value wins). Unknown beats wrong: where a branch is mixed
+# the property is left unset (reads as unknown) or set to 'unknown' to override a "no" above.
+# Key: M meat or poultry, F fish or shellfish, O other animal product (dairy, egg, honey,
+# gelatine, rennet), G gluten, K milk, E egg, N tree nuts or peanuts. Judged calls are in
+# CURATION-NOTES.md.
+
+# ---- Animal branches.
 - ingredient: meat
-  properties:
-    contains_meat_poultry: 'yes'
-- ingredient: wheat-flour
-  properties:
-    contains_gluten: 'yes'
-- ingredient: milk
-  properties:
-    contains_milk: 'yes'
+  properties: { contains_meat_poultry: 'yes', contains_fish_shellfish: 'no' }
+- ingredient: poultry
+  properties: { contains_meat_poultry: 'yes', contains_fish_shellfish: 'no' }
+- ingredient: fish
+  properties: { contains_fish_shellfish: 'yes', contains_meat_poultry: 'no' }
+- ingredient: shellfish
+  properties: { contains_fish_shellfish: 'yes', contains_meat_poultry: 'no' }
+# Lard, suet and tallow: animal fat counts as meat for the vegetarian tags.
+- ingredient: animal-fat
+  properties: { contains_meat_poultry: 'yes', contains_fish_shellfish: 'no' }
 - ingredient: egg
   properties:
     contains_egg: 'yes'
+    contains_other_animal_product: 'yes'
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+- ingredient: dairy
+  properties:
+    contains_milk: 'yes'
+    contains_other_animal_product: 'yes'
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+- ingredient: milk
+  properties: { contains_milk: 'yes' }
+- ingredient: honey
+  properties:
+    contains_other_animal_product: 'yes'
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+    contains_milk: 'no'
+    contains_egg: 'no'
+- ingredient: gelatin
+  properties: { contains_other_animal_product: 'yes' }
+# Plant milks sit under their own roots, not "dairy".
+- ingredient: almond-milk
+  properties:
+    {
+      contains_milk: 'no',
+      contains_other_animal_product: 'no',
+      contains_tree_nuts_or_peanuts: 'yes',
+    }
+- ingredient: oat-milk
+  properties:
+    {
+      contains_milk: 'no',
+      contains_other_animal_product: 'no',
+      contains_meat_poultry: 'no',
+      contains_fish_shellfish: 'no',
+      contains_egg: 'no',
+    }
+- ingredient: soy-milk
+  properties:
+    {
+      contains_milk: 'no',
+      contains_other_animal_product: 'no',
+      contains_meat_poultry: 'no',
+      contains_fish_shellfish: 'no',
+      contains_egg: 'no',
+    }
+
+# ---- Plant branches that are plain produce.
+- ingredient: vegetable
+  properties: &plain_produce
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+    contains_other_animal_product: 'no'
+    contains_gluten: 'no'
+    contains_milk: 'no'
+    contains_egg: 'no'
+    contains_tree_nuts_or_peanuts: 'no'
+- ingredient: fruit
+  properties: *plain_produce
+- ingredient: mushroom
+  properties: *plain_produce
+- ingredient: legume
+  properties: *plain_produce
+# A peanut is a legume that counts as a nut here (spec: tree nuts or peanuts).
+- ingredient: peanut
+  properties: { contains_tree_nuts_or_peanuts: 'yes' }
+- ingredient: nut
+  properties:
+    contains_tree_nuts_or_peanuts: 'yes'
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+    contains_other_animal_product: 'no'
+    contains_milk: 'no'
+    contains_egg: 'no'
+    contains_gluten: 'no'
+# A filling with chocolate and coconut pieces sits under "fruit" in OFF but is not plain produce.
+- ingredient: chocolate-flavor-filling-with-pieces-of-coconut
+  properties: &all_unknown
+    contains_meat_poultry: 'unknown'
+    contains_fish_shellfish: 'unknown'
+    contains_other_animal_product: 'unknown'
+    contains_gluten: 'unknown'
+    contains_milk: 'unknown'
+    contains_egg: 'unknown'
+    contains_tree_nuts_or_peanuts: 'unknown'
+# Coconut is a fruit, and the spec allows it for nut free.
+- ingredient: coconut
+  properties: { contains_tree_nuts_or_peanuts: 'no' }
+
+# ---- Grain, flour and bread: gluten.
+- ingredient: wheat
+  properties: { contains_gluten: 'yes' }
+- ingredient: barley
+  properties: { contains_gluten: 'yes' }
+- ingredient: rye
+  properties: { contains_gluten: 'yes' }
+- ingredient: spelt
+  properties: { contains_gluten: 'yes' }
+# Standard oats (the spec's definition); a certified gluten-free oat would be a child with 'no'.
+- ingredient: oat
+  properties: { contains_gluten: 'yes' }
+- ingredient: gluten
+  properties: { contains_gluten: 'yes' }
+- ingredient: wheat-flour
+  properties: { contains_gluten: 'yes' }
+- ingredient: bread
+  properties: { contains_gluten: 'yes' }
+- ingredient: pasta
+  properties: { contains_gluten: 'yes' }
+- ingredient: biscuit
+  properties: { contains_gluten: 'yes' }
+- ingredient: cake
+  properties: { contains_gluten: 'yes' }
+- ingredient: rice
+  properties: { contains_gluten: 'no' }
+- ingredient: corn
+  properties: { contains_gluten: 'no' }
+- ingredient: buckwheat
+  properties: { contains_gluten: 'no' }
+- ingredient: quinoa
+  properties: { contains_gluten: 'no' }
+- ingredient: corn-starch
+  properties: { contains_gluten: 'no' }
+
+# ---- Fats and sugars.
+- ingredient: vegetable-oil
+  properties:
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+    contains_other_animal_product: 'no'
+    contains_gluten: 'no'
+    contains_milk: 'no'
+    contains_egg: 'no'
+- ingredient: olive-oil
+  properties: { contains_tree_nuts_or_peanuts: 'no' }
+- ingredient: sunflower-oil
+  properties: { contains_tree_nuts_or_peanuts: 'no' }
+- ingredient: sugar
+  properties:
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+    contains_other_animal_product: 'no'
+    contains_gluten: 'no'
+    contains_milk: 'no'
+    contains_egg: 'no'
+    contains_tree_nuts_or_peanuts: 'no'
+
+# ---- Salt, herbs and spices. Single spices are plain; blends and pastes are not.
+- ingredient: salt
+  properties: *plain_produce
+- ingredient: herb
+  properties: *plain_produce
+- ingredient: spice
+  properties:
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+    contains_other_animal_product: 'no'
+    contains_milk: 'no'
+    contains_egg: 'no'
+- ingredient: pepper
+  properties: *plain_produce
+# Blends can carry wheat as filler or anti-caking; pastes can carry shrimp paste, milk and nuts.
+- ingredient: mixed-spices
+  properties: { contains_gluten: 'unknown' }
+- ingredient: curry-paste
+  properties: *all_unknown
+- ingredient: curry-powder
+  properties: { contains_gluten: 'unknown' }
+
+# ---- Brand-variable items (a guide, not allergen safety), set explicitly and conservatively.
+- ingredient: soy-sauce
+  properties:
+    contains_gluten: 'yes'
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+    contains_milk: 'no'
+    contains_egg: 'no'
+- ingredient: tamari
+  properties: { contains_gluten: 'unknown' }
+- ingredient: worcestershire-sauce
+  properties:
+    contains_fish_shellfish: 'yes'
+    contains_meat_poultry: 'no'
+    contains_gluten: 'unknown'
+- ingredient: fish-sauce
+  properties:
+    contains_fish_shellfish: 'yes'
+    contains_meat_poultry: 'no'
+- ingredient: mayonnaise
+  properties:
+    contains_egg: 'yes'
+    contains_other_animal_product: 'yes'
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+- ingredient: stock-cube
+  properties: *all_unknown
+- ingredient: vegetable-stock-cube
+  properties: { contains_meat_poultry: 'no', contains_fish_shellfish: 'no' }
+- ingredient: beef-stock-cube
+  properties: { contains_meat_poultry: 'yes' }
+- ingredient: chicken-stock-cube
+  properties: { contains_meat_poultry: 'yes' }
+- ingredient: beef-broth
+  properties: { contains_meat_poultry: 'yes' }
+- ingredient: chicken-broth
+  properties: { contains_meat_poultry: 'yes' }
+- ingredient: poultry-broth
+  properties: { contains_meat_poultry: 'yes' }
+- ingredient: meat-stock
+  properties: { contains_meat_poultry: 'yes' }
+- ingredient: pork-stock
+  properties: { contains_meat_poultry: 'yes' }
+- ingredient: fish-stock
+  properties: { contains_fish_shellfish: 'yes' }
+- ingredient: vegetable-broth
+  properties: { contains_meat_poultry: 'no', contains_fish_shellfish: 'no' }
+
+# ---- Soya and pulse proteins.
+- ingredient: tofu
+  properties:
+    contains_meat_poultry: 'no'
+    contains_fish_shellfish: 'no'
+    contains_other_animal_product: 'no'
+    contains_milk: 'no'
+    contains_egg: 'no'
+    contains_gluten: 'no'
+    contains_tree_nuts_or_peanuts: 'no'
+# UK egg noodles are wheat noodles made with egg.
+- ingredient: egg-noodles
+  properties: { contains_gluten: 'yes', contains_egg: 'yes', contains_other_animal_product: 'yes' }
+- ingredient: seitan
+  properties: { contains_gluten: 'yes' }

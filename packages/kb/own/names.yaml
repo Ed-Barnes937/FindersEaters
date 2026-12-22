@@ -8,3 +8,10 @@
   lang: en-gb
   display_name: Cornflour
   names: [cornflour]
+- ingredient: monosodium-glutamate
+  lang: en-gb
+  names: [msg, mono sodium glutamate]
+# Recipes write "coriander" for the fresh leaf; OFF's coriander is the plant (a herb, shopped dried).
+- ingredient: coriander-leaf
+  lang: en-gb
+  names: [coriander]
