@@ -21,7 +21,7 @@ function renderAt(
   let status = initial
   const session = {
     status: vi.fn(() => Promise.resolve(status)),
-    signedIn: vi.fn((_userId: string) => {
+    signedIn: vi.fn<(userId: string) => Promise<void>>(() => {
       status = 'signed-in'
       return Promise.resolve()
     }),

@@ -10,7 +10,7 @@ import { SignInPage, type SignInPageProps } from './SignInPage.tsx'
 afterEach(() => vi.useRealTimers())
 
 function renderPage({
-  result = { kind: 'signed-in' },
+  result = { kind: 'signed-in', userId: 'u1' },
   installedAppHint = false,
 }: { result?: SignInResult | Promise<SignInResult>; installedAppHint?: boolean } = {}) {
   const signIn = vi.fn<SignInPageProps['signIn']>(() => Promise.resolve(result))
@@ -59,9 +59,9 @@ it('signs in with what was typed, and waits while the server answers', async () 
   expect(button.hasAttribute('data-disabled')).toBe(true)
   expect(onSignedIn).not.toHaveBeenCalled()
 
-  act(() => answer({ kind: 'signed-in' }))
+  act(() => answer({ kind: 'signed-in', userId: 'u1' }))
 
-  await waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce())
+  await waitFor(() => expect(onSignedIn).toHaveBeenCalledExactlyOnceWith('u1'))
 })
 
 it('says the email and password do not match, on the password field', async () => {
@@ -108,7 +108,7 @@ it('says when the server did not answer', async () => {
 
 it('clears the last error when signing in again', async () => {
   let call = 0
-  const results: SignInResult[] = [{ kind: 'wrong-password' }, { kind: 'signed-in' }]
+  const results: SignInResult[] = [{ kind: 'wrong-password' }, { kind: 'signed-in', userId: 'u1' }]
   const signIn = vi.fn(() => Promise.resolve(results[call++]!))
   render(<SignInPage signIn={signIn} onSignedIn={() => {}} installedAppHint={false} />)
   const user = userEvent.setup()

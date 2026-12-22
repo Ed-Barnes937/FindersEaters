@@ -139,7 +139,8 @@ export function createOfflineClient({
 
   const store = createStore(dbName, 'query-cache')
   const persister: Persister = {
-    persistClient: (client) => set(RECORD_KEY, { ...client, account } satisfies AccountRecord, store),
+    persistClient: (client) =>
+      set(RECORD_KEY, { ...client, account } satisfies AccountRecord, store),
     restoreClient: async () => {
       try {
         const record = await get<AccountRecord>(RECORD_KEY, store)

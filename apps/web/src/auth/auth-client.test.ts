@@ -173,7 +173,9 @@ describe('session', () => {
   it('asks again when the device comes back online after an unknown answer, so the queue can go', async () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))
     const seen: string[] = []
-    const session = createSession({ onSignedIn: async (userId) => void seen.push(userId) })
+    const session = createSession({
+      onSignedIn: (userId) => Promise.resolve(void seen.push(userId)),
+    })
     expect(await session.status()).toBe('unknown')
 
     // A fresh answer per request: sessions from other tests listen too.

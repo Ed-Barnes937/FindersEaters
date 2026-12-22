@@ -4,10 +4,10 @@
 import 'fake-indexeddb/auto'
 
 import { onlineManager } from '@tanstack/react-query'
-import { persistQueryClient } from '@tanstack/react-query-persist-client'
+import { persistQueryClient, type Persister } from '@tanstack/react-query-persist-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clearOfflineState, createOfflineClient, PERSIST_MAX_AGE_MS } from './offline-client.ts'
+import { clearOfflineState, createOfflineClient } from './offline-client.ts'
 
 const KEY = ['probe']
 
@@ -62,10 +62,9 @@ function queue(client: { queryClient: import('@tanstack/react-query').QueryClien
 
 const unauthorized = () => Promise.reject(Object.assign(new Error('Unauthorized'), { status: 401 }))
 
-async function persistedQueue(persister: { restoreClient: () => Promise<unknown> }) {
+async function persistedQueue(persister: Persister) {
   const restored = (await persister.restoreClient()) as
-    | { clientState: { mutations: { state: { variables: unknown } }[] } }
-    | undefined
+    { clientState: { mutations: { state: { variables: unknown } }[] } } | undefined
   return restored?.clientState.mutations.map((m) => m.state.variables) ?? []
 }
 
@@ -82,10 +81,12 @@ describe('the session ends while changes are queued (auth.md section 6)', () => 
     await vi.waitFor(async () =>
       expect(await persistedQueue(ann.persister)).toEqual([{ n: 1 }, { n: 2 }]),
     )
-    expect(ann.queryClient.getMutationCache().getAll().map((m) => m.state.status)).toEqual([
-      'pending',
-      'pending',
-    ])
+    expect(
+      ann.queryClient
+        .getMutationCache()
+        .getAll()
+        .map((m) => m.state.status),
+    ).toEqual(['pending', 'pending'])
     expect(events).toEqual([{ type: 'unauthorized' }])
   })
 

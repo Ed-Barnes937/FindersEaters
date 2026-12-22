@@ -14,6 +14,7 @@ export const mutations = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(variables),
     })
-    if (!res.ok) throw new Error(`offline-probe failed: ${res.status}`)
+    if (!res.ok)
+      throw Object.assign(new Error(`offline-probe failed: ${res.status}`), { status: res.status })
   },
 } satisfies Record<string, MutationFn>
