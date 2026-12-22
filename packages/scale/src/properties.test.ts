@@ -27,16 +27,21 @@ const lineArb = fc
     const qty = spread ? `${n}-${n + spread}` : String(n)
     const text = `${qty}${unit ? ` ${unit.text}` : ''} stuff`
     const spec: Spec = { qty, min: n, max: n + spread, unit }
-    return { text, spec, ingredient: egg && !unit ? 'egg' : null }
+    // The text outside the quantity and unit spans: only what lies between them may survive.
+    const outside = unit ? ['', ' ', ' stuff'] : ['', ' stuff']
+    return { text, spec, outside, ingredient: egg && !unit ? 'egg' : null }
   })
 
-const recipeArb = fc.array(lineArb, { minLength: 1, maxLength: 6 }).map((ls): ScaleRecipe => ({
-  servings: 4,
-  unitSystem: 'uk',
-  text: ls.map((l) => l.text),
-  lines: ls.map((l, i) => line(i, l.text, [l.spec])),
-  ingredient: (i) => ls[i]!.ingredient,
-}))
+const recipeArb = fc
+  .array(lineArb, { minLength: 1, maxLength: 6 })
+  .map((ls): ScaleRecipe & { outside: string[][] } => ({
+    servings: 4,
+    unitSystem: 'uk',
+    text: ls.map((l) => l.text),
+    lines: ls.map((l, i) => line(i, l.text, [l.spec])),
+    ingredient: (i) => ls[i]!.ingredient,
+    outside: ls.map((l) => l.outside),
+  }))
 
 const target = fc.integer({ min: 1, max: 40 })
 
@@ -59,12 +64,15 @@ describe('scale (properties)', () => {
     )
   })
 
-  it('keeps the line text other than the quantity and unit words', async () => {
+  it('keeps the line text other than the quantity and unit spans', async () => {
+    const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     await fc.assert(
       fc.property(recipeArb, target, (r, t) => {
-        for (const l of scale(r, t, kb).lines) {
-          expect(l.text.endsWith(' stuff')).toBe(true)
-        }
+        scale(r, t, kb).lines.forEach((l, i) => {
+          // Everything outside the spans is as written; each span became one unspaced word.
+          const outside = r.outside[i]!.map(escape).join('\\S+')
+          expect(l.text).toMatch(new RegExp(`^${outside}$`))
+        })
       }),
     )
   })

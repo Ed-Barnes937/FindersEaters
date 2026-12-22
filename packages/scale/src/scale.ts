@@ -123,7 +123,16 @@ const PLURAL_UNITS = new Set([
   'sprig',
   'head',
   'stalk',
+  'cup',
+  'pint',
+  'tbsp',
+  'tsp',
 ])
+/**
+ * The singular word to pluralise per unit id, where it is not the id itself. The
+ * abbreviations "tbsp" and "tsp" never match, so only the long forms pluralise.
+ */
+const PLURAL_WORD: Record<string, string> = { tbsp: 'tablespoon', tsp: 'teaspoon' }
 const pluralOf = (word: string) => (/(ch|sh|s|x)$/.test(word) ? `${word}es` : `${word}s`)
 
 /** `word` with the first letter's case taken from `like`. */
@@ -193,6 +202,7 @@ function scalePart(
   recipe: ScaleRecipe,
   kb: ScaleKb,
   edits: Edit[],
+  original: string,
 ): ScaledPart {
   const quantity = part.quantity.value
   const unit = part.unit.value
@@ -272,7 +282,6 @@ function scalePart(
       second: scaleMeasure(quantity.arithmetic.second, factor),
     },
   }
-  if (!quantity.alternative) amount.alternative = null
 
   if (factor !== 1) {
     const ends = min === max ? [min] : [min, max]
@@ -282,14 +291,22 @@ function scalePart(
     if (unit && shown && shown.unit !== unitId) edits.push({ span: unit.span, text: shown.unit })
     if (unit && PLURAL_UNITS.has(unit.id)) {
       const word = unit.text.toLowerCase()
-      if (word === unit.id || word === pluralOf(unit.id)) {
-        const next = roundKitchen(max) > 1 ? pluralOf(unit.id) : unit.id
+      const base = PLURAL_WORD[unit.id] ?? unit.id
+      if (word === base || word === pluralOf(base)) {
+        const next = roundKitchen(max) > 1 ? pluralOf(base) : base
         if (next !== word) {
           edits.push({ span: unit.span, text: matchCase(next, unit.text) })
         }
       }
     }
-    if (unit && packSuffix) edits.push({ span: [unit.span[1], unit.span[1]], text: packSuffix })
+    if (unit && packSuffix) {
+      // A stated size written in parentheses is rewritten in place, not repeated after the unit.
+      const stated = part.size.value?.pack
+      const inParens =
+        stated && original[stated.span[0] - 1] === '(' && original[stated.span[1]] === ')'
+      if (stated && inParens) edits.push({ span: stated.span, text: packSuffix.slice(2, -1) })
+      else edits.push({ span: [unit.span[1], unit.span[1]], text: packSuffix })
+    }
     const alt = quantity.alternative
     if (alt && amount.alternative) {
       const aEnds =
@@ -355,6 +372,7 @@ export function scale(recipe: ScaleRecipe, target: number | null, kb: ScaleKb): 
   const factor = scaleFactor(recipe.servings, target)
   const lines = recipe.lines.map((line): ScaledLine => {
     const edits: Edit[] = []
+    const original = recipe.text[line.index] ?? ''
     const parts = line.parts.map((part) =>
       scalePart(
         part,
@@ -363,9 +381,9 @@ export function scale(recipe: ScaleRecipe, target: number | null, kb: ScaleKb): 
         recipe,
         kb,
         edits,
+        original,
       ),
     )
-    const original = recipe.text[line.index] ?? ''
     return { index: line.index, text: factor === 1 ? original : applyEdits(original, edits), parts }
   })
   return {

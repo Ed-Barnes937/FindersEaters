@@ -224,6 +224,50 @@ describe('lines at a factor other than 1 (scaling.md section 4)', () => {
     expect(texts(scale(recipe(4, [three]), 2, kb))).toEqual(['1½ x 400g tins (600 g) tomatoes'])
   })
 
+  it('pluralises cups, pints and long-form spoons but leaves abbreviations alone', () => {
+    const one = (text: string, id: string, word: string): L => ({
+      text,
+      specs: [{ qty: '1', min: 1, unit: { text: word, id } }],
+    })
+    const run = (l: L, target: number) => texts(scale(recipe(4, [l]), target, kb))[0]
+    const cup = one('1 cup rice', 'cup', 'cup')
+    expect(run(cup, 6)).toBe('1½ cups rice')
+    expect(run(cup, 8)).toBe('2 cups rice')
+    expect(run(cup, 2)).toBe('½ cup rice')
+    expect(run(one('1 pint milk', 'pint', 'pint'), 8)).toBe('2 pints milk')
+    expect(run(one('1 tablespoon oil', 'tbsp', 'tablespoon'), 8)).toBe('2 tablespoons oil')
+    expect(run(one('1 teaspoon salt', 'tsp', 'teaspoon'), 8)).toBe('2 teaspoons salt')
+    expect(run(one('1 tbsp oil', 'tbsp', 'tbsp'), 8)).toBe('2 tbsp oil')
+    expect(run(one('1 tsp salt', 'tsp', 'tsp'), 8)).toBe('2 tsp salt')
+  })
+
+  it('shows a stated parenthesised pack size once, scaled, wherever it sits', () => {
+    const after: L = {
+      text: '1 tin (400g) tomatoes',
+      specs: [
+        {
+          qty: '1',
+          min: 1,
+          unit: { text: 'tin', id: 'tin' },
+          pack: { qty: '400g', min: 400, unit: 'g' },
+        },
+      ],
+    }
+    expect(texts(scale(recipe(4, [after]), 6, kb))).toEqual(['1½ tins (600 g) tomatoes'])
+    const before: L = {
+      text: '1 (400g) tin tomatoes',
+      specs: [
+        {
+          qty: '1',
+          min: 1,
+          unit: { text: 'tin', id: 'tin' },
+          pack: { qty: '400g', min: 400, unit: 'g' },
+        },
+      ],
+    }
+    expect(texts(scale(recipe(4, [before]), 6, kb))).toEqual(['1½ (600 g) tins tomatoes'])
+  })
+
   it('uses the singular unit for one or less: 1 tin halves to ½ tin, 2 tins to 1 tin', () => {
     const tin = (text: string, qty: string, n: number, unit: string): L => ({
       text,
@@ -254,7 +298,7 @@ describe('lines at a factor other than 1 (scaling.md section 4)', () => {
         ],
       },
     ])
-    expect(texts(scale(r, 8, kb))).toEqual(['2 cup plus 4 tbsp flour'])
+    expect(texts(scale(r, 8, kb))).toEqual(['2 cups plus 4 tbsp flour'])
     const out = scale(r, 8, kb).lines[0]!.parts[0]!
     expect(out.amount?.arithmetic).toEqual({
       operator: 'plus',
@@ -383,7 +427,7 @@ describe('whole-only counts (scaling.md section 6, 8)', () => {
       specs: [{ qty: '1', min: 1, unit: { text: 'cup', id: 'cup' } }],
       ingredient: 'egg',
     }
-    expect(texts(scale(recipe(4, [byCup]), 6, kb))).toEqual(['1½ cup egg whites'])
+    expect(texts(scale(recipe(4, [byCup]), 6, kb))).toEqual(['1½ cups egg whites'])
   })
 
   it('treats a missing flag as false: unresolved and unflagged ingredients scale linearly', () => {
