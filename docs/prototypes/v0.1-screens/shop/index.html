@@ -27,7 +27,7 @@ a { color: var(--color-accent); }
 <main>
   <div>
     <h1>Shop screen</h1>
-    <p class="muted">Prototype for issue #86. The shopping list for the current plan, used one-handed in a shop: rows by aisle, the tick with its settling state and undo, In the basket, At home and the empty plan, at 390 px, in light and dark. States only, no working logic. Each state opens in <a href="screens.html">screens.html</a>, which has a state list and a System, Light and Dark switch beside the phone. Pages open straight from the file system with no network.</p>
+    <p class="muted">Prototype for issue #86. The shopping list for the current plan, used one-handed in a shop: rows by aisle, the tick with its settling state and undo, In the basket, At home, offline and sync, a plan that grew (was N), ticks carried to a new plan, a past plan's read-only list and the empty plan, at 390 px, in light and dark. States only, no working logic. Each state opens in <a href="screens.html">screens.html</a>, which has a state list and a System, Light and Dark switch beside the phone. Pages open straight from the file system with no network.</p>
   </div>
 
   <!-- One line per state in screens.html (its <section class="screen"> list). Add a line here when adding a state. -->
@@ -39,6 +39,30 @@ a { color: var(--color-accent); }
       <li><a href="screens.html?state=undo">Moved, with undo<span class="ref">BRIEF 6.9 Ticking, screenshot 77</span></a><a class="theme" href="screens.html?state=undo&amp;theme=light">Light</a><a class="theme" href="screens.html?state=undo&amp;theme=dark">Dark</a></li>
       <li><a href="screens.html?state=basket-home">In the basket and At home open<span class="ref">BRIEF 6.9 At home, shopping-list 5 and 8, screenshot 78</span></a><a class="theme" href="screens.html?state=basket-home&amp;theme=light">Light</a><a class="theme" href="screens.html?state=basket-home&amp;theme=dark">Dark</a></li>
       <li><a href="screens.html?state=all-in-basket">All in the basket<span class="ref">BRIEF 6.9 States, behaviour prototype variant A, screenshot 83</span></a><a class="theme" href="screens.html?state=all-in-basket&amp;theme=light">Light</a><a class="theme" href="screens.html?state=all-in-basket&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Offline and sync</h2>
+    <ul>
+      <li><a href="screens.html?state=offline">Offline, ticks saved<span class="ref">BRIEF 6.9 Offline, shopping-list 8, v0.1 14, screenshot 79</span></a><a class="theme" href="screens.html?state=offline&amp;theme=light">Light</a><a class="theme" href="screens.html?state=offline&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=synced">Back online, synced<span class="ref">BRIEF 6.9 Offline, v0.1 17.5, screenshot 80</span></a><a class="theme" href="screens.html?state=synced&amp;theme=light">Light</a><a class="theme" href="screens.html?state=synced&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=partner-tick">Partner's tick after refresh<span class="ref">BRIEF 6.11 flow 5, v0.1 17.5, screenshot 82</span></a><a class="theme" href="screens.html?state=partner-tick&amp;theme=light">Light</a><a class="theme" href="screens.html?state=partner-tick&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Plan changes</h2>
+    <ul>
+      <li><a href="screens.html?state=was-n">Plan grew, was N<span class="ref">BRIEF 6.9 Badges, shopping-list 8, screenshot 81</span></a><a class="theme" href="screens.html?state=was-n&amp;theme=light">Light</a><a class="theme" href="screens.html?state=was-n&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=carried-over">New plan, carried ticks<span class="ref">BRIEF 6.9 At home, plan-lifecycle 3 and 5, wireframe 88</span></a><a class="theme" href="screens.html?state=carried-over&amp;theme=light">Light</a><a class="theme" href="screens.html?state=carried-over&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Past plan</h2>
+    <ul>
+      <li><a href="screens.html?state=past-plan">Past plan's list, read-only<span class="ref">plan-lifecycle 6, BRIEF 6.8, wireframe 89</span></a><a class="theme" href="screens.html?state=past-plan&amp;theme=light">Light</a><a class="theme" href="screens.html?state=past-plan&amp;theme=dark">Dark</a></li>
     </ul>
   </section>
 
