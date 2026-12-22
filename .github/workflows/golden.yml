@@ -44,7 +44,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Golden set, dev and held-out
-        run: pnpm --silent --filter @finders-eaters/engine golden --set all --json "$RUNNER_TEMP/golden.json" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: pnpm --silent --filter @finders-eaters/engine golden --set all --allow-heldout --json "$RUNNER_TEMP/golden.json" | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
 
       - name: Upload the report
