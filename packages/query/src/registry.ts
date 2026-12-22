@@ -9,7 +9,6 @@ import { closest, formatValue, formatWord, slugify, sortedUnique } from './synta
 import type { ValueToken } from './syntax.ts'
 import { DIMENSIONS } from './types.ts'
 import type {
-  CookedOp,
   DimensionField,
   FieldName,
   Leaf,
@@ -332,7 +331,7 @@ const cookedField: CookedDef = {
       return fail(err(`invalid duration '${token.text}', try 14d or 2w`, token.start, token.end))
     }
     const days = match[2]?.toLowerCase() === 'w' ? count * 7 : count
-    return { node: { kind: 'cooked', op: input.op as CookedOp, days } }
+    return { node: { kind: 'cooked', op: input.op, days } }
   },
   normalise: (leaf) => leaf,
   print(leaf) {
