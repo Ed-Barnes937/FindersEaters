@@ -60,7 +60,7 @@ export function SignInPage({ signIn, onSignedIn, installedAppHint }: SignInPageP
 
   return (
     <main className={styles.page}>
-      <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate={false}>
+      <form className={styles.form} onSubmit={(e) => void submit(e)}>
         <h1 className={styles.wordmark}>Finders Eaters</h1>
         {installedAppHint && (
           <p className={styles.note}>
