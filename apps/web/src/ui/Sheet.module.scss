@@ -31,7 +31,8 @@
   gap: var(--space-4);
   width: 100%;
   max-height: var(--sheet-max-height);
-  padding: var(--space-2) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
+  padding: var(--space-2) var(--sheet-padding-inline)
+    calc(var(--space-5) + env(safe-area-inset-bottom));
   border: var(--border-width) solid var(--color-border);
   border-bottom: 0;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;

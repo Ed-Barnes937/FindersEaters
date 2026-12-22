@@ -1,13 +1,14 @@
 // @vitest-environment node
 // A restyle is a token change only: no stylesheet outside the token file hard-codes
-// a colour or a size. Full-viewport heights (100dvh) are layout, not design.
+// a colour, a size, a duration, an angle or a transform amount. Full-viewport
+// heights (100dvh) are layout and a zero duration is no motion, not design.
 import { globSync, readFileSync } from 'node:fs'
 
 import { expect, it } from 'vitest'
 
 const LITERAL =
-  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|lab|lch)\(|\b\d*\.?\d+(?:px|rem|em|vh|vw|dvh|svh|lvh)\b/gi
-const ALLOWED = new Set(['100dvh'])
+  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|lab|lch)\(|(?<![\w.])\d*\.?\d+(?:px|rem|em|vh|vw|dvh|svh|lvh|ms|s|deg|turn)\b|\b(?:scale|rotate|skew|matrix)[a-z0-9]*\(\s*-?\.?\d[^)]*\)/gi
+const ALLOWED = new Set(['100dvh', '0ms', '0s'])
 
 function hardCoded(css: string): string[] {
   const code = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
@@ -21,6 +22,27 @@ it('finds a hard-coded colour or size', () => {
     '1.5rem',
     'rgb(',
   ])
+})
+
+it('finds a hard-coded duration, angle or transform amount', () => {
+  expect(
+    hardCoded('a { transition: opacity 150ms, color .2s; transform: scale(1.05) rotate(45deg) }'),
+  ).toEqual(['150ms', '.2s', 'scale(1.05)', 'rotate(45deg)'])
+})
+
+it('lets token-built and unitless layout values through', () => {
+  expect(
+    hardCoded(`a {
+      transform: scale(var(--press-scale)) translateY(var(--drawer-swipe-movement-y, 0));
+      margin-inline: calc(-1 * var(--space-2));
+      opacity: calc(1 - var(--drawer-swipe-progress, 0));
+      flex: 1 1 auto;
+      z-index: var(--layer-sheet);
+      transition-duration: 0ms;
+      height: 100dvh;
+    }
+    .items, .h1s { animation-name: settle }`),
+  ).toEqual([])
 })
 
 it('keeps every stylesheet but the token file to tokens', () => {
