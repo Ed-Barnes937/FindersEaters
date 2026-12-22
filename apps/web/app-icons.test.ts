@@ -13,9 +13,11 @@ import { readIcon } from './png.ts'
 
 const file = (path: string) => readFileSync(new URL(`./public/${path}`, import.meta.url))
 
-// docs/design-reference/README.md: forest green accent, warm paper background.
-const ACCENT = '#2F5D46'
-const PAPER = '#F6F3EE'
+// The icons draw the light scheme's accent and background, so after a token
+// change and `pnpm icons` these tests still pass.
+const tokens = readTokens().light
+const ACCENT = tokens['color-accent']?.toUpperCase()
+const PAPER = tokens['color-bg']?.toUpperCase()
 
 it('keeps the checked-in SVG sources in step with the tokens', () => {
   for (const [path, svg] of Object.entries(iconSources(readTokens()))) {
