@@ -6,14 +6,14 @@ A household recipe, meal-planning and shopping app. Product and design docs live
 
 A pnpm + Turborepo monorepo (`docs/adr/0001-stack-and-hosting.md`):
 
-| Path                   | What                                                                              |
-| ---------------------- | --------------------------------------------------------------------------------- |
-| `apps/server`          | Fastify server: serves the built web app, `/health`, and later the API            |
-| `apps/web`             | React SPA (Vite, TanStack Router and Query, SCSS modules, Base UI)                |
-| `apps/web/src/styles/` | `tokens.css`, the app's one set of design tokens (from `docs/design-reference/`)  |
-| `packages/*`           | `engine`, `kb`, `query`, `scale`, `suggest`, `shopping`, `db` (spec section 4)    |
-| `packages/config`      | Shared TypeScript, ESLint and Prettier config                                     |
-| `scripts`              | Operator scripts: the provisioning wizard, the image smoke test, Fly config check |
+| Path                   | What                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `apps/server`          | Fastify server: serves the built web app, `/health`, and later the API                             |
+| `apps/web`             | React SPA (Vite, TanStack Router and Query, SCSS modules, Base UI)                                 |
+| `apps/web/src/styles/` | `tokens.css`, the app's one set of design tokens (from `docs/design-reference/`)                   |
+| `packages/*`           | `engine`, `kb`, `query`, `scale`, `suggest`, `shopping`, `db`, `recipe-documents` (spec section 4) |
+| `packages/config`      | Shared TypeScript, ESLint and Prettier config                                                      |
+| `scripts`              | Operator scripts: the provisioning wizard, the image smoke test, Fly config check                  |
 
 ## Run
 

@@ -89,6 +89,8 @@ describe('verifyRestore', () => {
         'public.user': 1,
         'public.household_user': 1,
         'public.account': 0,
+        'public.recipe': 0,
+        'public.recipe_capture': 0,
       },
       migrations: { applied: migrationCount(), head: shippedMigrations().at(-1)!.hash },
       kbVersion: null,

@@ -17,8 +17,13 @@ afterEach(() => onlineManager.setOnline(true))
 
 async function openOffline(path: string, status: SessionStatus) {
   const router = createAppRouter({
-    session: { status: () => Promise.resolve(status), signedIn: () => {} },
-    signIn: () => Promise.resolve({ kind: 'signed-in' }),
+    session: {
+      status: () => Promise.resolve(status),
+      signedIn: () => Promise.resolve(),
+      ended: () => {},
+      whenSignedOut: () => () => {},
+    },
+    signIn: () => Promise.resolve({ kind: 'signed-in', userId: 'u1' }),
     installedAppHint: () => false,
     history: createMemoryHistory({ initialEntries: [path] }),
   })
