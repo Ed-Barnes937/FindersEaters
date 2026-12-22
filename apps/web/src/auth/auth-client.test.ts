@@ -1,7 +1,7 @@
 // The web app's view of the server's auth API (docs/spec/auth.md sections 3
 // and 6): what a sign-in attempt came to, and whether this device is signed in.
 // The network is the boundary, so these tests stand in for it with `fetch`.
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createSession, signIn } from './auth-client.ts'
 
@@ -71,6 +71,14 @@ describe('signIn', () => {
 })
 
 describe('session', () => {
+  // A session asks again on its own while the answer is unknown; fake timers
+  // keep those later checks inside the test that started them.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+  afterEach(() => {
+    vi.clearAllTimers()
+    vi.useRealTimers()
+  })
+
   it('is signed in when the server has a session for this device', async () => {
     const fetch = answer(200, {}, SESSION)
     vi.stubGlobal('fetch', fetch)
@@ -101,30 +109,64 @@ describe('session', () => {
   })
 
   it('is unknown when the server does not answer within a few seconds', async () => {
-    vi.useFakeTimers()
+    // A weak connection: the request neither answers nor fails until aborted.
+    const hang = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('The operation was aborted.', 'AbortError')),
+          )
+        }),
+    )
+    vi.stubGlobal('fetch', hang)
+    let status: string | undefined
+    void createSession()
+      .status()
+      .then((s) => (status = s))
+
+    await vi.advanceTimersByTimeAsync(2_900)
+    expect(status).toBeUndefined()
+
+    await vi.advanceTimersByTimeAsync(200)
+    expect(status).toBe('unknown')
+  })
+
+  it('keeps asking, further apart each time, while the answer is unknown, so queued changes go without a reload', async () => {
+    // Rate limited twice, then answered: no navigation, online event or reload.
+    const answers = [answer(429), answer(429), answer(200, {}, SESSION)]
+    const fetch = vi.fn<typeof fetch>(() => answers.shift()!(''))
+    vi.stubGlobal('fetch', fetch)
+    const seen: string[] = []
+    const session = createSession({
+      onSignedIn: (userId) => Promise.resolve(void seen.push(userId)),
+    })
+    expect(await session.status()).toBe('unknown')
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(fetch).toHaveBeenCalledTimes(2) // the second wait is longer
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(seen).toEqual(['u1'])
+    expect(await session.status()).toBe('signed-in')
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not keep asking while the device is offline: coming back online asks', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     try {
-      // A weak connection: the request neither answers nor fails until aborted.
-      const hang = vi.fn<typeof fetch>(
-        (_url, init) =>
-          new Promise((_resolve, reject) => {
-            init?.signal?.addEventListener('abort', () =>
-              reject(new DOMException('The operation was aborted.', 'AbortError')),
-            )
-          }),
-      )
-      vi.stubGlobal('fetch', hang)
-      let status: string | undefined
-      void createSession()
-        .status()
-        .then((s) => (status = s))
+      expect(await createSession().status()).toBe('unknown')
+      const fetch = answer(200, {}, SESSION)
+      vi.stubGlobal('fetch', fetch)
 
-      await vi.advanceTimersByTimeAsync(2_900)
-      expect(status).toBeUndefined()
-
-      await vi.advanceTimersByTimeAsync(200)
-      expect(status).toBe('unknown')
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(fetch).not.toHaveBeenCalled()
     } finally {
-      vi.useRealTimers()
+      onLine.mockRestore()
     }
   })
 

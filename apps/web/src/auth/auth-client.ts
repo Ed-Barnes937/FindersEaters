@@ -57,6 +57,13 @@ async function userIdOf(res: Response): Promise<string | undefined> {
  */
 const SESSION_CHECK_TIMEOUT_MS = 3_000
 
+/**
+ * While the answer is unknown and the device is online (rate limited, server
+ * failing, no answer in time), the check is repeated after this backoff, so
+ * changes the offline queue holds go without a reload.
+ */
+const recheckDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 60_000)
+
 /** Unknown is a network or server failure, or no answer in time: the app may be offline. */
 export type SessionStatus = 'signed-in' | 'signed-out' | 'unknown'
 
@@ -91,31 +98,51 @@ export interface SessionOptions {
 export function createSession({ onSignedIn = async () => {} }: SessionOptions = {}): Session {
   let known = false
   const signedOutListeners = new Set<() => void>()
+  let recheck: ReturnType<typeof setTimeout> | undefined
+  let recheckAttempt = 0
+
+  /** Asks the server; a signed-in answer is passed on before it is given. */
+  async function ask(): Promise<SessionStatus> {
+    // Signed out is a 200 with a null body, so a signed-out start logs no
+    // failed request in the browser console.
+    let res: Response
+    const abort = new AbortController()
+    const timer = setTimeout(() => abort.abort(), SESSION_CHECK_TIMEOUT_MS)
+    try {
+      res = await fetch('/api/auth/get-session', {
+        credentials: 'same-origin',
+        signal: abort.signal,
+      })
+      if (!res.ok) return 'unknown'
+      const body: unknown = await res.clone().json()
+      if (body === null) return 'signed-out'
+    } catch {
+      return 'unknown'
+    } finally {
+      clearTimeout(timer)
+    }
+    const userId = await userIdOf(res)
+    if (userId === undefined) return 'unknown'
+    await session.signedIn(userId)
+    return 'signed-in'
+  }
+
   const session: Session = {
     async status() {
       if (known) return 'signed-in'
-      // Signed out is a 200 with a null body, so a signed-out start logs no
-      // failed request in the browser console.
-      let res: Response
-      const abort = new AbortController()
-      const timer = setTimeout(() => abort.abort(), SESSION_CHECK_TIMEOUT_MS)
-      try {
-        res = await fetch('/api/auth/get-session', {
-          credentials: 'same-origin',
-          signal: abort.signal,
-        })
-        if (!res.ok) return 'unknown'
-        const body: unknown = await res.clone().json()
-        if (body === null) return 'signed-out'
-      } catch {
-        return 'unknown'
-      } finally {
-        clearTimeout(timer)
+      const status = await ask()
+      if (status !== 'unknown') {
+        clearTimeout(recheck)
+        recheck = undefined
+        recheckAttempt = 0
+      } else if (recheck === undefined && navigator.onLine) {
+        // Offline, the online event asks instead.
+        recheck = setTimeout(() => {
+          recheck = undefined
+          if (!known) askAgain()
+        }, recheckDelay(recheckAttempt++))
       }
-      const userId = await userIdOf(res)
-      if (userId === undefined) return 'unknown'
-      await session.signedIn(userId)
-      return 'signed-in'
+      return status
     },
     async signedIn(userId) {
       await onSignedIn(userId)
