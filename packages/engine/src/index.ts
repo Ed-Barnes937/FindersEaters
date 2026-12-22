@@ -1,5 +1,7 @@
 // The engine: `run(input, pins, deps) -> EngineOutput` (docs/spec/engine-pipeline.md).
 // Pure apart from the ports in `deps`; owns the zod type of the engine output document.
+// Browser code (the web app) imports the output types from `@finders-eaters/engine/output`:
+// this root entry reaches node:crypto through config and pins.
 export { run, type EngineDeps, type KbSnapshot } from './run.ts'
 export {
   defaultConfig,

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./output": "./src/output.ts",
     "./golden": "./src/golden/index.ts"
   },
   "scripts": {
