@@ -18,7 +18,7 @@ After a token change, regenerate and commit what it writes:
 cd apps/web && pnpm icons
 ```
 
-It writes `public/icons/icon.svg` (rounded, also the favicon), `public/icons/icon-maskable.svg` (edge to edge), and renders from them in Playwright's headless Chromium: `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon-180.png` and `public/favicon.ico` (32 px). The output is the same on every run. `apps/web/app-icons.test.ts` fails when the icons are stale against the tokens or the maskable mark leaves the safe zone.
+It writes `public/icons/icon.svg` (rounded, also the favicon), `public/icons/icon-maskable.svg` (edge to edge), and renders from them in Playwright's headless Chromium: `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon-180.png` and `public/favicon.ico` (32 px). With the same Chromium version (the one pinned by `@playwright/test`) the output is the same on every run; another Chromium version may anti-alias the edges slightly differently, so a rerun after a Playwright upgrade can change the bitmaps without a token change. `apps/web/app-icons.test.ts` fails when the icons are stale against the tokens or the maskable mark leaves the safe zone.
 
 ## Automated checks
 
@@ -35,7 +35,7 @@ Commands, from `apps/web` after `pnpm build`, with the server started the way th
 
 ```sh
 node ../server/src/cli.ts release && node ../server/src/main.ts   # port 4173
-npx -y lighthouse@latest http://localhost:4173/ --chrome-flags="--headless=new" \
+npx -y lighthouse@13.9.1 http://localhost:4173/ --chrome-flags="--headless=new" \
   --form-factor=mobile --output=json --output-path=./lh.json
 ```
 

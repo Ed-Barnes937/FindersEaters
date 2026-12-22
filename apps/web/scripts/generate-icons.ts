@@ -1,7 +1,8 @@
 // Regenerates the app icons from the tokens: `pnpm icons` in apps/web. Writes
 // the SVG sources (app-icons.ts) and renders each bitmap from them in headless
-// Chromium (Playwright's, already a dev dependency), then encodes it here so
-// the output is the same on every machine. Commit what it writes.
+// Chromium (Playwright's, already a dev dependency), then encodes it here with
+// no metadata chunks. The same Chromium version gives the same pixels; another
+// version may anti-alias the edges slightly differently. Commit what it writes.
 import { writeFileSync } from 'node:fs'
 
 import { chromium } from '@playwright/test'
