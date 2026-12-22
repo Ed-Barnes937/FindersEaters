@@ -84,6 +84,15 @@ export const artifactSchema = z.strictObject({
     }),
   ),
   aisles: z.array(z.strictObject({ ingredient: id, aisle: z.string().min(1), source })),
+  /** whole_only and seasoning, set on "is a" branches and inherited down them (scaling.md section 6). */
+  scalingFlags: z.array(
+    z.strictObject({
+      ingredient: id,
+      flag: z.enum(['whole_only', 'seasoning']),
+      value: z.boolean(),
+      source,
+    }),
+  ),
   proteinBranches: z.array(z.strictObject({ protein: z.string().min(1), ingredient: id })),
   /** Ingredients the always-have editor suggests, in the own layer's order. */
   alwaysHaveSuggestions: z.array(id),

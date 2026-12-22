@@ -9,6 +9,7 @@ import {
   type ArtifactIngredient,
 } from './artifact.ts'
 import { offIngredientId, ownIngredientId } from './ids.ts'
+import { SCALING_FLAGS } from './own.ts'
 import { normaliseName } from './normalise.ts'
 import type { OwnLayer } from './own.ts'
 import type { Intake24Food, ItemWeight } from './sources/intake24.ts'
@@ -434,6 +435,16 @@ export function buildArtifact(inputs: BuildInputs): Artifact {
     const target = resolve(a.ingredient, 'aisles.yaml')
     if (target) aisles.push({ ingredient: target.id, aisle: a.aisle, source: 'own' })
   }
+  const scalingFlags: Artifact['scalingFlags'] = []
+  for (const s of own.scaling) {
+    const target = resolve(s.ingredient, 'scaling.yaml')
+    if (!target) continue
+    for (const flag of SCALING_FLAGS) {
+      const value = s[flag]
+      if (value !== undefined)
+        scalingFlags.push({ ingredient: target.id, flag, value, source: 'own' })
+    }
+  }
   const proteinBranches: Artifact['proteinBranches'] = []
   for (const b of own.proteinBranches) {
     for (const node of b.nodes) {
@@ -470,6 +481,9 @@ export function buildArtifact(inputs: BuildInputs): Artifact {
     densities: densities.sort((a, b) => cmp(a.ingredient, b.ingredient)),
     packs: packs.sort((a, b) => cmp(a.ingredient, b.ingredient) || cmp(a.noun, b.noun)),
     aisles: aisles.sort((a, b) => cmp(a.ingredient, b.ingredient)),
+    scalingFlags: scalingFlags.sort(
+      (a, b) => cmp(a.ingredient, b.ingredient) || cmp(a.flag, b.flag),
+    ),
     proteinBranches: proteinBranches.sort(
       (a, b) => cmp(a.protein, b.protein) || cmp(a.ingredient, b.ingredient),
     ),

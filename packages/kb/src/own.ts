@@ -96,6 +96,21 @@ const packs = z.array(
 
 const aisles = z.array(z.strictObject({ ingredient: slug, aisle: z.string().min(1) }))
 
+/** The scaling notes' boolean properties (docs/spec/scaling.md section 6); missing means false. */
+export const SCALING_FLAGS = ['whole_only', 'seasoning'] as const
+const scaling = z.array(
+  z
+    .strictObject({
+      ingredient: slug,
+      whole_only: z.boolean().optional(),
+      seasoning: z.boolean().optional(),
+    })
+    .refine(
+      (s) => s.whole_only !== undefined || s.seasoning !== undefined,
+      'set whole_only or seasoning',
+    ),
+)
+
 const links = z.array(
   z.strictObject({
     ingredient: slug,
@@ -137,6 +152,7 @@ const files = {
   'measures.yaml': measures,
   'packs.yaml': packs,
   'aisles.yaml': aisles,
+  'scaling.yaml': scaling,
   'links.yaml': links,
   'protein-branches.yaml': proteinBranches,
   'retired.yaml': retired,
@@ -154,6 +170,7 @@ export interface OwnLayer {
   measures: z.infer<typeof measures>
   packs: z.infer<typeof packs>
   aisles: z.infer<typeof aisles>
+  scaling: z.infer<typeof scaling>
   links: z.infer<typeof links>
   proteinBranches: z.infer<typeof proteinBranches>
   retired: z.infer<typeof retired>
@@ -191,6 +208,7 @@ export function parseOwnLayer(contents: Record<string, string>): OwnLayer {
     measures: read(contents, 'measures.yaml'),
     packs: read(contents, 'packs.yaml'),
     aisles: read(contents, 'aisles.yaml'),
+    scaling: read(contents, 'scaling.yaml'),
     links: read(contents, 'links.yaml'),
     proteinBranches: read(contents, 'protein-branches.yaml'),
     retired: read(contents, 'retired.yaml'),

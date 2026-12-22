@@ -4,6 +4,7 @@
 // expectations, aisle values outside the nine and ingredients with no inherited
 // aisle. Returns every problem; an empty list means valid.
 import { AISLE_IDS } from './aisles.ts'
+import { SCALING_FLAGS } from './own.ts'
 import type { Artifact } from './artifact.ts'
 import { normaliseName } from './normalise.ts'
 
@@ -107,6 +108,19 @@ export function validateArtifact(artifact: Artifact, options: ValidateOptions = 
     problems.push(
       `${uncovered.length} ingredients have no aisle of their own or inherited down "is a": ${shown}${uncovered.length > 20 ? ', ...' : ''}`,
     )
+  }
+
+  // Scaling flags: a known flag, set at most once per ingredient.
+  const flagSeen = new Set<string>()
+  for (const f of artifact.scalingFlags) {
+    if (!(SCALING_FLAGS as readonly string[]).includes(f.flag)) {
+      problems.push(`unknown scaling flag "${f.flag}" on ${slugOf(f.ingredient)}`)
+    }
+    const key = `${f.flag}\u0000${f.ingredient}`
+    if (flagSeen.has(key)) {
+      problems.push(`scaling flag ${f.flag} is set more than once on ${slugOf(f.ingredient)}`)
+    }
+    flagSeen.add(key)
   }
 
   // Retired ingredients point at an ingredient that exists.

@@ -75,6 +75,10 @@ export interface KbSnapshot {
   packs(id: string): Pack[]
   /** The ingredient's own aisle or the nearest ancestor's; null when none is set. */
   aisle(id: string): string | null
+  /** The own-layer `whole_only` flag: the ingredient's own or the nearest ancestor's; missing is false. */
+  wholeOnly(id: string): boolean
+  /** The own-layer `seasoning` flag, inherited the same way; missing is false. */
+  seasoning(id: string): boolean
   dietary(id: string): Dietary
   /** Ingredient ids the always-have editor suggests, most common first. */
   alwaysHaveSuggestions(): string[]
@@ -202,6 +206,20 @@ export function snapshotFromArtifact(artifact: Artifact): KbSnapshot {
     ])
   }
   const aisles = new Map(artifact.aisles.map((a) => [a.ingredient, a.aisle]))
+  const scalingFlag = (flag: 'whole_only' | 'seasoning') => {
+    const values = new Map(
+      artifact.scalingFlags.filter((f) => f.flag === flag).map((f) => [f.ingredient, f.value]),
+    )
+    return (id: string): boolean => {
+      for (const a of ancestors(id)) {
+        const value = values.get(a)
+        if (value !== undefined) return value
+      }
+      return false
+    }
+  }
+  const wholeOnly = scalingFlag('whole_only')
+  const seasoning = scalingFlag('seasoning')
   const explicit = new Map<string, TriState>()
   for (const p of artifact.properties) explicit.set(`${p.ingredient}\u0000${p.property}`, p.value)
 
@@ -258,6 +276,8 @@ export function snapshotFromArtifact(artifact: Artifact): KbSnapshot {
       }
       return null
     },
+    wholeOnly,
+    seasoning,
     dietary: (id) =>
       Object.fromEntries(
         DIETARY_PROPERTY_NAMES.map((p) => [p, propertyOf(id, p, new Set()) ?? 'unknown']),
