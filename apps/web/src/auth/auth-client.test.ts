@@ -134,8 +134,8 @@ describe('session', () => {
   it('keeps asking, further apart each time, while the answer is unknown, so queued changes go without a reload', async () => {
     // Rate limited twice, then answered: no navigation, online event or reload.
     const answers = [answer(429), answer(429), answer(200, {}, SESSION)]
-    const fetch = vi.fn<typeof fetch>(() => answers.shift()!(''))
-    vi.stubGlobal('fetch', fetch)
+    const getSession = vi.fn<typeof fetch>(() => answers.shift()!(''))
+    vi.stubGlobal('fetch', getSession)
     const seen: string[] = []
     const session = createSession({
       onSignedIn: (userId) => Promise.resolve(void seen.push(userId)),
@@ -143,16 +143,16 @@ describe('session', () => {
     expect(await session.status()).toBe('unknown')
 
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(getSession).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(fetch).toHaveBeenCalledTimes(2) // the second wait is longer
+    expect(getSession).toHaveBeenCalledTimes(2) // the second wait is longer
     await vi.advanceTimersByTimeAsync(1_000)
 
-    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(getSession).toHaveBeenCalledTimes(3)
     expect(seen).toEqual(['u1'])
     expect(await session.status()).toBe('signed-in')
     await vi.advanceTimersByTimeAsync(120_000)
-    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(getSession).toHaveBeenCalledTimes(3)
   })
 
   it('does not keep asking while the device is offline: coming back online asks', async () => {
