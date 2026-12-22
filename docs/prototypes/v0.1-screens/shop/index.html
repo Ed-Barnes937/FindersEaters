@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype #86: Shop screen</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font: var(--type-body); -webkit-font-smoothing: antialiased; }
+main { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-7); display: flex; flex-direction: column; gap: var(--space-5); }
+h1 { margin: 0; font: var(--type-title-screen); }
+h2 { margin: 0 0 var(--space-2); font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+p { margin: 0; }
+.muted { color: var(--color-text-muted); font: var(--type-body-sm); }
+ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-border); }
+li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); min-height: var(--target-min); }
+li > a:first-child { flex: 1; color: var(--color-text); font-weight: 700; text-decoration: none; }
+li .ref { display: block; font: var(--type-body-sm); color: var(--color-text-muted); font-weight: 400; }
+li .theme { font: var(--type-body-sm); color: var(--color-accent); }
+a { color: var(--color-accent); }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Shop screen</h1>
+    <p class="muted">Prototype for issue #86. The shopping list for the current plan, used one-handed in a shop: rows by aisle, the tick with its settling state and undo, In the basket, At home and the empty plan, at 390 px, in light and dark. States only, no working logic. Each state opens in <a href="screens.html">screens.html</a>, which has a state list and a System, Light and Dark switch beside the phone. Pages open straight from the file system with no network.</p>
+  </div>
+
+  <!-- One line per state in screens.html (its <section class="screen"> list). Add a line here when adding a state. -->
+  <section>
+    <h2>Shopping list</h2>
+    <ul>
+      <li><a href="screens.html?state=fresh">Fresh list<span class="ref">BRIEF 6.9, shopping-list 4.3, 4.4, 5, 6, 7, screenshot 75</span></a><a class="theme" href="screens.html?state=fresh&amp;theme=light">Light</a><a class="theme" href="screens.html?state=fresh&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=settling">Tick settling<span class="ref">BRIEF 6.9 Ticking, design-reference Shopping row, screenshot 76</span></a><a class="theme" href="screens.html?state=settling&amp;theme=light">Light</a><a class="theme" href="screens.html?state=settling&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=undo">Moved, with undo<span class="ref">BRIEF 6.9 Ticking, screenshot 77</span></a><a class="theme" href="screens.html?state=undo&amp;theme=light">Light</a><a class="theme" href="screens.html?state=undo&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=basket-home">In the basket and At home open<span class="ref">BRIEF 6.9 At home, shopping-list 5 and 8, screenshot 78</span></a><a class="theme" href="screens.html?state=basket-home&amp;theme=light">Light</a><a class="theme" href="screens.html?state=basket-home&amp;theme=dark">Dark</a></li>
+      <li><a href="screens.html?state=all-in-basket">All in the basket<span class="ref">BRIEF 6.9 States, behaviour prototype variant A, screenshot 83</span></a><a class="theme" href="screens.html?state=all-in-basket&amp;theme=light">Light</a><a class="theme" href="screens.html?state=all-in-basket&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Empty plan</h2>
+    <ul>
+      <li><a href="screens.html?state=empty">Nothing to buy yet<span class="ref">BRIEF 6.9 States, plan-lifecycle 6, wireframe 87</span></a><a class="theme" href="screens.html?state=empty&amp;theme=light">Light</a><a class="theme" href="screens.html?state=empty&amp;theme=dark">Dark</a></li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: Shop screen</title>
+<link rel="stylesheet" href="fonts.css">
+<!-- The tokens below are docs/design-reference/tokens.css copied byte for byte. They are inlined (not linked)
+     so the theme switch can force light or dark: browsers block script access to a linked stylesheet's rules
+     on file:// pages. Do not edit values here; change tokens.css and copy it again. -->
+<style id="tokens">
+/* Finders Eaters V0.1 design tokens. Fonts: https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next, https://fonts.google.com/specimen/Newsreader */
+:root {
+  --color-bg: #F6F3EE;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-sunken: #EEEAE3;
+  --color-text: #1E1C19;
+  --color-text-muted: #5F5A52;
+  --color-border: #DCD5CA;
+  --color-border-strong: #8F8678;
+  --color-accent: #2F5D46;
+  --color-on-accent: #FFFFFF;
+  --color-accent-subtle: #E2ECE5;
+  --color-on-accent-subtle: #1E4231;
+  --color-focus: #2C5FD8;
+  --color-info-bg: #E5ECF5;
+  --color-info-text: #213F6B;
+  --color-warning-bg: #FBEBC6;
+  --color-warning-text: #5C3B00;
+  --color-warning-border: #D9A441;
+  --color-success-bg: #E0EEE4;
+  --color-success-text: #1E5132;
+  --color-danger: #A3302A;
+  --color-highlight: #F9DE8C;
+  --color-on-highlight: #1E1C19;
+  --color-reason-positive: #3F7A5A;
+  --color-reason-negative: #B0582F;
+  --color-reason-track: #EEEAE3;
+  --color-scrim: rgba(30, 28, 25, .45);
+
+  --font-ui: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-title: 'Newsreader', Georgia, serif;
+  --type-title-screen: 600 30px/36px var(--font-title);
+  --type-title-sheet: 600 22px/28px var(--font-title);
+  --type-heading: 700 18px/24px var(--font-ui);
+  --type-body: 400 17px/24px var(--font-ui);
+  --type-body-sm: 400 15px/20px var(--font-ui);
+  --type-label: 700 13px/16px var(--font-ui); /* uppercase, letter-spacing .06em */
+  --type-amount: 500 17px/24px var(--font-ui); /* font-variant-numeric: tabular-nums */
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 18px; --radius-pill: 999px;
+  --elevation-1: 0 1px 2px rgba(30,28,25,.08), 0 2px 6px rgba(30,28,25,.06);
+  --elevation-2: 0 -2px 8px rgba(30,28,25,.08), 0 8px 28px rgba(30,28,25,.16);
+
+  --motion-press: 150ms ease-out;
+  --motion-sheet: 240ms cubic-bezier(.2,.8,.2,1);
+  --motion-settle: 1300ms;
+  --target-min: 44px;
+  --target-shopping-row: 64px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #161513;
+    --color-surface: #1F1D1A;
+    --color-surface-raised: #2A2723;
+    --color-surface-sunken: #121110;
+    --color-text: #EEEAE3;
+    --color-text-muted: #ADA69B;
+    --color-border: #3A3631;
+    --color-border-strong: #7A7368;
+    --color-accent: #8CC4A2;
+    --color-on-accent: #10241A;
+    --color-accent-subtle: #213A2C;
+    --color-on-accent-subtle: #BFE3CC;
+    --color-focus: #8DB0FF;
+    --color-info-bg: #1E2A3B;
+    --color-info-text: #B9CDEB;
+    --color-warning-bg: #3B2D10;
+    --color-warning-text: #F4D18A;
+    --color-warning-border: #7A5A1C;
+    --color-success-bg: #1B3325;
+    --color-success-text: #A9DBBB;
+    --color-danger: #F0918A;
+    --color-highlight: #5A4712;
+    --color-on-highlight: #FFF3CF;
+    --color-reason-positive: #7DBE97;
+    --color-reason-negative: #E09468;
+    --color-reason-track: #121110;
+    --color-scrim: rgba(0, 0, 0, .6);
+    --elevation-1: none;
+    --elevation-2: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-press: 0ms; --motion-sheet: 0ms; --motion-settle: 0ms; }
+}
+</style>
+<style>
+/* Prototype styles. Colour, type, spacing, radius and elevation come only from the tokens above.
+   Shared look with prototypes #81 and #83: page chrome, header, bottom navigation, 48 px pill buttons, banners.
+   The shopping row follows the component sheet (docs/design-reference/components, "1 · Shopping row"). */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light dark; }
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; background: var(--color-surface-sunken); color: var(--color-text); font: var(--type-body); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+svg.i { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 20px; height: 20px; }
+svg.i.xs { width: 16px; height: 16px; }
+
+/* Layout: phone beside the control panel on a wide window, panel below on a narrow one */
+.layout { display: flex; flex-wrap: wrap; gap: var(--space-6); justify-content: center; align-items: flex-start; padding: var(--space-6) var(--space-4); }
+/* overflow: clip (not hidden) so the sticky aisle headers and the bottom dock still stick to the window */
+.phone { width: 390px; flex: none; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: clip; box-shadow: var(--elevation-1); }
+.bare body, html.bare { background: var(--color-bg); }
+.bare .layout { padding: 0; display: block; }
+.bare .phone { border: 0; border-radius: 0; box-shadow: none; width: 100%; max-width: 390px; }
+.bare .panel { display: none; }
+.shot *, .shot *::before, .shot *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
+
+/* A screen fills a 390 x 844 phone and grows when its content is longer */
+.screen { position: relative; min-height: 844px; display: flex; flex-direction: column; }
+.screen[hidden] { display: none; }
+
+/* Top bar */
+.top { padding: var(--space-3) var(--space-4) var(--space-2); display: flex; flex-direction: column; gap: var(--space-1); }
+.top h1 { margin: 0; font: var(--type-title-screen); }
+.top .sub { font: var(--type-body-sm); color: var(--color-text-muted); min-height: 20px; }
+
+/* Aisles in walk order. The header sticks to the top while its rows scroll under it. */
+.list { flex: 1; padding-bottom: var(--space-5); }
+.aisle { position: sticky; top: 0; z-index: 1; margin: 0; padding: var(--space-4) var(--space-4) var(--space-2); background: var(--color-bg); font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+.srows { list-style: none; margin: 0; padding: 0; background: var(--color-surface); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+.srows li + li .srow { border-top: 1px solid var(--color-border); }
+
+/* Shopping row: the whole row is the button, 64 px minimum, tick circle left, amount right in tabular figures */
+.srow { width: 100%; min-height: var(--target-shopping-row); display: grid; grid-template-columns: 28px 1fr auto; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); border: 0; background: none; color: var(--color-text); text-align: left; transition: opacity var(--motion-press); }
+.tick { width: 26px; height: 26px; border-radius: var(--radius-pill); border: 2px solid var(--color-border-strong); display: inline-flex; align-items: center; justify-content: center; color: transparent; }
+.sbody { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.sname { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.sname .n { font: var(--type-body); }
+.src { font: var(--type-body-sm); color: var(--color-text-muted); }
+/* A source entry ("Pasta 800 ml") wraps as a whole, never between amount and unit */
+.src .e { white-space: nowrap; }
+.amt { font: var(--type-amount); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+/* Ticked: filled circle with a tick. Settling (about 1.3 s after the tap): struck through and faded to 55% in place. */
+.srow[aria-pressed="true"] .tick { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.srow.is-settling { opacity: .55; }
+.srow.is-settling .n, .srow.is-settling .amt, .srow.is-basket .n, .srow.is-basket .amt { text-decoration: line-through; }
+.srow.is-basket .n, .srow.is-basket .amt { color: var(--color-text-muted); }
+/* At home rows keep a tick but no strike: the household has it, it was not bought, and the amount stays readable */
+
+/* Badges are words, so colour is never the only signal */
+.badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-pill); font: var(--type-label); border: 1px solid transparent; white-space: nowrap; }
+.badge-serve { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); }
+.badge-was { background: var(--color-warning-bg); color: var(--color-warning-text); border-color: var(--color-warning-border); }
+.badge-optional { background: var(--color-surface-sunken); color: var(--color-text-muted); border-color: var(--color-border); }
+
+/* Collapsed sections at the bottom: At home and In the basket */
+.folds { margin-top: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
+.fold { background: var(--color-surface); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+.fold > summary { list-style: none; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-4); cursor: pointer; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold .sum { display: flex; flex-direction: column; }
+.fold .h { font: var(--type-body-sm); font-weight: 700; }
+.fold .meta { font: var(--type-body-sm); color: var(--color-text-muted); }
+.fold .chev { color: var(--color-text-muted); transition: transform var(--motion-press); }
+.fold[open] .chev { transform: rotate(180deg); }
+.fold[open] > summary { border-bottom: 1px solid var(--color-border); }
+.fold .srows { border: 0; }
+
+/* Bottom dock: undo toast, then the count and progress bar, then the navigation. Sticks to the bottom. */
+.dock { position: sticky; bottom: 0; z-index: 2; margin-top: auto; }
+/* Full-page screenshots: the dock sits at the end of the page, not over the first 844 px */
+.shot .dock { position: static; }
+.toast { margin: 0 var(--space-3) var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--elevation-2); }
+.toast .undo { min-height: var(--target-min); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: none; color: var(--color-accent); font: var(--type-body); font-weight: 700; }
+.foot { display: flex; align-items: center; gap: var(--space-4); min-height: 52px; padding: var(--space-2) var(--space-4); background: var(--color-surface); border-top: 1px solid var(--color-border); }
+.foot .count { font: var(--type-body-sm); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { flex: 1; height: 8px; border-radius: var(--radius-pill); background: var(--color-border); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--color-accent); }
+
+/* Bottom navigation */
+.nav { display: flex; border-top: 1px solid var(--color-border); background: var(--color-surface); padding-bottom: var(--space-4); }
+.nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0; min-height: 56px; color: var(--color-text-muted); text-decoration: none; font: var(--type-body-sm); }
+.nav a.on { color: var(--color-accent); font-weight: 700; }
+
+/* Text */
+p { margin: 0; }
+.muted { color: var(--color-text-muted); }
+.small { font: var(--type-body-sm); }
+.label { font: var(--type-label); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-muted); }
+.link-btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--target-min); padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent); font: var(--type-body); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Buttons (as #81: 48 px, pill) */
+.btn { display: flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; min-height: 48px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-pill); border: 1px solid transparent; font: var(--type-body); font-weight: 700; text-decoration: none; }
+.btn-primary { background: var(--color-accent); color: var(--color-on-accent); }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
+.btn.sm { width: auto; min-height: var(--target-min); padding: 0 var(--space-4); font: var(--type-body-sm); font-weight: 700; }
+
+/* Messages in the list area */
+.msg { padding: var(--space-6) var(--space-4) var(--space-2); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); }
+.msg h2 { margin: 0; font: var(--type-title-sheet); }
+.msg p { text-wrap: balance; }
+
+/* Banners (as #81 and #83) */
+.banner { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border-radius: var(--radius-md); font: var(--type-body-sm); font-weight: 700; }
+.banner svg { width: 20px; height: 20px; }
+.banner-info { background: var(--color-info-bg); color: var(--color-info-text); font-weight: 400; }
+.banner-warning { background: var(--color-warning-bg); color: var(--color-warning-text); border: 1px solid var(--color-warning-border); }
+.page-banner { margin: 0 var(--space-4) var(--space-1); }
+
+/* Empty plan: text only, no illustration */
+.centre { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: var(--space-3); padding: 0 var(--space-4) var(--space-7); }
+.centre h2 { margin: 0; font: var(--type-title-sheet); }
+.centre p { text-wrap: balance; }
+
+/* Control panel (prototype chrome, not part of the design) */
+.panel { width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: var(--space-5); }
+.panel h1 { margin: 0; font: var(--type-title-sheet); }
+.panel a { color: var(--color-accent); }
+.panel .stack { display: flex; flex-direction: column; gap: var(--space-3); }
+#state-nav { display: flex; flex-direction: column; gap: var(--space-4); }
+.panel section { display: flex; flex-direction: column; gap: var(--space-2); }
+.panel ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.panel li a { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); color: var(--color-text); text-decoration: none; font: var(--type-body-sm); }
+.panel li a[aria-current="true"] { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); font-weight: 700; }
+.panel .note { font: var(--type-body-sm); color: var(--color-text-muted); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); }
+.panel .note strong { color: var(--color-text); }
+.seg { display: flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-md); background: var(--color-surface-sunken); border: 1px solid var(--color-border); }
+.seg button { flex: 1; min-height: var(--target-min); display: inline-flex; align-items: center; justify-content: center; padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--color-text); font: var(--type-body-sm); font-weight: 700; }
+.seg button[aria-pressed="true"] { background: var(--color-accent-subtle); color: var(--color-on-accent-subtle); border-color: var(--color-accent); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></symbol>
+    <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3 3l18 18M8.6 16.4a5 5 0 0 1 6.8 0M5.2 13a9.8 9.8 0 0 1 4.6-2.6M18.8 13a9.8 9.8 0 0 0-2.3-1.6M2 9.4a15 15 0 0 1 4-2.5M22 9.4A15 15 0 0 0 11 5.6M12 20h.01"/></symbol>
+    <symbol id="i-recipes" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7.5h6"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 8h16l-1.5 11a1.5 1.5 0 0 1-1.5 1.3H7a1.5 1.5 0 0 1-1.5-1.3zM8.5 8a3.5 3.5 0 0 1 7 0"/></symbol>
+  </defs>
+</svg>
+
+<div class="layout">
+<main class="phone" id="phone" aria-label="Phone, 390 px">
+
+<!-- Reusable bits, cloned by the script so each is written once -->
+<template id="t-head"><div class="top"><h1>Shopping</h1><div class="sub" data-sub></div></div></template>
+<template id="t-nav"><nav class="nav"><a><svg class="i"><use href="#i-recipes"/></svg>Recipes</a><a><svg class="i"><use href="#i-plan"/></svg>Plan</a><a class="on" aria-current="page"><svg class="i"><use href="#i-shop"/></svg>Shopping</a></nav></template>
+
+<!--
+  WHERE THE STATES ARE DEFINED
+  Each state is one section with class "screen" and a data-state name, below; the state switcher, the shot script and
+  index.html all follow this list. To add a state: add a section here and a line in index.html.
+  A section with a [data-list] element gets the shopping list rendered from the shared plan (ITEMS in the script)
+  and the per-state options in its JSON: basket (item ids, most recent tick first, or "all"), settling (an item id),
+  open (["home", "basket"]) and toast (text). The footer count, In the basket count and progress bar are computed,
+  so every state adds up. Anything else (banners, notes) is plain markup in the section.
+-->
+
+<!-- ============ Shopping list ============ -->
+<section class="screen" data-state="fresh" data-group="Shopping list" data-name="Fresh list" data-ref="BRIEF 6.9 (header, footer, rows, badges, At home); shopping-list 4.3, 4.4, 5, 6, 7; screenshot 75. A new plan: nothing ticked, always-haves start in the collapsed At home. Rows show every amount form: plain metric, + some, two groups (800 ml + 1 cube), a pack hint, a count, no amount. Coriander has only optional lines (badge and (optional) entries); Rice is serve-with only; Dal is planned twice (x2). Bakery and Frozen are empty, so hidden." hidden>
+  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-list='{}'></div>
+</section>
+
+<section class="screen" data-state="settling" data-group="Shopping list" data-name="Tick settling" data-ref="BRIEF 6.9 Ticking; design-reference Shopping row (strike through, fade to 55% for 1.3 s); screenshot 76. Onions were just tapped: ticked, struck through and faded in place, still in Fruit &amp; veg. The undo toast shows from the tap; the count already says 19." hidden>
+  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-list='{"settling": "onions", "toast": "Got Onions"}'></div>
+</section>
+
+<section class="screen" data-state="undo" data-group="Shopping list" data-name="Moved, with undo" data-ref="BRIEF 6.9 Ticking; screenshot 77. After 1.3 s Onions leave Fruit &amp; veg for the collapsed In the basket section; the undo toast stays for 4 s from the tap. No swipe, no long press." hidden>
+  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-list='{"basket": ["onions"], "toast": "Got Onions"}'></div>
+</section>
+
+<section class="screen" data-state="basket-home" data-group="Shopping list" data-name="In the basket and At home open" data-ref="BRIEF 6.9 At home; shopping-list 5 (covered items still show their amount) and 8 (In the basket, most recent tick first); screenshot 78. Four ticked, most recent first. At home rows keep their tick; tapping one would return it to its aisle for this shop." hidden>
+  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-list='{"basket": ["beef-mince", "lemons", "garlic", "onions"], "open": ["home", "basket"]}'></div>
+</section>
+
+<section class="screen" data-state="all-in-basket" data-group="Shopping list" data-name="All in the basket" data-ref="BRIEF 6.9 States (All in the basket); behaviour prototype variant A; screenshot 83. Every row ticked: no aisles left, 0 of 20 to get, a full bar. At home keeps its own count." hidden>
+  <div data-t="t-head" data-sub-text="5 recipes · 13-19 Oct"></div>
+  <div data-list='{"basket": "all"}'></div>
+</section>
+
+<!-- ============ Empty plan ============ -->
+<section class="screen" data-state="empty" data-group="Empty plan" data-name="Nothing to buy yet" data-ref="BRIEF 6.9 States; plan-lifecycle 6 (first run: the Shop tab shows an empty state pointing to Plan); wireframe 87. No count or bar, since there is nothing to count. Text only, no illustration (D4)." hidden>
+  <div class="top"><h1>Shopping</h1></div>
+  <div class="centre">
+    <h2>Nothing to buy yet</h2>
+    <p class="muted">Add recipes to your plan and the list fills itself.</p>
+    <a class="link-btn">Go to Plan</a>
+  </div>
+  <div class="dock"><div data-t="t-nav"></div></div>
+</section>
+
+</main>
+
+<aside class="panel" aria-label="Prototype controls">
+  <div class="stack">
+    <h1>Shop screen</h1>
+    <p class="small muted">Prototype for issue #86. States only, no working logic. <a href="index.html">All states</a></p>
+  </div>
+  <section>
+    <span class="label">Theme</span>
+    <div class="seg" role="group" aria-label="Theme" id="theme-seg">
+      <button type="button" data-theme-set="system">System</button>
+      <button type="button" data-theme-set="light">Light</button>
+      <button type="button" data-theme-set="dark">Dark</button>
+    </div>
+  </section>
+  <p class="note" id="state-note"></p>
+  <nav id="state-nav" aria-label="States"></nav>
+</aside>
+</div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var root = document.documentElement;
+  if (params.get('bare') === '1') root.classList.add('bare');
+  if (params.get('shot') === '1') root.classList.add('shot');
+
+  // Theme: tokens.css switches on prefers-color-scheme. To force a theme, rewrite that one media rule.
+  var tokenSheet = document.getElementById('tokens').sheet;
+  var darkRule = null;
+  for (var i = 0; i < tokenSheet.cssRules.length; i++) {
+    var r = tokenSheet.cssRules[i];
+    if (r.media && /prefers-color-scheme:\s*dark/.test(r.media.mediaText)) darkRule = r;
+  }
+  var originalMedia = darkRule ? darkRule.media.mediaText : '';
+  function setTheme(t) {
+    if (darkRule) darkRule.media.mediaText = t === 'dark' ? 'all' : t === 'light' ? 'not all' : originalMedia;
+    if (t === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t);
+    document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-theme-set') === t ? 'true' : 'false');
+    });
+    try { localStorage.setItem('fe-proto-theme', t); } catch (e) {}
+  }
+  var theme = params.get('theme');
+  if (!theme) { try { theme = localStorage.getItem('fe-proto-theme'); } catch (e) {} }
+  setTheme(theme === 'light' || theme === 'dark' ? theme : 'system');
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { setTheme(b.getAttribute('data-theme-set')); });
+  });
+
+  // ===== The plan behind every state =====
+  // Current plan 13-19 Oct, 5 recipes: Chilli con carne (Chilli), Tarka dal twice (Dal x2), Lemon roast chicken
+  // (Chicken), Pasta e ceci (Pasta). Source entries follow plan order. home: covered by an always-have, so it
+  // starts ticked in At home; aisle is where it goes if the household is out of it.
+  var AISLES = ['Fruit & veg', 'Bakery', 'Meat & fish', 'Dairy & eggs', 'Cupboard', 'Spices & seasonings', 'Oils, sauces & condiments', 'Frozen', 'Other'];
+  var ITEMS = [
+    { id: 'onions', aisle: 0, name: 'Onions', amt: '3 onions', src: 'Chilli 1 · Dal ×2 2' },
+    { id: 'garlic', aisle: 0, name: 'Garlic', amt: '9 cloves', src: 'Chilli 2 · Dal ×2 4 · Chicken 1 · Pasta 2' },
+    { id: 'lemons', aisle: 0, name: 'Lemons', amt: '2 lemons', src: 'Chicken 2' },
+    { id: 'potatoes', aisle: 0, name: 'Potatoes', amt: '800 g', src: 'Chicken 800 g' },
+    { id: 'coriander', aisle: 0, name: 'Coriander', amt: '', src: 'Chilli to serve (optional) · Dal ×2 to serve (optional)', badges: ['optional'] },
+    { id: 'parsley', aisle: 0, name: 'Parsley', amt: '', src: 'Pasta to serve' },
+    { id: 'beef-mince', aisle: 2, name: 'Beef mince', amt: '500 g', src: 'Chilli 500 g' },
+    { id: 'chicken', aisle: 2, name: 'Whole chicken', amt: '1.6 kg', src: 'Chicken 1.6 kg' },
+    { id: 'butter', aisle: 3, name: 'Butter', amt: '25 g', src: 'Chicken 25 g' },
+    { id: 'parmesan', aisle: 3, name: 'Parmesan', amt: '40 g + some', src: 'Pasta 40 g + some' },
+    { id: 'tomatoes', aisle: 4, name: 'Chopped tomatoes', amt: '800 g · 2 tins', src: 'Chilli 1 tin · Pasta 1 tin' },
+    { id: 'kidney', aisle: 4, name: 'Kidney beans', amt: '400 g · 1 tin', src: 'Chilli 1 tin' },
+    { id: 'chickpeas', aisle: 4, name: 'Chickpeas', amt: '400 g · 1 tin', src: 'Pasta 1 tin' },
+    { id: 'lentils', aisle: 4, name: 'Red lentils', amt: '500 g', src: 'Dal ×2 500 g' },
+    { id: 'ditalini', aisle: 4, name: 'Ditalini', amt: '150 g', src: 'Pasta 150 g' },
+    { id: 'stock', aisle: 4, name: 'Chicken stock', amt: '800 ml + 1 cube', src: 'Chilli 1 cube · Pasta 800 ml' },
+    { id: 'rice', aisle: 4, name: 'Rice', amt: '', src: 'Chilli · serve with', badges: ['serve'] },
+    { id: 'chilli-powder', aisle: 5, name: 'Chilli powder', amt: '2 tsp', src: 'Chilli 2 tsp' },
+    { id: 'garam-masala', aisle: 5, name: 'Garam masala', amt: '2 tsp', src: 'Dal ×2 2 tsp' },
+    { id: 'puree', aisle: 6, name: 'Tomato purée', amt: '2 tbsp', src: 'Chilli 2 tbsp' },
+    { id: 'olive-oil', aisle: 6, home: true, name: 'Olive oil', amt: '45 ml + some', src: 'Chilli 15 ml · Chicken 30 ml · Pasta to serve' },
+    { id: 'veg-oil', aisle: 6, home: true, name: 'Vegetable oil', amt: '', src: 'Dal ×2 for frying' },
+    { id: 'salt', aisle: 5, home: true, name: 'Salt', amt: '', src: 'Chilli to taste · Dal ×2 to taste · Chicken to taste · Pasta to taste' },
+    { id: 'pepper', aisle: 5, home: true, name: 'Black pepper', amt: '', src: 'Chicken to taste · Pasta to taste' },
+    { id: 'cumin', aisle: 5, home: true, name: 'Cumin', amt: '4 tsp', src: 'Chilli 2 tsp · Dal ×2 2 tsp' },
+    { id: 'turmeric', aisle: 5, home: true, name: 'Ground turmeric', amt: '2 tsp', src: 'Dal ×2 2 tsp' }
+  ];
+  // Badge classes and words: .badge-serve "serve with", .badge-optional "optional", .badge-was "was N" (part 2)
+  var BADGES = { serve: ['badge-serve', 'serve with'], optional: ['badge-optional', 'optional'] };
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function byId(id) { return ITEMS.filter(function (i) { return i.id === id; })[0]; }
+  function byName(a, b) { return a.name.localeCompare(b.name); }
+
+  // look: '' (to get), 'settling', 'basket' or 'home'
+  function rowHtml(it, look) {
+    var badges = (it.badges || []).map(function (b) { return '<span class="badge ' + BADGES[b][0] + '">' + BADGES[b][1] + '</span>'; }).join('');
+    return '<li><button type="button" class="srow' + (look ? ' is-' + look : '') + '" aria-pressed="' + (look ? 'true' : 'false') + '">' +
+      '<span class="tick" aria-hidden="true"><svg class="i xs"><use href="#i-check"/></svg></span>' +
+      '<span class="sbody"><span class="sname"><span class="n">' + esc(it.name) + '</span>' + badges + '</span>' +
+      '<span class="src">' + it.src.split(' · ').map(function (e) { return '<span class="e">' + esc(e) + '</span>'; }).join(' · ') + '</span></span>' +
+      '<span class="amt">' + esc(it.amt) + '</span></button></li>';
+  }
+  function fold(key, open, summary, rows) {
+    return '<details class="fold" data-fold="' + key + '"' + (open.indexOf(key) >= 0 ? ' open' : '') + '><summary><span class="sum">' + summary +
+      '</span><svg class="i sm chev" aria-hidden="true"><use href="#i-down"/></svg></summary><ul class="srows">' + rows.join('') + '</ul></details>';
+  }
+  function listHtml(cfg) {
+    var toGet = ITEMS.filter(function (i) { return !i.home; });
+    var home = ITEMS.filter(function (i) { return i.home; });
+    var basket = cfg.basket === 'all' ? toGet.map(function (i) { return i.id; }).reverse() : (cfg.basket || []);
+    var open = cfg.open || [];
+    var h = '<div class="list">';
+    AISLES.forEach(function (name, a) {
+      var rows = toGet.filter(function (i) { return i.aisle === a && basket.indexOf(i.id) < 0; }).sort(byName);
+      if (!rows.length) return;
+      h += '<h2 class="aisle">' + esc(name) + '</h2><ul class="srows">' +
+        rows.map(function (i) { return rowHtml(i, i.id === cfg.settling ? 'settling' : ''); }).join('') + '</ul>';
+    });
+    if (basket.length === toGet.length) h += '<div class="msg"><h2>All in the basket</h2><p class="muted">Everything on the list is in the basket or at home.</p></div>';
+    h += '<div class="folds">';
+    h += fold('home', open, '<span class="h">At home</span><span class="meta">' + home.length + ' always-have · tap one if you are out</span>', home.sort(byName).map(function (i) { return rowHtml(i, 'home'); }));
+    if (basket.length) h += fold('basket', open, '<span class="h">In the basket · ' + basket.length + '</span>', basket.map(function (id) { return rowHtml(byId(id), 'basket'); }));
+    h += '</div></div>';
+    // "N of M to get" counts every item not At home (shopping-list 8)
+    var m = toGet.length, got = basket.length + (cfg.settling ? 1 : 0);
+    h += '<div class="dock">';
+    if (cfg.toast) h += '<div class="toast" role="status"><span>' + esc(cfg.toast) + '</span><button type="button" class="undo">Undo</button></div>';
+    h += '<div class="foot"><span class="count">' + (m - got) + ' of ' + m + ' to get</span><span class="bar" aria-hidden="true"><i style="width:' + (100 * got / m) + '%"></i></span></div>';
+    h += '<div data-t="t-nav"></div></div>';
+    return h;
+  }
+  document.querySelectorAll('[data-list]').forEach(function (el) {
+    var holder = document.createElement('div');
+    holder.innerHTML = listHtml(JSON.parse(el.getAttribute('data-list')));
+    el.replaceWith.apply(el, Array.prototype.slice.call(holder.childNodes));
+  });
+
+  // Fill template slots. data-sub-text sets the header's plan line.
+  var slot, guard = 0;
+  while ((slot = document.querySelector('[data-t]')) && guard++ < 500) {
+    var holder = document.createElement('div');
+    holder.appendChild(document.getElementById(slot.getAttribute('data-t')).content.cloneNode(true));
+    if (slot.hasAttribute('data-sub-text')) holder.querySelectorAll('[data-sub]').forEach(function (s) { s.textContent = slot.getAttribute('data-sub-text'); });
+    slot.replaceWith.apply(slot, Array.prototype.slice.call(holder.childNodes));
+  }
+
+  // State switcher
+  var screens = Array.prototype.slice.call(document.querySelectorAll('.screen'));
+  var want = params.get('state');
+  var current = screens.filter(function (s) { return s.dataset.state === want; })[0] || screens[0];
+  current.hidden = false;
+  document.title = current.dataset.group + ': ' + current.dataset.name + ' - prototype #86';
+  var note = document.getElementById('state-note');
+  note.innerHTML = '<strong></strong><br><span></span>';
+  note.firstChild.textContent = current.dataset.group + ': ' + current.dataset.name;
+  note.lastChild.textContent = 'From ' + current.dataset.ref;
+
+  var nav = document.getElementById('state-nav');
+  var groups = {};
+  screens.forEach(function (s) {
+    var g = s.dataset.group;
+    if (!groups[g]) {
+      var sec = document.createElement('section');
+      sec.innerHTML = '<span class="label"></span><ul></ul>';
+      sec.firstChild.textContent = g;
+      nav.appendChild(sec);
+      groups[g] = sec.querySelector('ul');
+    }
+    var li = document.createElement('li');
+    var a = document.createElement('a');
+    a.href = '?state=' + s.dataset.state;
+    a.textContent = s.dataset.name;
+    if (s === current) a.setAttribute('aria-current', 'true');
+    li.appendChild(a);
+    groups[g].appendChild(li);
+  });
+
+  // Keep the bare and shot flags when following links inside the prototype
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="?state="]');
+    if (!a) return;
+    var next = new URLSearchParams(a.getAttribute('href').slice(1));
+    ['bare', 'shot'].forEach(function (k) { if (params.get(k)) next.set(k, params.get(k)); });
+    e.preventDefault();
+    location.search = next.toString();
+  });
+})();
+</script>
+</body>
+</html>
