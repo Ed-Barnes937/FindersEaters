@@ -21,3 +21,12 @@ export function workersAiUrl(
 export function redactedUrl(modelId: string, template: string = workersAiUrlTemplate): string {
   return template.replace('{accountId}', '[redacted]').replace('{modelId}', modelId)
 }
+
+/**
+ * The base URL template is a deployment setting, `CLEF_BASE_URL`, not engine
+ * configuration: it changes where requests go, not what they answer. Unset or
+ * empty means the Workers AI template.
+ */
+export function baseUrlTemplate(env: Record<string, string | undefined>): string {
+  return env['CLEF_BASE_URL'] || workersAiUrlTemplate
+}

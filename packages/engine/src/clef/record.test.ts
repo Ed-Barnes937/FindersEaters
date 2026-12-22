@@ -61,9 +61,11 @@ describe('record --dry-run', () => {
   it('makes no network call and prints the request count and cassette paths, redacted', async () => {
     server = await answerAll()
     const out = io()
-    const code = await record([...base(), '--dry-run'], env, out, {
-      urlTemplate: `${server.origin}/accounts/{accountId}/ai/run/{modelId}`,
-    })
+    const code = await record(
+      [...base(), '--dry-run'],
+      { ...env, CLEF_BASE_URL: `${server.origin}/accounts/{accountId}/ai/run/{modelId}` },
+      out,
+    )
     expect(code).toBe(0)
     expect(server.requests).toHaveLength(0)
     expect(existsSync(join(dir, 'cassettes'))).toBe(false)
@@ -84,25 +86,54 @@ describe('record --dry-run', () => {
 })
 
 describe('record (live, against a local fake server)', () => {
-  const urlTemplate = (s: FakeServer) => `${s.origin}/accounts/{accountId}/ai/run/{modelId}`
+  const withUrl = (s: FakeServer) => ({
+    ...env,
+    CLEF_BASE_URL: `${s.origin}/accounts/{accountId}/ai/run/{modelId}`,
+  })
+
+  it('sends requests to the base URL in CLEF_BASE_URL, so changing it changes where they go', async () => {
+    server = await answerAll()
+    const other = await answerAll()
+    try {
+      await record(
+        base(),
+        { ...env, CLEF_BASE_URL: `${other.origin}/x/{accountId}/{modelId}` },
+        io(),
+      )
+      expect(server.requests).toHaveLength(0)
+      expect(other.requests).toHaveLength(2)
+      expect(other.requests[0]!.url).toBe(`/x/${ACCOUNT}/@cf/cloudflare/clef`)
+    } finally {
+      await other.close()
+    }
+  })
+
+  it('defaults to the Workers AI endpoint and says so on a dry run', async () => {
+    const out = io()
+    await record([...base(), '--dry-run'], {}, out)
+    expect(out.out.join('')).toContain(
+      'https://api.cloudflare.com/client/v4/accounts/[redacted]/ai/run/@cf/cloudflare/clef',
+    )
+  })
 
   it('writes a cassette per request that replays through run()', async () => {
     server = await answerAll()
     const out = io()
-    const code = await record(base(), env, out, { urlTemplate: urlTemplate(server) })
+    const code = await record(base(), withUrl(server), out)
     expect(code).toBe(0)
     expect(server.requests).toHaveLength(2)
     expect(server.requests[0]!.url).toBe(`/accounts/${ACCOUNT}/ai/run/@cf/cloudflare/clef`)
     expect(server.requests[0]!.headers.authorization).toBe(`Bearer ${TOKEN}`)
     expect(server.requests[0]!.body).toMatchObject({ model: 'clef' })
 
-    const files = readdirSync(join(dir, 'cassettes', 'v2', 'cf-cloudflare-clef'))
+    const files = readdirSync(join(dir, 'cassettes', 'v2', 'cf-cloudflare-clef', 'unbaselined'))
     expect(files).toHaveLength(2)
 
     const clef = createReplayClient({
       root: join(dir, 'cassettes'),
       framingVersion: defaultConfig.framing.version,
       modelId: defaultConfig.model.id,
+      answerFingerprint: defaultConfig.model.answerFingerprint,
     })
     const output = await run(sourceOf(['Marinade']), [], {
       kb: { version: 'k' },
@@ -119,8 +150,7 @@ describe('record (live, against a local fake server)', () => {
 
   it('takes the model id from config', async () => {
     server = await answerAll()
-    await record(base(), env, io(), {
-      urlTemplate: urlTemplate(server),
+    await record(base(), withUrl(server), io(), {
       config: { ...defaultConfig, model: { ...defaultConfig.model, id: '@cf/other/model' } },
     })
     expect(server.requests[0]!.body).toMatchObject({ model: 'model' })
@@ -131,7 +161,7 @@ describe('record (live, against a local fake server)', () => {
   it('exits 1 and reports, without secrets, when a request fails', async () => {
     server = await startFakeServer((_req, res) => json(res, 500, `${TOKEN} ${ACCOUNT}`))
     const out = io()
-    const code = await record(base(), env, out, { urlTemplate: urlTemplate(server), backoffMs: 1 })
+    const code = await record(base(), withUrl(server), out, { backoffMs: 1 })
     expect(code).toBe(1)
     const text = out.out.join('') + out.err.join('')
     expect(text).toMatch(/2 of 2 .*failed/i)
@@ -158,9 +188,11 @@ describe('record held-out lines', () => {
 
   it('records them with the flag', async () => {
     server = await answerAll()
-    const code = await record([...base(), '--set', 'heldout', '--allow-heldout'], env, io(), {
-      urlTemplate: `${server.origin}/accounts/{accountId}/ai/run/{modelId}`,
-    })
+    const code = await record(
+      [...base(), '--set', 'heldout', '--allow-heldout'],
+      { ...env, CLEF_BASE_URL: `${server.origin}/accounts/{accountId}/ai/run/{modelId}` },
+      io(),
+    )
     expect(code).toBe(0)
     expect(server.requests).toHaveLength(1)
     expect(JSON.stringify(server.requests[0]!.body)).toContain('Heldout line one')

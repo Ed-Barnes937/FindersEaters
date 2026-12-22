@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createWorkersAiClient, type WorkersAiOptions } from './workers-ai.ts'
+import { ClefRequestError, createWorkersAiClient, type WorkersAiOptions } from './workers-ai.ts'
 import { envelope, json, startFakeServer, type FakeServer, type Handler } from './fake-server.ts'
 import type { ClefRequest } from '../clef.ts'
 
@@ -189,8 +189,18 @@ describe('connections', () => {
 
 describe('concurrency', () => {
   it('never has more than 8 requests in flight, and finishes them all', async () => {
+    // A barrier: the first 8 requests are held until all 8 are in flight, then
+    // given a moment for a ninth to (wrongly) arrive. No timing guess decides
+    // whether 8 are reached.
+    let arrived = 0
+    let open!: () => void
+    const barrier = new Promise<void>((resolve) => (open = resolve))
     const { client, server } = await setup(async (_req, res) => {
-      await new Promise((r) => setTimeout(r, 30))
+      arrived += 1
+      if (arrived <= 8) {
+        if (arrived === 8) setTimeout(open, 20)
+        await barrier
+      }
       json(res, 200, envelope({ role: answer }))
     })
     const results = await Promise.all(Array.from({ length: 30 }, () => client.ask(request)))
@@ -198,6 +208,69 @@ describe('concurrency', () => {
     expect(server.requests).toHaveLength(30)
     expect(server.maxInFlight()).toBeLessThanOrEqual(8)
     expect(server.maxInFlight()).toBe(8)
+  })
+})
+
+describe('budget', () => {
+  it('rejects by the budget when the server never answers, and starts no retry after it', async () => {
+    const { client, server } = await setup(() => undefined, {
+      budgetMs: 300,
+      timeoutMs: 5000,
+      retries: 5,
+      backoffMs: 1,
+    })
+    const started = Date.now()
+    const error = await client.ask(request).then(
+      () => null,
+      (e: unknown) => e,
+    )
+    const took = Date.now() - started
+    expect(error).toBeInstanceOf(ClefRequestError)
+    expect(took).toBeGreaterThanOrEqual(250)
+    expect(took).toBeLessThan(1000)
+    const count = server.requests.length
+    await new Promise((r) => setTimeout(r, 150))
+    expect(server.requests).toHaveLength(count)
+  })
+
+  it('stops retrying once the next backoff would pass the deadline', async () => {
+    const { client, server } = await setup((_req, res) => json(res, 503, '{}'), {
+      budgetMs: 100,
+      retries: 10,
+      backoffMs: 60,
+    })
+    const started = Date.now()
+    await expect(client.ask(request)).rejects.toBeInstanceOf(ClefRequestError)
+    expect(Date.now() - started).toBeLessThan(400)
+    expect(server.requests.length).toBeLessThan(4)
+  })
+
+  it('does not limit the attempt without a budget', async () => {
+    const { client } = await setup(ok)
+    await expect(client.ask(request)).resolves.toEqual({ role: answer })
+  })
+})
+
+describe('base URL', () => {
+  it('builds the URL from a template, so changing the template changes where requests go', async () => {
+    const a = await startFakeServer(ok)
+    const b = await startFakeServer(ok)
+    try {
+      const make = (origin: string) =>
+        createWorkersAiClient({
+          urlTemplate: `${origin}/t/{accountId}/{modelId}`,
+          modelId: '@cf/test/model',
+          token: TOKEN,
+          accountId: ACCOUNT,
+        })
+      await make(a.origin).ask(request)
+      await make(b.origin).ask(request)
+      expect(a.requests).toHaveLength(1)
+      expect(b.requests[0]!.url).toBe(`/t/${ACCOUNT}/@cf/test/model`)
+    } finally {
+      await a.close()
+      await b.close()
+    }
   })
 })
 

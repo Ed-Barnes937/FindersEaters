@@ -1,6 +1,7 @@
 {
   "framingVersion": "v2",
   "modelId": "@cf/cloudflare/clef",
+  "baselineFingerprint": "unbaselined",
   "requestHash": "df7b3fbd18362b0391f291f74166bec0dd0af6939a0be8185f92792fa9aff43b",
   "answerFingerprint": "75130351b157a2e52fe8579d17d4a054c9626e705a11045910c5f881877cd1cc",
   "request": {

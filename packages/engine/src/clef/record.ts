@@ -7,13 +7,14 @@ import { runGolden } from '../golden/harness.ts'
 import type { ClefClient, ClefRequest } from '../clef.ts'
 import { requestHash } from './canonical.ts'
 import { cassettePath, createRecordingClient } from './cassette.ts'
-import { redactedUrl, workersAiUrl, workersAiUrlTemplate } from './endpoint.ts'
+import { baseUrlTemplate, redactedUrl } from './endpoint.ts'
 import { createWorkersAiClient } from './workers-ai.ts'
 
 /**
  * The record script: sends the golden requests to hosted Clef and writes a
  * cassette for each. Credentials come from the environment only
- * (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN); the model id and framing come
+ * (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN), as does the optional base URL
+ * template CLEF_BASE_URL (default: the Workers AI endpoint); the model id and framing come
  * from engine configuration. Requests are the ones the engine itself builds
  * (it is run over the golden lines), so a cassette always matches what run()
  * asks.
@@ -23,9 +24,8 @@ export interface RecordIo {
   stderr: (text: string) => void
 }
 
-/** Overrides for tests: the endpoint, the engine config, the retry backoff. */
+/** Overrides for tests: the engine config, the retry backoff. */
 export interface RecordOverrides {
-  urlTemplate?: string
   config?: EngineConfig
   backoffMs?: number
 }
@@ -35,6 +35,7 @@ export const defaultCassetteRoot = fileURLToPath(new URL('../../cassettes', impo
 const USAGE = `Usage: pnpm --filter @finders-eaters/engine record [--set dev|heldout] [--dry-run]
   [--allow-heldout] [--out <dir>] [--golden <file>]
 Needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in the environment (not for --dry-run).
+CLEF_BASE_URL optionally replaces the Workers AI URL template ({accountId} and {modelId} placeholders).
 --set heldout is refused unless --allow-heldout is also given.
 `
 
@@ -91,8 +92,9 @@ export async function record(
     root: values.out,
     framingVersion: config.framing.version,
     modelId: config.model.id,
+    answerFingerprint: config.model.answerFingerprint,
   }
-  const template = overrides.urlTemplate ?? workersAiUrlTemplate
+  const template = baseUrlTemplate(env)
   const golden = loadGolden(values.golden)
   const unique = new Map<string, ClefRequest>()
   const deps = (clef: ClefClient) => ({ kb: { version: 'none' }, clef, config })
@@ -100,7 +102,7 @@ export async function record(
 
   const header =
     `Clef model ${config.model.id}, framing ${config.framing.version}, set ${set}\n` +
-    `Endpoint ${overrides.urlTemplate ? '[redacted]' : redactedUrl(config.model.id, template)}\n`
+    `Endpoint ${redactedUrl(config.model.id, template)}\n`
 
   if (dryRun) {
     // Collect what the engine would send; send nothing.
@@ -119,7 +121,7 @@ export async function record(
   }
 
   const live = createWorkersAiClient({
-    url: workersAiUrl(accountId!, config.model.id, template),
+    urlTemplate: template,
     modelId: config.model.id,
     token: token!,
     accountId: accountId!,

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { ClefClient, ClefRequest } from '../clef.ts'
+import { workersAiUrl } from './endpoint.ts'
 import { createLimiter } from './limiter.ts'
 
 /**
@@ -11,7 +12,13 @@ import { createLimiter } from './limiter.ts'
  */
 export interface WorkersAiOptions {
   /** The full run URL, model id in the path. It holds the account ID, so it is never logged. */
-  url: string
+  url?: string
+  /**
+   * Or the base URL template (`{accountId}` and `{modelId}` placeholders; see
+   * `baseUrlTemplate`), filled in from `accountId` and `modelId`. Used when
+   * `url` is not given; defaults to the Workers AI endpoint.
+   */
+  urlTemplate?: string
   /** The exact Workers AI model id, from engine configuration. */
   modelId: string
   /** The API token. Never logged. */
@@ -20,6 +27,12 @@ export interface WorkersAiOptions {
   accountId?: string
   /** Per attempt. About 5 s: hosted Clef p95 is up to 1.4 s from the UK. */
   timeoutMs?: number
+  /**
+   * The overall budget for one `ask`, in ms (spec: 8 s per run). It caps each
+   * attempt and stops retries; past it the request fails with a
+   * `ClefRequestError`. Unset means no overall limit.
+   */
+  budgetMs?: number
   /** Retries after the first attempt, on 429, transient 5xx and network errors. */
   retries?: number
   /** The first backoff; it doubles on each retry. */
@@ -53,6 +66,10 @@ export function createWorkersAiClient(options: WorkersAiOptions): WorkersAiClien
   const retries = options.retries ?? 2
   const backoffMs = options.backoffMs ?? 250
   const limit = createLimiter(options.maxInFlight ?? 8)
+  if (options.url === undefined && options.accountId === undefined)
+    throw new Error('The Clef client needs a url, or an accountId to build one')
+  const url =
+    options.url ?? workersAiUrl(options.accountId ?? '', options.modelId, options.urlTemplate)
   const doFetch = options.fetch ?? fetch
   const secrets = [options.token, options.accountId, encodeURIComponent(options.accountId ?? '')]
     .filter((s): s is string => !!s)
@@ -62,10 +79,10 @@ export function createWorkersAiClient(options: WorkersAiOptions): WorkersAiClien
   const log = (line: string) => options.log?.(redact(line))
 
   /** One attempt. Throws `retryable` or final failures; messages are redacted. */
-  async function attempt(body: string): Promise<Record<string, unknown>> {
+  async function attempt(body: string, attemptMs: number): Promise<Record<string, unknown>> {
     let response: Response
     try {
-      response = await doFetch(options.url, {
+      response = await doFetch(url, {
         method: 'POST',
         headers: {
           authorization: `Bearer ${options.token}`,
@@ -73,13 +90,13 @@ export function createWorkersAiClient(options: WorkersAiOptions): WorkersAiClien
           connection: 'keep-alive',
         },
         body,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(attemptMs),
       })
     } catch (error) {
       const timedOut = error instanceof Error && error.name === 'TimeoutError'
       throw new Retryable(
         timedOut
-          ? `Clef request timed out after ${timeoutMs} ms`
+          ? `Clef request timed out after ${attemptMs} ms`
           : 'Clef request failed: network error',
       )
     }
@@ -118,17 +135,21 @@ export function createWorkersAiClient(options: WorkersAiOptions): WorkersAiClien
         model: options.modelId.slice(options.modelId.lastIndexOf('/') + 1),
       })
       return limit(async () => {
+        const deadline = options.budgetMs === undefined ? Infinity : Date.now() + options.budgetMs
         for (let n = 0; ; n += 1) {
           try {
-            const answers = await attempt(body)
+            const remaining = deadline - Date.now()
+            if (remaining <= 0) throw new ClefRequestError('Clef request failed: budget exceeded')
+            const answers = await attempt(body, Math.min(timeoutMs, Math.ceil(remaining)))
             log(`clef request ok (attempt ${n + 1})`)
             return answers
           } catch (error) {
             const message = redact(error instanceof Error ? error.message : 'unknown error')
-            const again = error instanceof Retryable && n < retries
+            const wait = backoffMs * 2 ** n
+            const again = error instanceof Retryable && n < retries && Date.now() + wait < deadline
             log(`clef request failed (attempt ${n + 1}): ${message}${again ? ', retrying' : ''}`)
             if (!again) throw new ClefRequestError(message)
-            await new Promise((resolve) => setTimeout(resolve, backoffMs * 2 ** n))
+            await new Promise((resolve) => setTimeout(resolve, wait))
           }
         }
       })

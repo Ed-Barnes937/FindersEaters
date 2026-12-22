@@ -11,6 +11,7 @@ const clef = createReplayClient({
   root,
   framingVersion: defaultConfig.framing.version,
   modelId: defaultConfig.model.id,
+  answerFingerprint: defaultConfig.model.answerFingerprint,
 })
 const deps = { kb: { version: 'kb-test' }, clef, config: defaultConfig }
 
