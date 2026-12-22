@@ -1,9 +1,11 @@
 // The web app manifest (docs/spec/v0.1.md section 4). Colours are the light
-// `--color-bg` from docs/design-reference/tokens.css (manifest.test.ts keeps
-// them in step); the icons are placeholders until the real ones are designed.
+// `--color-bg` read from the app's token file at build time (a manifest has no
+// dark variant); the icons are placeholders until the real ones are designed.
 import type { ManifestOptions } from 'vite-plugin-pwa'
 
-const BG = '#F6F3EE'
+import { themeColours } from './design-tokens.ts'
+
+const BG = themeColours().light
 
 export const manifest: Partial<ManifestOptions> = {
   name: 'Finders Eaters',

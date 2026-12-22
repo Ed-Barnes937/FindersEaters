@@ -1,4 +1,5 @@
 import './styles/tokens.css'
+import './styles/fonts.css'
 import './styles/global.scss'
 
 import { RouterProvider } from '@tanstack/react-router'
@@ -10,6 +11,7 @@ import { createOfflineClient, PERSIST_MAX_AGE_MS } from './offline/offline-clien
 import { mutations } from './offline/mutations.ts'
 import { registerServiceWorker } from './offline/register-service-worker.ts'
 import { router } from './router.tsx'
+import { UndoToastProvider } from './ui/UndoToast.tsx'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('missing #root element')
@@ -30,7 +32,9 @@ createRoot(root).render(
       persistOptions={{ persister: offline.persister, maxAge: PERSIST_MAX_AGE_MS }}
       onSuccess={() => void offline.queryClient.resumePausedMutations()}
     >
-      <RouterProvider router={router} />
+      <UndoToastProvider>
+        <RouterProvider router={router} />
+      </UndoToastProvider>
     </PersistQueryClientProvider>
   </StrictMode>,
 )

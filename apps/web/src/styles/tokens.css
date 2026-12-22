@@ -89,3 +89,29 @@
 @media (prefers-reduced-motion: reduce) {
   :root { --motion-press: 0ms; --motion-sheet: 0ms; --motion-settle: 0ms; }
 }
+
+/* Component tokens. Not in the design reference file, but each is a value the
+   component sheet (docs/design-reference/components/design-system.dc.html) uses,
+   so components can stay free of literal sizes. Built from the tokens above where
+   they can be. */
+:root {
+  --type-button: 700 16px/20px var(--font-ui); /* sheet: Add, Another, Done */
+  --type-link: 700 15px/20px var(--font-ui); /* sheet: Why this?, Edit */
+  --letter-spacing-label: .06em; /* with --type-label, uppercase */
+  --border-width: 1px;
+  --border-width-dashed: 1.5px; /* suggestion edge, check card */
+  --focus-ring-width: 3px; /* sheet: "Focus ring, 3 px" */
+  --underline-offset: 3px;
+  --target-button-lg: 48px; /* footer buttons, check card answers */
+  --sheet-handle-width: 36px;
+  --sheet-handle-height: 4px;
+  --sheet-padding-inline: 20px; /* sheet: "padding:8px 20px 24px" */
+  --icon-size: 24px;
+  --bottom-nav-height: 64px;
+  --opacity-muted: .55; /* sheet: ticked rows; also disabled controls */
+  --press-scale: .96; /* buttons and icon buttons while pressed; sheet gives no value */
+  --sheet-max-height: 90dvh;
+  --layer-bar: 1; /* sticky header, bottom navigation */
+  --layer-sheet: 2;
+  --layer-toast: 3;
+}
