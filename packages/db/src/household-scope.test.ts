@@ -8,9 +8,17 @@
 import { sql } from 'drizzle-orm'
 import { describe, expect } from 'vitest'
 import { getHousehold, listHouseholdUsers } from './access/household.ts'
+import {
+  getRecipeCapture,
+  insertRecipeCapture,
+  listRecipeLines,
+  listRecipes,
+  listRecipeTags,
+} from './access/recipe.ts'
 import type { Db } from './client.ts'
+import { recipeLine, recipeTag } from './schema/index.ts'
 import { dbTest } from './testing/db-test.ts'
-import { addUser, createHousehold } from './testing/fixtures.ts'
+import { addUser, createHousehold, createRecipe } from './testing/fixtures.ts'
 
 interface ScopeCase {
   /** Creates this table's rows for one household and returns their ids. */
@@ -33,6 +41,64 @@ const householdOwned: Record<string, ScopeCase> = {
       (await addUser(db, householdId)).id,
     ],
     read: async (db, householdId) => (await listHouseholdUsers(db, householdId)).map((u) => u.id),
+  },
+  recipe: {
+    seed: async (db, householdId) => [
+      (await createRecipe(db, householdId)).id,
+      (await createRecipe(db, householdId)).id,
+    ],
+    read: async (db, householdId) => (await listRecipes(db, householdId)).map((r) => r.id),
+  },
+}
+
+/** Child tables have no household column: they are read through their recipe. */
+const recipeChildren: Record<string, ScopeCase> = {
+  recipe_capture: {
+    seed: async (db, householdId) => {
+      const r = await createRecipe(db, householdId)
+      await insertRecipeCapture(db, householdId, {
+        recipeId: r.id,
+        route: 'paste',
+        extractorVersion: 'x1',
+        report: {},
+      })
+      return [r.id]
+    },
+    read: async (db, householdId) => {
+      const ids: string[] = []
+      for (const r of await listRecipes(db, householdId)) {
+        if (await getRecipeCapture(db, householdId, r.id)) ids.push(r.id)
+      }
+      return ids
+    },
+  },
+  recipe_tag: {
+    seed: async (db, householdId) => {
+      const r = await createRecipe(db, householdId)
+      await db
+        .insert(recipeTag)
+        .values({ recipeId: r.id, dimension: 'diet', value: 'vegan', source: 'rule' })
+      return [`${r.id}:diet:vegan`]
+    },
+    read: async (db, householdId) => {
+      const rows = await Promise.all(
+        (await listRecipes(db, householdId)).map((r) => listRecipeTags(db, householdId, r.id)),
+      )
+      return rows.flat().map((t) => `${t.recipeId}:${t.dimension}:${t.value}`)
+    },
+  },
+  recipe_line: {
+    seed: async (db, householdId) => {
+      const r = await createRecipe(db, householdId)
+      await db.insert(recipeLine).values({ recipeId: r.id, lineIndex: 0, partIndex: 0 })
+      return [`${r.id}:0:0`]
+    },
+    read: async (db, householdId) => {
+      const rows = await Promise.all(
+        (await listRecipes(db, householdId)).map((r) => listRecipeLines(db, householdId, r.id)),
+      )
+      return rows.flat().map((l) => `${l.recipeId}:${l.lineIndex}:${l.partIndex}`)
+    },
   },
 }
 
@@ -65,13 +131,14 @@ describe('household scope', () => {
       order by 1`)
     const classified = [
       ...Object.keys(householdOwned).map((t) => `public.${t}`),
+      ...Object.keys(recipeChildren).map((t) => `public.${t}`),
       ...Object.keys(notHouseholdOwned),
     ].sort()
 
     expect(result.rows.map((r) => r.name)).toEqual(classified)
   })
 
-  dbTest.for(Object.entries(householdOwned))(
+  dbTest.for(Object.entries({ ...householdOwned, ...recipeChildren }))(
     '%s returns only the reading household rows',
     async ([, { seed, read }], { db }) => {
       const mine = (await createHousehold(db)).id
