@@ -123,7 +123,10 @@ describe('kb build', () => {
     const aisles = await readFile(join(paths().own, 'aisles.yaml'), 'utf8')
     await writeFile(
       join(paths().own, 'aisles.yaml'),
-      aisles.replace('- ingredient: vegetable\n  aisle: fruit-and-veg', '- ingredient: vegetable\n  aisle: frozen'),
+      aisles.replace(
+        '- ingredient: vegetable\n  aisle: fruit-and-veg',
+        '- ingredient: vegetable\n  aisle: frozen',
+      ),
     )
     expect(await build('--previous', previous)).toBe(0)
     expect(output.join('\n')).toMatch(
@@ -177,5 +180,46 @@ describe('usage', () => {
   it('exits 2 for an unknown command', async () => {
     expect(await runKbCli(['frobnicate'], io())).toBe(2)
     expect(errors.join('\n')).toMatch(/usage/i)
+  })
+})
+
+describe('kb gaps', () => {
+  const golden = (ingredients: string[]) =>
+    JSON.stringify({
+      lines: ingredients.map((ingredient, i) => ({
+        id: `L${i + 1}`,
+        role: 'ingredient',
+        kind: 'quantified',
+        fields: { ingredient },
+      })),
+    })
+  const gaps = async (lines: string[], accepted: string) => {
+    await build()
+    output = []
+    const goldenPath = join(dir, 'golden.json')
+    const acceptedPath = join(dir, 'accepted.yaml')
+    await writeFile(goldenPath, golden(lines))
+    await writeFile(acceptedPath, accepted)
+    return runKbCli(['gaps', paths().out, '--golden', goldenPath, '--accepted', acceptedPath], io())
+  }
+
+  it('exits 0 when everything resolves or is accepted, and lists the accepted gap with its reason', async () => {
+    expect(
+      await gaps(['onion', 'pork scratchings'], '- name: pork scratchings\n  reason: a snack\n'),
+    ).toBe(0)
+    expect(output).toEqual([
+      'kb gaps: 2 ingredients: 1 exact, 0 parent, 1 accepted gaps, 0 unresolved',
+      'accepted: pork scratchings (golden L2): a snack',
+    ])
+  })
+
+  it('exits 1 naming an unaccepted unresolved ingredient', async () => {
+    expect(await gaps(['onion', 'unobtainium'], '[]')).toBe(1)
+    expect(errors).toEqual(['unresolved: unobtainium (golden L2)'])
+  })
+
+  it('rejects an accepted gap with no reason', async () => {
+    expect(await gaps(['onion'], '- name: onion\n')).toBe(1)
+    expect(errors.join('\n')).toMatch(/needs a name and a reason/)
   })
 })

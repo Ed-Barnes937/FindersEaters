@@ -43,11 +43,30 @@
   properties: { contains_other_animal_product: 'yes' }
 # Plant milks sit under their own roots, not "dairy".
 - ingredient: almond-milk
-  properties: { contains_milk: 'no', contains_other_animal_product: 'no', contains_tree_nuts_or_peanuts: 'yes' }
+  properties:
+    {
+      contains_milk: 'no',
+      contains_other_animal_product: 'no',
+      contains_tree_nuts_or_peanuts: 'yes',
+    }
 - ingredient: oat-milk
-  properties: { contains_milk: 'no', contains_other_animal_product: 'no', contains_meat_poultry: 'no', contains_fish_shellfish: 'no', contains_egg: 'no' }
+  properties:
+    {
+      contains_milk: 'no',
+      contains_other_animal_product: 'no',
+      contains_meat_poultry: 'no',
+      contains_fish_shellfish: 'no',
+      contains_egg: 'no',
+    }
 - ingredient: soy-milk
-  properties: { contains_milk: 'no', contains_other_animal_product: 'no', contains_meat_poultry: 'no', contains_fish_shellfish: 'no', contains_egg: 'no' }
+  properties:
+    {
+      contains_milk: 'no',
+      contains_other_animal_product: 'no',
+      contains_meat_poultry: 'no',
+      contains_fish_shellfish: 'no',
+      contains_egg: 'no',
+    }
 
 # ---- Plant branches that are plain produce.
 - ingredient: vegetable

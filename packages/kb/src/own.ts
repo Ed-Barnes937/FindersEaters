@@ -144,6 +144,9 @@ const alwaysHave = z.array(slug)
 
 const expectations = z.array(z.strictObject({ name: z.string().min(1), slug }))
 
+/** Golden-set ingredients that deliberately do not resolve; read by `kb gaps`, not by the build. */
+const acceptedGaps = z.array(z.strictObject({ name: z.string().min(1), reason: z.string().min(1) }))
+
 const files = {
   'ingredients.yaml': ingredients,
   'names.yaml': names,
@@ -158,6 +161,7 @@ const files = {
   'retired.yaml': retired,
   'expectations.yaml': expectations,
   'always-have.yaml': alwaysHave,
+  'accepted-gaps.yaml': acceptedGaps,
 } as const
 
 export const OWN_FILE_NAMES = Object.keys(files)
@@ -178,6 +182,7 @@ export interface OwnLayer {
   expectations: z.infer<typeof expectations>
   /** Slugs suggested to a household's always-have list, most common first. */
   alwaysHave: z.infer<typeof alwaysHave>
+  acceptedGaps: z.infer<typeof acceptedGaps>
 }
 
 function read<K extends keyof typeof files>(
@@ -214,6 +219,7 @@ export function parseOwnLayer(contents: Record<string, string>): OwnLayer {
     retired: read(contents, 'retired.yaml'),
     expectations: read(contents, 'expectations.yaml'),
     alwaysHave: read(contents, 'always-have.yaml'),
+    acceptedGaps: read(contents, 'accepted-gaps.yaml'),
   }
 }
 

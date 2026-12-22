@@ -115,3 +115,12 @@
 - key: monosodium-glutamate
   slug: monosodium-glutamate
   name: Monosodium glutamate
+# Not in OFF at all: the golden set and UK recipes name them (docs/research/seed-coverage.md).
+- key: prawn
+  slug: prawn
+  name: Prawn
+  parents: [shellfish]
+- key: parmesan
+  slug: parmesan
+  name: Parmesan
+  parents: [cheese]

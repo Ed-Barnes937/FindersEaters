@@ -5,6 +5,7 @@
 //   validate [artifact]  check a built artifact
 //   diff <old> <new>     the diff report between two artifacts
 //   load [artifact]      load into the database named by DATABASE_URL_DIRECT
+//   gaps [artifact]      golden-set ingredients that do not resolve (no database)
 //
 // Exit codes: 0 done, 1 failed, 2 misuse.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -13,6 +14,8 @@ import { parseArgs } from 'node:util'
 import { connect } from '@finders-eaters/db'
 import { decodeArtifact, encodeArtifact, type Artifact } from './artifact.ts'
 import { buildArtifact, KbBuildError } from './build.ts'
+import { formatGapReport, gapReport } from './gaps.ts'
+import { readAcceptedGaps, readGoldenSubjects } from './golden.ts'
 import { diffArtifacts, formatDiff } from './diff.ts'
 import { loadKnowledgeBase } from './load.ts'
 import { readOwnLayer } from './own.ts'
@@ -21,6 +24,7 @@ import { parseIntake24 } from './sources/intake24.ts'
 import { fetchSources } from './sources/fetch.ts'
 import { parseOffTaxonomy } from './sources/off.ts'
 import { readSourcePins } from './sources/pins.ts'
+import { snapshotFromArtifact } from './snapshot/snapshot.ts'
 import { parseUsda } from './sources/usda.ts'
 import { validateArtifact } from './validate.ts'
 
@@ -34,7 +38,8 @@ const usage = `usage: kb <command>
   build [--previous <artifact>] [--sources <file>] [--own <dir>] [--cache-dir <dir>] [--out <file>]
   validate [artifact]
   diff <old-artifact> <new-artifact>
-  load [artifact]        (needs DATABASE_URL_DIRECT)`
+  load [artifact]        (needs DATABASE_URL_DIRECT)
+  gaps [artifact] [--golden <file>] [--accepted <file>]   (exits 1 on an unaccepted unresolved ingredient)`
 
 async function readArtifact(path: string): Promise<Artifact> {
   return decodeArtifact(await readFile(path))
@@ -52,6 +57,8 @@ export async function runKbCli(argv: string[], io: CliIo): Promise<number> {
         return await diff(rest, io)
       case 'load':
         return await load(rest, io)
+      case 'gaps':
+        return await gaps(rest, io)
       default:
         io.err(usage)
         return 2
@@ -148,4 +155,25 @@ async function load(argv: string[], io: CliIo): Promise<number> {
   } finally {
     await close()
   }
+}
+
+async function gaps(argv: string[], io: CliIo): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      golden: { type: 'string', default: defaults.golden },
+      accepted: { type: 'string', default: defaults.acceptedGaps },
+    },
+  })
+  const snapshot = snapshotFromArtifact(await readArtifact(positionals[0] ?? defaults.artifact))
+  const report = gapReport(
+    snapshot,
+    await readGoldenSubjects(values.golden),
+    await readAcceptedGaps(values.accepted),
+  )
+  for (const line of formatGapReport(report)) {
+    ;(line.startsWith('unresolved:') ? io.err : io.out)(line)
+  }
+  return report.counts.unresolved > 0 ? 1 : 0
 }

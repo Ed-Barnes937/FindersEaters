@@ -100,3 +100,19 @@ mixed. Judged:
   only ask for `replaced_by` to be followed when re-resolving a recipe line or a correction
   (food-knowledge-base.md section 8), not for facts, and retired ingredients are not resolved to, so
   nothing reads their facts. Left as is.
+
+## Gap list and accepted gaps (#39 part 3)
+
+`pnpm kb gaps` resolves every dev-split golden-set ingredient string against the artifact snapshot and
+fails on any that neither resolves nor is in `own/accepted-gaps.yaml`. Judged:
+
+- **`prawn` and `parmesan`** added as own ingredients (OFF has neither). Prawn is under `shellfish`,
+  not `shrimp`: UK use treats them as near-synonyms but they are not the same animal, so the claim
+  stays one level up; it inherits meat-and-fish and fish and shellfish yes. Parmesan is under `cheese`
+  (not `parmigiano-reggiano`, which is the protected name); it inherits the cheese dietary facts, so
+  gluten, egg and nuts stay unknown and vegetarian is not claimed (rennet). No pack: no size dominates.
+- **"salt and vinegar crisps"** is accepted as a gap: a bought snack, not an ingredient.
+- **Parent resolution** drops leading modifier words ("unwaxed lemon" to lemon, "greek yoghurt" to
+  yogurt, "all-purpose flour" to flour, which is a broad parent for a US name of plain flour).
+- Only the dev split is read; held-out lines are never opened, so `prawn` and `parmesan` rest on
+  `docs/research/seed-coverage.md`, not on a check.
