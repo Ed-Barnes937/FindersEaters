@@ -9,5 +9,7 @@ export default defineConfig({
     // load from starving the other workspaces' tests, which turbo runs alongside.
     testTimeout: 60_000,
     fileParallelism: false,
+    // Names and drops the throwaway database test/backup-role.test.ts makes.
+    globalSetup: ['@finders-eaters/db/testing/global-setup'],
   },
 })
