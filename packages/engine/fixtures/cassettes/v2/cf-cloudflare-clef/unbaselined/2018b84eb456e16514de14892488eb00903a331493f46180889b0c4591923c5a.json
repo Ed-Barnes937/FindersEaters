@@ -7,9 +7,7 @@
   "request": {
     "state": {
       "title": "Test recipe",
-      "ingredients": [
-        "1 tsp smoked paprika"
-      ],
+      "ingredients": ["1 tsp smoked paprika"],
       "method": ""
     },
     "questions": {

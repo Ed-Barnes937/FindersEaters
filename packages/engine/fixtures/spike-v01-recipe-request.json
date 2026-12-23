@@ -3,11 +3,7 @@
   "request": {
     "state": {
       "title": "Chicken and chorizo traybake",
-      "ingredients": [
-        "4 chicken thighs",
-        "100g chorizo, sliced",
-        "2 red peppers"
-      ],
+      "ingredients": ["4 chicken thighs", "100g chorizo, sliced", "2 red peppers"],
       "method": "Heat the oven to 200C.\nRoast everything in a tray for 40 minutes."
     },
     "questions": {

@@ -7,10 +7,7 @@
   "request": {
     "state": {
       "title": "Test recipe",
-      "ingredients": [
-        "Marinade",
-        "Salt and pepper"
-      ],
+      "ingredients": ["Marinade", "Salt and pepper"],
       "method": ""
     },
     "questions": {
