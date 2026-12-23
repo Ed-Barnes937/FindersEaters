@@ -63,10 +63,7 @@ function windowOn(name: string, env: ChannelEnvironment) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 const transports: [string, () => () => ChannelEnvironment][] = [
-  [
-    'BroadcastChannel',
-    () => () => ({ BroadcastChannel, window: fakeOrigin().openWindow() }),
-  ],
+  ['BroadcastChannel', () => () => ({ BroadcastChannel, window: fakeOrigin().openWindow() })],
   [
     'storage events (no BroadcastChannel, as on an older iPhone)',
     () => {

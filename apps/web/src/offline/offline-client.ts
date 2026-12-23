@@ -13,6 +13,11 @@
 // page last went offline or out of sight (another tab sharing its cookies may
 // have signed someone else in meanwhile). An UNAUTHORIZED answer pauses the queue until someone signs
 // in; changes made as another account are discarded, never sent.
+//
+// Open windows of the app share that session, so each tells the others when
+// the server confirms who is signed in, or when the device signs out
+// (./account-channel.ts, decision D16). A window that hears of another
+// account discards its predecessor's changes as if it had signed in itself.
 import { MutationCache, onlineManager, QueryClient, type Mutation } from '@tanstack/react-query'
 import {
   persistQueryClientSave,
@@ -21,6 +26,8 @@ import {
   type Persister,
 } from '@tanstack/react-query-persist-client'
 import { createStore, del, get, set } from 'idb-keyval'
+
+import { openAccountChannel, type AccountChannel } from './account-channel.ts'
 
 /**
  * A persistable mutation. A refusal for want of a session throws an error
@@ -49,6 +56,8 @@ export interface OfflineClientOptions {
   mutations: Record<string, MutationFn>
   /** Backoff before retry `attempt` (0-based); tests shrink it. */
   retryDelay?: (attempt: number) => number
+  /** How this window hears of sign-ins and sign-outs in the others; one per database by default. */
+  channel?: AccountChannel
 }
 
 export interface OfflineClient {
@@ -59,11 +68,12 @@ export interface OfflineClient {
   /**
    * The server says this user is signed in on this device (a session check or
    * a sign-in). Queued changes made as them are sent; changes made as anyone
-   * else are discarded, together with the cached queries.
+   * else are discarded, together with the cached queries. The other windows
+   * are told and do the same.
    */
   signedInAs(userId: string): Promise<void>
   subscribe(listener: (event: QueueEvent) => void): () => void
-  /** Sign out: forget the account (see clearOfflineState). */
+  /** Sign out: forget the account (see clearOfflineState), in every window. */
   forgetAccount(): void
 }
 
@@ -116,6 +126,7 @@ export function createOfflineClient({
   dbName,
   mutations,
   retryDelay = defaultRetryDelay,
+  channel = openAccountChannel(`${dbName}:account`),
 }: OfflineClientOptions): OfflineClient {
   // TanStack assumes online until the first online/offline event, so an app
   // launched offline would retry its restored queue into a dead network and
@@ -236,41 +247,63 @@ export function createOfflineClient({
 
   const persistOptions = { persister, maxAge: PERSIST_MAX_AGE_MS, dehydrateOptions }
 
+  async function confirm(userId: string) {
+    await restored
+    if (account !== userId) {
+      const cache = queryClient.getMutationCache()
+      const others = cache
+        .getAll()
+        .filter(
+          (m) =>
+            m.state.status === 'pending' &&
+            !(isObject(m.state.variables) && madeAs.get(m.state.variables) === userId),
+        )
+      others.forEach((m) => cache.remove(m))
+      queryClient.getQueryCache().clear()
+      // Only now does the record name the new account, so it never names
+      // them beside another account's changes.
+      account = userId
+      await persistQueryClientSave({ queryClient, persister, dehydrateOptions })
+      if (others.length > 0) emit({ type: 'discarded', count: others.length })
+    }
+    confirmed = userId
+    wake()
+  }
+
+  function forget() {
+    account = null
+    unconfirm()
+    // A change still waiting to be sent now belongs to no one, so it never is.
+    madeAs = new WeakMap()
+  }
+
+  // Another window shares this one's session cookie: once the server names
+  // someone there, this window sends as them too.
+  channel.subscribe((message) => {
+    if (message.type === 'signed-in') {
+      void confirm(message.userId)
+    } else {
+      forget()
+      queryClient.clear()
+    }
+  })
+
   return {
     queryClient,
     persister,
     persistOptions,
     async signedInAs(userId) {
-      await restored
-      if (account !== userId) {
-        const cache = queryClient.getMutationCache()
-        const others = cache
-          .getAll()
-          .filter(
-            (m) =>
-              m.state.status === 'pending' &&
-              !(isObject(m.state.variables) && madeAs.get(m.state.variables) === userId),
-          )
-        others.forEach((m) => cache.remove(m))
-        queryClient.getQueryCache().clear()
-        // Only now does the record name the new account, so it never names
-        // them beside another account's changes.
-        account = userId
-        await persistQueryClientSave({ queryClient, persister, dehydrateOptions })
-        if (others.length > 0) emit({ type: 'discarded', count: others.length })
-      }
-      confirmed = userId
-      wake()
+      // The other windows stop sending as anyone else straight away.
+      channel.post({ type: 'signed-in', userId })
+      await confirm(userId)
     },
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
     forgetAccount() {
-      account = null
-      unconfirm()
-      // A change still waiting to be sent now belongs to no one, so it never is.
-      madeAs = new WeakMap()
+      channel.post({ type: 'signed-out' })
+      forget()
     },
   }
 }
