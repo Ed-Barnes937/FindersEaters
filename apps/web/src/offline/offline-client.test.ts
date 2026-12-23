@@ -284,15 +284,15 @@ describe('two windows of the app share one session (decision D16, #129)', () => 
     const { state, probe, release } = server('ann')
     const { left, right, heard } = await windows('w1', probe)
     left.queryClient.setQueryData(['recipes'], ["Ann's library"])
-    queue(left, { n: 1 }) // Ann's change, caught on a slow connection
+    const ann = queue(left, { n: 1 }) // Ann's change, caught on a slow connection
 
     state.session = 'bob' // Bob signs in in the other window
     await right.signedInAs('bob')
 
     await vi.waitFor(() => expect(heard.left).toEqual([{ type: 'discarded', count: 1 }]))
     expect(left.queryClient.getQueryData(['recipes'])).toBeUndefined()
-    release() // the connection drops and the queue would retry
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    release() // the connection drops and the queue retries
+    await ann.settled // given up for good
     expect(state.received).toEqual([])
     // The window now holds Bob's session: what is made there is his.
     queue(left, { n: 2 })
@@ -322,7 +322,7 @@ describe('two windows of the app share one session (decision D16, #129)', () => 
     expect(heard.left).toEqual([{ type: 'discarded', count: 1 }])
   })
 
-  it('after two quick sign-ins, Bob then Carol, sends nothing as Bob under Carol\'s session', async () => {
+  it("after two quick sign-ins, Bob then Carol, sends nothing as Bob under Carol's session", async () => {
     const state = { session: 'ann', received: [] as { as: string; vars: unknown }[] }
     const probe = (vars: unknown) => {
       state.received.push({ as: state.session, vars })
@@ -363,7 +363,7 @@ describe('two windows of the app share one session (decision D16, #129)', () => 
     ['out of sight', outOfSight],
     ['offline', offline],
   ])(
-    'a window %s that hears of a sign-in discards the last account\'s changes but sends nothing until its own session check',
+    "a window %s that hears of a sign-in discards the last account's changes but sends nothing until its own session check",
     async (where, leave) => {
       const state = { session: 'ann', received: [] as { as: string; vars: unknown }[] }
       const probe = (vars: unknown) => {
@@ -433,18 +433,22 @@ describe('two windows of the app share one session (decision D16, #129)', () => 
     expect(heard.left).toEqual([{ type: 'unauthorized' }])
   })
 
-  it('a sign-out in another window stops this window sending and clears its cache and queue', async () => {
+  it('a sign-out in another window stops this window sending and clears its cache and queue, even once the same user signs in again', async () => {
     const { state, probe, release } = server('ann')
     const { left, right, heard } = await windows('w3', probe)
     left.queryClient.setQueryData(['recipes'], ["Ann's library"])
-    queue(left, { n: 1 })
+    const ann = queue(left, { n: 1 })
 
     await clearOfflineState(right)
+    state.session = null
 
     await vi.waitFor(() => expect(left.queryClient.getQueryData(['recipes'])).toBeUndefined())
     expect(left.queryClient.getMutationCache().getAll()).toEqual([])
-    release()
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    release() // the connection drops and the queue retries, waiting for sign-in
+    await vi.waitFor(() => expect(left.retries()).toBe(1))
+    state.session = 'ann'
+    await right.signedInAs('ann')
+    await ann.settled // given up for good: it belongs to no one
     expect(state.received).toEqual([])
     expect(heard.left).toEqual([])
   })

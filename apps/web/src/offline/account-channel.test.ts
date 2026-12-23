@@ -60,8 +60,6 @@ function windowOn(name: string, env: ChannelEnvironment) {
   return { channel, heard }
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
-
 const transports: [string, () => () => ChannelEnvironment][] = [
   ['BroadcastChannel', () => () => ({ BroadcastChannel, window: fakeOrigin().openWindow() })],
   [
@@ -84,8 +82,9 @@ describe.each(transports)('the account channel over %s', (_, sameOrigin) => {
 
     await vi.waitFor(() => expect(b.heard).toEqual([{ type: 'signed-in', userId: 'bob' }]))
     await vi.waitFor(() => expect(c.heard).toEqual([{ type: 'signed-in', userId: 'bob' }]))
-    await settle()
-    expect(a.heard).toEqual([])
+    // A later message reaches the first window, so its own would have by now.
+    b.channel.post({ type: 'signed-out' })
+    await vi.waitFor(() => expect(a.heard).toEqual([{ type: 'signed-out' }]))
   })
 
   it('passes on the same message twice, and a sign-out', async () => {
@@ -110,11 +109,12 @@ describe.each(transports)('the account channel over %s', (_, sameOrigin) => {
     const openWindow = sameOrigin()
     const a = windowOn('fe-3', openWindow())
     const other = windowOn('fe-3-other', openWindow())
+    const otherPoster = windowOn('fe-3-other', openWindow())
 
     a.channel.post({ type: 'signed-out' })
+    otherPoster.channel.post({ type: 'signed-in', userId: 'carol' })
 
-    await settle()
-    expect(other.heard).toEqual([])
+    await vi.waitFor(() => expect(other.heard).toEqual([{ type: 'signed-in', userId: 'carol' }]))
   })
 
   it('stops telling a listener once it unsubscribes, or once its window closes the channel', async () => {
@@ -124,13 +124,18 @@ describe.each(transports)('the account channel over %s', (_, sameOrigin) => {
     opened.push(b)
     const heard: AccountMessage[] = []
     const unsubscribe = b.subscribe((message) => heard.push(message))
+    const stillListening: AccountMessage[] = []
+    b.subscribe((message) => stillListening.push(message))
     const c = windowOn('fe-4', openWindow())
+    const d = windowOn('fe-4', openWindow()) // opened after c, so told after it
 
     unsubscribe()
     c.channel.close()
     a.channel.post({ type: 'signed-out' })
 
-    await settle()
+    // The same message reached the window's other listener and a later window.
+    await vi.waitFor(() => expect(stillListening).toEqual([{ type: 'signed-out' }]))
+    await vi.waitFor(() => expect(d.heard).toEqual([{ type: 'signed-out' }]))
     expect(heard).toEqual([])
     expect(c.heard).toEqual([])
   })
@@ -174,9 +179,9 @@ describe('the storage-event fallback', () => {
     other.localStorage.setItem('fe-6', 'not json')
     other.localStorage.setItem('fe-6', JSON.stringify({ type: 'sign-in', userId: 'bob' }))
     other.localStorage.setItem('fe-6', JSON.stringify({ type: 'signed-in', userId: 42 }))
+    other.localStorage.setItem('fe-6', JSON.stringify({ type: 'signed-out' })) // told after the rest
 
-    await settle()
-    expect(b.heard).toEqual([])
+    await vi.waitFor(() => expect(b.heard).toEqual([{ type: 'signed-out' }]))
   })
 
   it('passes on the same message twice even where storage cannot remove the key', async () => {
