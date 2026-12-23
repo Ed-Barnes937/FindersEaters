@@ -172,7 +172,14 @@ function metric(value: number, small: 'g' | 'ml'): string {
 const INVARIANT = new Set(['g', 'kg', 'ml', 'l', 'oz', 'lb', 'tsp', 'tbsp', 'fl_oz', '', 'cup'])
 const UNIT_WORD: Record<string, string> = { fl_oz: 'fl oz' }
 
-const pluralOf = (word: string) => (/(ch|sh|s|x)$/.test(word) ? `${word}es` : `${word}s`)
+/** The plural of a count noun; a noun already ending in "s" ("chopped tomatoes") stays as it is. */
+function pluralOf(word: string): string {
+  if (/(ch|sh|x|z)$/.test(word)) return `${word}es`
+  if (word.endsWith('s')) return word
+  if (/[^aeiou]o$/.test(word)) return `${word}es`
+  if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`
+  return `${word}s`
+}
 
 /** The count noun for an amount: "onion" for 1, "onions" otherwise. */
 const countNoun = (noun: string, amount: number) => (amount === 1 ? noun : pluralOf(noun))

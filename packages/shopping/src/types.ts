@@ -1,5 +1,6 @@
 import type { ScaleKb, ScaleRecipe } from '@finders-eaters/scale'
 import type { KbSnapshot } from '@finders-eaters/kb/snapshot'
+import type { AisleId } from '@finders-eaters/kb/aisles'
 import type { AmountGroups } from './amounts.ts'
 
 /** What `buildList` reads of the knowledge base: a structural subset of `KbSnapshot`. */
@@ -43,16 +44,7 @@ export interface Tick {
   snapshot: AmountGroups | null
 }
 
-export type AisleId =
-  | 'fruit-and-veg'
-  | 'bakery'
-  | 'meat-and-fish'
-  | 'dairy-and-eggs'
-  | 'cupboard'
-  | 'spices-and-seasonings'
-  | 'oils-sauces-and-condiments'
-  | 'frozen'
-  | 'other'
+export type { AisleId }
 
 /** One recipe's entry under an item's name ("Chilli 400 g"). */
 export interface SourceLine {

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { buildList } from './build.ts'
-import type { ListRecipe, ShoppingItem, Tick } from './types.ts'
+import type { KbSnapshot } from '@finders-eaters/kb/snapshot'
+import type { ListKb, ListRecipe, ShoppingItem, Tick } from './types.ts'
 import { count, g, item, kb, recipe, unit, type L } from './testing.ts'
+
+// A real KbSnapshot is a ListKb: this fails typecheck if the structural subset drifts.
+const snapshotIsListKb: KbSnapshot extends ListKb ? true : never = true
 
 const build = (
   plan: ReturnType<typeof item>[],
@@ -77,6 +81,30 @@ describe('which lines reach the list (shopping-list.md section 2)', () => {
     ])
     const out = find(build([item('a', 'r1', 4)], [r]), 'chilli-powder')
     expect(out.sources[0]?.text).toBe('Chilli 1 tsp, Kashmiri chilli powder')
+  })
+
+  it('adds no wording when a count noun follows the name ("garlic cloves" on garlic)', () => {
+    const r = one([
+      {
+        text: '2 garlic cloves',
+        parts: [{ spec: count('2', 2), id: 'garlic', text: 'garlic cloves' }],
+      },
+    ])
+    expect(find(build([item('a', 'r1', 4)], [r]), 'garlic').sources[0]?.text).not.toContain(
+      'garlic cloves',
+    )
+  })
+
+  it('keeps the recipe wording of an unquantified parent-resolved line', () => {
+    const r = one([
+      {
+        text: 'Kashmiri chilli powder, to taste',
+        parts: [{ id: 'chilli-powder', text: 'Kashmiri chilli powder', note: 'to taste' }],
+      },
+    ])
+    const text = find(build([item('a', 'r1', 4)], [r]), 'chilli-powder').sources[0]?.text
+    expect(text).toContain('Kashmiri')
+    expect(text).toContain('to taste')
   })
 })
 
@@ -400,7 +428,22 @@ describe('optional lines (section 6)', () => {
 })
 
 describe('serve-with carbs (section 7)', () => {
+  it('reads a real KbSnapshot as a ListKb', () => {
+    expect(snapshotIsListKb).toBe(true)
+  })
+
   const chilli = (carbs: string[], lines: L[] = []) => recipe('r1', 'Chilli', 4, lines, carbs)
+
+  it.each([
+    ['rice', 'rice'],
+    ['pasta', 'pasta'],
+    ['noodles', 'noodle'],
+    ['potato', 'potato'],
+    ['bread', 'bread'],
+  ])('derives the %s carb as the ingredient %s', (carb, key) => {
+    const out = find(build([item('a', 'r1', 4)], [chilli([carb])]), key)
+    expect(out.serveWith).toBe(true)
+  })
 
   it('adds an unquantified serve-with item with the badge and source wording', () => {
     const out = find(build([item('a', 'r1', 4)], [chilli(['rice'])]), 'rice')
@@ -481,6 +524,36 @@ describe('aisles (section 9)', () => {
   it('inherits the aisle from the nearest ancestor that has one', () => {
     const r = one([{ text: '100g basmati', parts: [{ spec: g('100', 100), id: 'basmati' }] }])
     expect(find(build([item('a', 'r1', 4)], [r]), 'basmati').aisle).toBe('cupboard')
+  })
+})
+
+describe('count nouns (spec 17.1)', () => {
+  const shown = (id: string, n: number, text?: string) =>
+    find(
+      build(
+        [item('a', 'r1', 4)],
+        [one([{ text: `${n} x`, parts: [{ spec: count(String(n), n), id, text }] }])],
+      ),
+      id,
+    ).amount
+
+  it.each([
+    ['tomato', 'tomatoes'],
+    ['potato', 'potatoes'],
+    ['cherry', 'cherries'],
+    ['onion', 'onions'],
+  ])('pluralises %s as %s', (id, plural) => {
+    expect(shown(id, 2)).toBe(`2 ${plural}`)
+  })
+
+  it('does not double a name that is already plural', () => {
+    expect(shown('chopped-tomatoes', 2)).toBe('2 chopped tomatoes')
+  })
+
+  it('does not round a weight line of a whole-only ingredient before it is totalled', () => {
+    const r = one([{ text: '100g egg', parts: [{ spec: g('100', 100), id: 'egg' }] }])
+    // 100 g scaled by 1.5 is 150 g, 2.5 eggs at 60 g; whole_only rounds counts, never weights.
+    expect(find(build([item('a', 'r1', 6)], [r]), 'egg').groups.canonical).toBe(2.5)
   })
 })
 
@@ -570,6 +643,15 @@ describe('ticks and "was N" (section 8)', () => {
       'flour',
     )
     expect(out.ticked).toBe(false)
+  })
+
+  it('resolves two ticks with the same tickedAt the same way in either input order', () => {
+    const run = (ticks: Tick[]) =>
+      find(build([item('a', 'r1', 4)], [flour(300)], [], ticks), 'flour').ticked
+    const on = tick(true, snap(400), 1000)
+    const off = tick(false, null, 1000)
+    expect(run([on, off])).toBe(run([off, on]))
+    expect(run([on, off])).toBe(false)
   })
 
   it('keeps the tick of a removed recipe that comes back within its snapshot', () => {

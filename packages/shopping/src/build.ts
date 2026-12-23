@@ -1,6 +1,6 @@
 import { scale, type ScaledPart } from '@finders-eaters/scale'
 import type { Part } from '@finders-eaters/engine/output'
-import { AISLES } from '@finders-eaters/kb/aisles'
+import { AISLES, AISLE_IDS } from '@finders-eaters/kb/aisles'
 import {
   addPiece,
   amountText,
@@ -63,14 +63,23 @@ interface Acc {
 const normalise = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').trim()
 
 /**
- * True when the recipe's wording is the ingredient's name with more words ("Kashmiri
- * chilli powder" for chilli powder): the line resolved to a parent. A heuristic until
- * the engine output carries the resolution kind (#43).
+ * True when the recipe's wording is the ingredient's name with modifiers in front
+ * ("Kashmiri chilli powder" for chilli powder): the line resolved to a parent. Words
+ * after the name ("garlic cloves") are a count noun, not a narrower ingredient.
+ * TODO(#43): a heuristic until the engine output carries the resolution kind.
  */
 function narrowerThan(text: string, name: string): boolean {
   const singular = (s: string) => normalise(s).replace(/s$/, '')
   const [t, n] = [singular(text), singular(name)]
-  return t !== n && t.includes(n)
+  return t !== n && t.endsWith(` ${n}`)
+}
+
+/** True when tick `a` replaces tick `b` of the same key. */
+function tickWins(a: Tick, b: Tick): boolean {
+  if (a.tickedAt !== b.tickedAt) return a.tickedAt > b.tickedAt
+  if (a.ticked !== b.ticked) return !a.ticked
+  const size = (t: Tick) => t.snapshot?.canonical ?? 0
+  return size(a) < size(b)
 }
 
 /** Plan order: dated items by date, undated last, then by id, whatever order they arrive in. */
@@ -81,8 +90,6 @@ function planOrder(items: readonly PlanItem[]): PlanItem[] {
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
   })
 }
-
-const aisleIds = new Set<string>(AISLES.map((a) => a.id))
 
 /**
  * The shopping list: a pure function of the plan, its recipes, the household's
@@ -215,12 +222,7 @@ export function buildList(
         const note = part.note.value?.text
         if (note) wordings.push(note)
         // A parent-resolved line keeps the recipe's own wording ("Kashmiri").
-        if (
-          ingredient &&
-          part.ingredient.value &&
-          part.quantity.value &&
-          narrowerThan(text, name)
-        ) {
+        if (ingredient && part.ingredient.value && narrowerThan(text, name)) {
           wordings.push(text)
         }
         wordings.push(...orNote.map((t) => `or ${t}`))
@@ -236,16 +238,8 @@ export function buildList(
           const pieces = piecesFor(scaledPart, ctx)
           contribute(acc, entry, pieces, false, optional, false, wordings.join(', ') || null)
         } else {
-          const wording = note ?? scaledLine.text
-          contribute(
-            acc,
-            entry,
-            [],
-            true,
-            optional,
-            false,
-            [wording, ...orNote.map((t) => `or ${t}`)].join(', '),
-          )
+          const wording = note ? wordings : [scaledLine.text, ...wordings]
+          contribute(acc, entry, [], true, optional, false, wording.join(', '))
         }
       }
     }
@@ -275,11 +269,12 @@ export function buildList(
   const always = alwaysHave.map(liveId)
   const covers = (id: string) => always.some((a) => id === a || kb.isA(id, a) || kb.isA(a, id))
 
-  // Latest tick per key by tickedAt; the later record in the input wins a tie.
+  // Latest tick per key by tickedAt. A tie breaks by content, not input order: an untick
+  // beats a tick, then the smaller snapshot wins (the more cautious reading).
   const latest = new Map<string, Tick>()
   for (const t of ticks) {
     const have = latest.get(t.key)
-    if (!have || t.tickedAt >= have.tickedAt) latest.set(t.key, t)
+    if (!have || tickWins(t, have)) latest.set(t.key, t)
   }
 
   const items = [...accs.values()].map((acc): ShoppingItem => {
@@ -310,7 +305,7 @@ export function buildList(
       key: acc.key,
       ingredient: acc.ingredient,
       name: acc.name,
-      aisle: (aisleId !== null && aisleIds.has(aisleId) ? aisleId : 'other') as AisleId,
+      aisle: (aisleId !== null && AISLE_IDS.includes(aisleId) ? aisleId : 'other') as AisleId,
       amount: base === null ? null : hint ? `${base} · ${hint}` : base,
       groups: cloneGroups(acc.groups),
       optional: acc.optionalAll,
