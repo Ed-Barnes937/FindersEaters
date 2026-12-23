@@ -29,4 +29,17 @@ describe('the fixture cassettes', () => {
     const output = await run(sourceOf(['Marinade', 'A line nobody recorded']), [], deps)
     expect(output.runStatus).toBe('partial')
   })
+
+  it('replay a resolution pick asked in the line request, as parent with the engine own confidence', async () => {
+    const paprika = '00000000-0000-4000-8000-000000000003'
+    const kb = testKb([{ id: paprika, slug: 'paprika', names: ['Paprika'] }])
+    const output = await run(sourceOf(['1 tsp smoked paprika']), [], { ...deps, kb })
+    expect(output.runStatus).toBe('complete')
+    // resolve over 2 options (paprika, none) at p_max 0.95: (0.95 - 1/2) / (1/2) = 0.9
+    expect(output.lines[0]!.parts[0]!.resolution).toMatchObject({
+      source: 'model',
+      value: { kind: 'parent', ingredientId: paprika },
+      confidence: expect.closeTo(0.9, 5) as number,
+    })
+  })
 })

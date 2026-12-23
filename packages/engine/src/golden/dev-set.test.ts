@@ -54,6 +54,37 @@ describe('the rule stages on the dev golden set', () => {
     }
   })
 
+  // #131's acceptance, kept by the Clef rung: the rule leaves partial-span hits
+  // and ambiguous names open, and Clef's pick (or none) settles every one.
+  it('leaves no span-bearing ingredient line of a complete run with an unknown resolution', async () => {
+    const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+    const kb = testKb([
+      { id: id(1), slug: 'flour', names: ['Flour'] },
+      { id: id(2), slug: 'plain-flour', names: ['Plain flour'], parents: [id(1)] },
+      { id: id(3), slug: 'onion', names: ['Onion'] },
+      { id: id(4), slug: 'brown-onion', names: ['Onion'], parents: [id(3)] },
+      { id: id(5), slug: 'cream', names: ['Cream'] },
+      { id: id(6), slug: 'tomato', names: ['Tomatoes'] },
+      { id: id(7), slug: 'butter', names: ['Butter'] },
+      { id: id(8), slug: 'sugar', names: ['Sugar'] },
+    ])
+    const golden = loadGolden()
+    const lines = linesOf(golden, 'dev').filter((l) => l.role === 'ingredient')
+    const clef = goldenClef(lines)
+    let byClef = 0
+    for (const item of lines) {
+      const output = await run(sourceOf([item.line]), [], testDeps({ kb, clef }))
+      expect(output.runStatus, item.id).toBe('complete')
+      for (const part of output.lines[0]!.parts) {
+        if (part.ingredient.source === null || part.kind.value === 'not_ingredient') continue
+        expect(part.resolution.source, item.id).not.toBeNull()
+        if (part.resolution.source === 'model') byClef += 1
+      }
+    }
+    // The Clef rung did run: partial hits such as "all-purpose flour" and "heavy cream".
+    expect(byClef).toBeGreaterThan(0)
+  })
+
   // Expected amounts worked by hand from the unit facts (a US cup is 8 US fl oz, 236.59 ml).
   // Each line's labelled ingredient is the one KB ingredient, measured in the line's dimension.
   it.each([

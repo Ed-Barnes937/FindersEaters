@@ -5,7 +5,6 @@ import { defaultConfig, type EngineConfig } from '../config.ts'
 import { loadGolden, type GoldenSetName } from '../golden/golden-set.ts'
 import { runGolden } from '../golden/harness.ts'
 import type { ClefClient, ClefRequest } from '../clef.ts'
-import { noKb } from '../testing.ts'
 import { requestHash } from './canonical.ts'
 import { cassettePath, createRecordingClient } from './cassette.ts'
 import { baseUrlTemplate, redactedUrl } from './endpoint.ts'
@@ -98,7 +97,7 @@ export async function record(
   const template = baseUrlTemplate(env)
   const golden = loadGolden(values.golden)
   const unique = new Map<string, ClefRequest>()
-  const deps = (clef: ClefClient) => ({ kb: noKb, clef, config })
+  const deps = (clef: ClefClient) => ({ kb: null, clef, config })
   const show = (path: string) => relative(process.cwd(), path) || path
 
   const header =

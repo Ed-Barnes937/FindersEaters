@@ -12,6 +12,22 @@ import { dependsOnSystem, isKbUnit } from './unit-system.ts'
 export type CanonicalKb = Pick<Kb, 'measures' | 'packs'>
 
 /**
+ * Stage 7's KB when there is no KB artifact (tooling only): only a pinned
+ * ingredient reaches stage 7 then, and it is mass with no conversions or packs.
+ */
+const noKb: CanonicalKb = {
+  measures: () => ({
+    dimension: 'mass',
+    itemName: null,
+    defaultSize: null,
+    setBy: null,
+    itemWeights: [],
+    density: undefined,
+  }),
+  packs: () => [],
+}
+
+/**
  * Stage 7's answer for one part: its canonical amount, no conversion path (the
  * amount is kept as written and flagged), or unknown (a unit the systems
  * disagree on meets an unknown unit system, or there is no amount to convert).
@@ -39,7 +55,8 @@ const UNIT_OF = { mass: 'g', volume: 'ml', count: 'count' } as const
  * then a pack unit by the ingredient's typical pack. It then reaches the
  * canonical measure by the density and the item weights (a size word picks
  * its own weight, otherwise the default size). A two-measure expression
- * converts when both measures do (docs/spec/scaling.md section 5).
+ * converts when both measures do (docs/spec/scaling.md section 5). With no KB
+ * the ingredient is mass with no conversions.
  */
 export function canonicalOf(
   quantity: Quantity | null,
@@ -47,8 +64,9 @@ export function canonicalOf(
   size: Size | null,
   system: UnitSystem | null,
   ingredient: string,
-  kb: CanonicalKb,
+  knowledge: CanonicalKb | null,
 ): CanonicalResult {
+  const kb = knowledge ?? noKb
   // A unit with no amount is one of it ("handful of basil"); no amount and no unit is nothing to convert.
   const amount = quantity ?? (unit ? { min: 1, max: 1 } : null)
   if (!amount) return { kind: 'unknown' }

@@ -11,21 +11,6 @@ export const unavailableClef: ClefClient = {
   ask: () => Promise.reject(new Error('Clef unavailable')),
 }
 
-/** No KB artifact: an empty name index, so no ingredient span is in it; a pinned ingredient is mass with no conversions. */
-export const noKb: KbSnapshot = {
-  kbVersion: 'none',
-  lookupName: () => [],
-  measures: () => ({
-    dimension: 'mass',
-    itemName: null,
-    defaultSize: null,
-    setBy: null,
-    itemWeights: [],
-    density: undefined,
-  }),
-  packs: () => [],
-}
-
 export function testDeps(overrides: Partial<EngineDeps> = {}): EngineDeps {
   return { kb: testKb([]), clef: unavailableClef, config: defaultConfig, ...overrides }
 }
@@ -42,14 +27,16 @@ const NAME_SOURCES = [
 ] as const
 
 /**
- * An ingredient as `testKb` takes it. `measures` gives its canonical measure
- * and conversions (item weights in grams, the default first; a density in
- * g/ml); `packs` its typical packs. Without measures it is mass with none.
+ * An ingredient as `testKb` takes it. `parents` are its "is a" parents.
+ * `measures` gives its canonical measure and conversions (item weights in
+ * grams, the default first; a density in g/ml); `packs` its typical packs.
+ * Without measures it is mass with none.
  */
 export interface TestIngredient {
   id: string
   slug: string
   names: TestName[]
+  parents?: string[]
   measures?: {
     dimension: 'count' | 'volume' | 'mass'
     itemName?: string
@@ -61,9 +48,14 @@ export interface TestIngredient {
 
 /**
  * A real KB snapshot over a hand-made artifact holding only the given
- * ingredients, their names, measures and packs: no hierarchy or properties.
+ * ingredients, their names, "is a" parents, measures and packs: no properties.
  */
 export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): KbSnapshot {
+  const parentsOf = new Map(ingredients.map((i) => [i.id, i.parents ?? []]))
+  const ancestorsOf = (id: string, seen = new Set<string>()): string[] =>
+    (parentsOf.get(id) ?? []).flatMap((p) =>
+      seen.has(p) ? [] : (seen.add(p), [p, ...ancestorsOf(p, seen)]),
+    )
   const artifact: Parameters<typeof snapshotFromArtifact>[0] = {
     format: 1,
     kbVersion,
@@ -117,8 +109,17 @@ export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): Kb
         }
       }),
     ),
-    edges: [],
-    ancestors: [],
+    edges: ingredients.flatMap(({ id, parents = [] }) =>
+      parents.map((parent) => ({
+        child: id,
+        parent,
+        kind: 'is_a' as const,
+        source: 'own' as const,
+      })),
+    ),
+    ancestors: ingredients.flatMap(({ id }) =>
+      ancestorsOf(id).map((ancestor) => ({ node: id, ancestor })),
+    ),
     properties: [],
     itemWeights: ingredients.flatMap(({ id, measures }) =>
       (measures?.itemWeights ?? []).map((w, i) => ({
