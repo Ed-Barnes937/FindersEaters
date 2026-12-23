@@ -3,6 +3,7 @@ import { defaultConfig } from '../config.ts'
 import type { ClefClient, ClefRequest } from '../clef.ts'
 import { GoldenSet } from '../golden/index.ts'
 import { goldenClef } from '../golden/golden-clef.ts'
+import { formatReport } from '../golden/harness.ts'
 import {
   canaryFingerprint,
   collectRequests,
@@ -236,6 +237,7 @@ describe('runCanary', () => {
             prep: null,
             note: null,
           },
+          resolve: { candidates: { rice_basmati: 'basmati rice' }, expected: 'rice_basmati' },
         },
       ],
       recipes: [],
@@ -247,7 +249,7 @@ describe('runCanary', () => {
     })
     const resolve = result.report.fields.find((f) => f.field === 'resolve.ingredient')
     expect(result.report.runs).toEqual({ complete: 1, partial: 0 })
-    expect(resolve).toMatchObject({ n: 1, unknown: 1 })
     expect(resolve?.byKind).toBeUndefined()
+    expect(formatReport(result.report)).not.toContain('unresolved')
   })
 })
