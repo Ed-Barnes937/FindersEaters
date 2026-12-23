@@ -246,7 +246,7 @@ export const YieldKind = z.enum(['serves', 'makes'])
 export type YieldKind = z.infer<typeof YieldKind>
 
 /**
- * Servings in the recipe's yield kind (docs/spec/data-model.md section 8):
+ * Servings in the recipe's yield kind (docs/spec/data-model.md section 6):
  * people for `serves`, things made for `makes`. A range is reduced to its
  * lower bound (docs/spec/scaling.md section 2).
  */

@@ -20,8 +20,9 @@ const servingsUnknown: Flag = {
 }
 
 /**
- * Stage 8 by rule (docs/spec/engine-pipeline.md section 3): the title from
- * the input, servings from its yield text.
+ * Stage 8 by rule (docs/spec/engine-pipeline.md sections 3 and 6): title,
+ * servings and total time, each from its pin when a correction set one,
+ * else from the source document's title, yield text and times.
  */
 export function recipeLevel(input: SourceDocument, pins: RecipePins): RecipeLevel {
   const read = servingsByRule(input.yield)
@@ -76,8 +77,10 @@ function minutesOf(duration: string | undefined): number | null {
   return days! * 1440 + hours! * 60 + minutes! + seconds! / 60
 }
 
+/** A hyphen, an en dash or an em dash, by code point so the source holds no long dashes. */
+const DASHES = '-' + String.fromCharCode(0x2013, 0x2014)
 /** A number, or a range ("4-6", "4 to 6") whose lower bound is kept. */
-const AMOUNT = String.raw`(\d+(?:\.\d+)?)(?:\s*(?:-|–|—|to)\s*\d+(?:\.\d+)?)?`
+const AMOUNT = String.raw`(\d+(?:\.\d+)?)(?:\s*(?:[${DASHES}]|to)\s*\d+(?:\.\d+)?)?`
 
 /** The yield forms stage 8 reads, each with the yield kind it records. */
 const YIELD_FORMS: [RegExp, Servings['kind']][] = [
