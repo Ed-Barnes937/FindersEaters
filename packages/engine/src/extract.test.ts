@@ -157,6 +157,15 @@ describe('extract: quantity and unit by rule', () => {
     expect(part.unit).toMatchObject({ value: { id: 'g' } })
   })
 
+  it('spans the unit of a spaced slashed conversion on its own', async () => {
+    const part = await partOf('250g / 9 oz spaghetti')
+    expect(part.quantity).toMatchObject({
+      value: {
+        alternative: { text: '9 oz', span: [7, 11], min: 9, unit: 'oz', unitSpan: [9, 11] },
+      },
+    })
+  })
+
   it('keeps the original spans when normalise changed the text', async () => {
     const part = await partOf('•  1&frac12; tsp ground cumin')
     expect(part.quantity).toMatchObject({ value: { text: '1&frac12;', span: [3, 12] } })
