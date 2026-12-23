@@ -73,12 +73,12 @@ export function CheckIcon() {
   )
 }
 
+/** A gear, as in wireframe 12 (decision D16). Sliders are kept for Filters. */
 export function SettingsIcon() {
   return (
     <Icon>
-      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
-      <circle cx="15" cy="7" r="2" />
-      <circle cx="9" cy="17" r="2" />
+      <path d="M10.2 4.6L10.5 2.1H13.5L13.8 4.6L16 5.5L17.9 4L20 6.1L18.5 8L19.4 10.2L21.9 10.5V13.5L19.4 13.8L18.5 16L20 17.9L17.9 20L16 18.5L13.8 19.4L13.5 21.9H10.5L10.2 19.4L8 18.5L6.1 20L4 17.9L5.5 16L4.6 13.8L2.1 13.5V10.5L4.6 10.2L5.5 8L4 6.1L6.1 4L8 5.5z" />
+      <circle cx="12" cy="12" r="3" />
     </Icon>
   )
 }
