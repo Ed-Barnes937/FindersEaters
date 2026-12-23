@@ -1,5 +1,5 @@
 import type { Dietary, KbSnapshot as Kb } from '@finders-eaters/kb/snapshot'
-import { Diet, type Line } from '../output.ts'
+import { Diet, type Line, type Resolution } from '../output.ts'
 
 /** What diet derivation reads from the knowledge base snapshot: dietary facts and the "is a" chain. */
 export type DietKb = Pick<Kb, 'dietary' | 'ancestors' | 'ingredient'>
@@ -43,19 +43,7 @@ const VEGETARIAN_READS_OTHER_ANIMAL = new Set(['gelatin', 'rennet', 'cheese'])
  */
 export function deriveDiet(lines: Line[], kb: DietKb | null): Diet[] {
   if (kb === null) return []
-  const counted: (string | null)[] = []
-  for (const line of lines) {
-    if (line.role.value === 'header' || line.role.value === 'note') continue
-    // An ingredient line with no parts has not been read yet; an alternatives
-    // line read as one part has its other alternatives uncounted.
-    if (line.parts.length === 0) counted.push(null)
-    if (line.split?.value === 'alternatives' && line.parts.length === 1) counted.push(null)
-    for (const part of line.parts) {
-      if (part.kind.value === 'not_ingredient') continue
-      const resolution = part.kind.value === null ? null : part.resolution.value
-      counted.push(resolution?.ingredientId ?? null)
-    }
-  }
+  const counted = countedIngredients(lines)
   if (counted.length === 0 || counted.some((id) => id === null)) return []
   const facts = (counted as string[]).map((id) => ({ id, dietary: kb.dietary(id) }))
   return Diet.options.filter((diet) =>
@@ -67,6 +55,34 @@ export function deriveDiet(lines: Line[], kb: DietKb | null): Diet[] {
       return needs.every((property) => dietary[property] === 'no')
     }),
   )
+}
+
+/**
+ * The ingredient each counted line resolves to, null where it is not known:
+ * an ingredient line's quantified or unquantified parts (optional ones
+ * included). A line whose role, kind or resolution is not decided, or an
+ * alternatives line read as one part (its other alternatives uncounted),
+ * counts as null.
+ */
+export function countedIngredients(lines: Line[]): (string | null)[] {
+  return countedResolutions(lines).map((resolution) => resolution?.ingredientId ?? null)
+}
+
+/** The resolution of each counted line (see `countedIngredients`), null where it is not decided. */
+export function countedResolutions(lines: Line[]): (Resolution | null)[] {
+  const counted: (Resolution | null)[] = []
+  for (const line of lines) {
+    if (line.role.value === 'header' || line.role.value === 'note') continue
+    // An ingredient line with no parts has not been read yet; an alternatives
+    // line read as one part has its other alternatives uncounted.
+    if (line.parts.length === 0) counted.push(null)
+    if (line.split?.value === 'alternatives' && line.parts.length === 1) counted.push(null)
+    for (const part of line.parts) {
+      if (part.kind.value === 'not_ingredient') continue
+      counted.push(part.kind.value === null ? null : part.resolution.value)
+    }
+  }
+  return counted
 }
 
 function readsOtherAnimal(id: string, kb: DietKb): boolean {

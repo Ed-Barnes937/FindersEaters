@@ -429,7 +429,16 @@ describe('golden harness: recipe tags', () => {
       ingredients: ['400g chopped tomatoes', '2 eggs'],
       method: 'Simmer the tomatoes, then poach the eggs in them.',
     })
-    expect(Object.keys(asked[0]!.questions)).toEqual(['cuisine', 'method', 'effort'])
+    // The Choices are scored here; the 37 value Nouls (meal, protein, carb,
+    // equipment) are asked too, and the meal-type fallback Choice is asked unscored.
+    const ids = Object.keys(asked[0]!.questions)
+    expect(ids.filter((id) => !id.includes('__'))).toEqual([
+      'cuisine',
+      'method',
+      'effort',
+      'meal_fallback',
+    ])
+    expect(ids.filter((id) => id.includes('__'))).toHaveLength(37)
     expect(report.recipes).toBe(2)
     expect(report.runs).toEqual({ complete: 2, partial: 0 })
     const score = (field: string) => report.fields.find((f) => f.field === field)
@@ -468,5 +477,101 @@ describe('golden harness: recipe tags', () => {
         field,
       ).toMatchObject({ n: 2, unknown: 2 })
     }
+  })
+
+  it("scores each meal, protein, carb and equipment value on Clef's raw Noul answer, at the value's own gate", async () => {
+    const labels = {
+      cuisine: 'north_african',
+      method: 'simmer',
+      effort: 'easy',
+      meal: ['dinner'],
+      protein: ['egg'],
+      carb: [],
+      equipment: ['oven'],
+      // Either answer is right for an optional value, as the spike graded it.
+      optional: { carb: ['bread'] },
+    }
+    const valued = GoldenSet.parse({
+      lines: [],
+      recipes: [recipe('R1', labels), recipe('R9', { ...labels, meal: ['lunch'] }, 'heldout')],
+    })
+    // Clef says no to every value with p(yes) 0, except these; it leaves oven unanswered.
+    const yes: Record<string, number> = {
+      meal__dinner: 0.95,
+      meal__lunch: 0.7,
+      protein__egg: 0.2,
+      carb__bread: 0.95,
+    }
+    const asked: ClefRequest[] = []
+    const clef: ClefClient = {
+      ask: (request) => {
+        asked.push(request)
+        const answers: Record<string, unknown> = {
+          cuisine: choiceAnswer('north_african', options(request, 'cuisine')),
+          method: choiceAnswer('simmer', options(request, 'method')),
+          effort: choiceAnswer('easy', options(request, 'effort')),
+        }
+        for (const [id, question] of Object.entries(request.questions)) {
+          if (question.type === 'noul' && id !== 'equipment__oven') {
+            answers[id] = { noul: yes[id] ?? 0 }
+          }
+        }
+        return Promise.resolve(answers)
+      },
+    }
+    // Dinner's own gate is above its 0.9 confidence; every other value is at 0.8.
+    const config = {
+      ...defaultConfig,
+      tagValueGates: {
+        ...defaultConfig.tagValueGates,
+        meal: { ...defaultConfig.tagValueGates['meal'], dinner: 0.95 },
+      },
+    }
+    const report = await runGolden(valued, 'dev', testDeps({ clef, config }))
+
+    expect(asked.map((r) => r.state['title'])).toEqual(['Recipe R1'])
+    expect(
+      report.fields.filter((f) => f.field.startsWith('tag.meal.')).map((f) => f.field),
+    ).toEqual([
+      'tag.meal.breakfast',
+      'tag.meal.lunch',
+      'tag.meal.dinner',
+      'tag.meal.side',
+      'tag.meal.dessert',
+      'tag.meal.baking',
+      'tag.meal.snack',
+      'tag.meal.basics',
+    ])
+    const score = (field: string) => report.fields.find((f) => f.field === field)
+    // A right no at confidence 1, counted at the 0.8 gate.
+    expect(score('tag.meal.breakfast')).toMatchObject({
+      n: 1,
+      correct: 1,
+      wrong: 0,
+      unknown: 0,
+      graded: true,
+      bySource: { model: 1 },
+      atGate: { n: 1, correct: 1 },
+    })
+    // A right yes at 0.9, below dinner's own 0.95 gate.
+    expect(score('tag.meal.dinner')).toMatchObject({
+      n: 1,
+      correct: 1,
+      atGate: { n: 0, correct: 0 },
+    })
+    expect(score('tag.meal.lunch')).toMatchObject({ n: 1, correct: 0, wrong: 1 })
+    expect(score('tag.protein.egg')).toMatchObject({ n: 1, wrong: 1, atGate: { n: 0, correct: 0 } })
+    expect(score('tag.carb.bread')).toMatchObject({
+      n: 1,
+      correct: 1,
+      atGate: { n: 1, correct: 1 },
+    })
+    expect(score('tag.equipment.oven')).toMatchObject({ n: 1, unknown: 1, correct: 0, wrong: 0 })
+    expect(score('tag.equipment.grill')).toMatchObject({ n: 1, correct: 1 })
+    expect(report.misses).toEqual([
+      { id: 'R1', field: 'tag.meal.lunch', expected: false, got: true, source: 'model' },
+      { id: 'R1', field: 'tag.protein.egg', expected: true, got: false, source: 'model' },
+    ])
+    expect(formatReport(report)).toContain('| tag.meal.lunch | 1 | 0 | 1 | 0 | 0.00 |')
   })
 })

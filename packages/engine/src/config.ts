@@ -95,6 +95,14 @@ export interface EngineConfig {
    */
   tagModes: Record<string, QuestionMode>
   /**
+   * Stage 8's multi-valued tag dimensions' thresholds, by dimension slug and
+   * then value slug (docs/spec/tag-taxonomy.md: one Noul per value, each with
+   * its own threshold). A yes at or above its value's threshold is applied; a
+   * yes below it is offered as a `tag_suggestion`. A value missing here is
+   * only ever offered.
+   */
+  tagValueGates: Record<string, Record<string, number>>
+  /**
    * Stage 9's implausible-amount limits for one line's canonical amount
    * (docs/spec/v0.1.md section 17.7): first guesses, kept here so a change is
    * an engine version bump with a re-parse diff.
@@ -210,6 +218,18 @@ const KIND_CRITERIA = {
     "Not something you would buy or get out; it belongs in the method ('a little hot water to loosen').",
 }
 
+/** One threshold for every value of every multi-valued dimension of a taxonomy. */
+function everyValueAt(taxonomy: Taxonomy, gate: number): Record<string, Record<string, number>> {
+  return Object.fromEntries(
+    Object.entries(taxonomy.dimensions)
+      .filter(([, spec]) => spec.cardinality === 'multi')
+      .map(([dim, spec]) => [
+        dim,
+        Object.fromEntries(Object.keys(spec.values).map((v) => [v, gate])),
+      ]),
+  )
+}
+
 export const defaultConfig: EngineConfig = {
   model: { id: '@cf/cloudflare/clef', answerFingerprint: null },
   confidenceFormula: 'jev-normalised',
@@ -269,6 +289,10 @@ export const defaultConfig: EngineConfig = {
     method: { mode: 'auto', gate: 0.8 },
     effort: { mode: 'review-first', gate: 0.8 },
   },
+  // Meal, protein, carb and equipment passed per value (acc@0.8 0.99 to 1.00,
+  // docs/research/golden-set.md): every value applies at 0.8 until dev tuning
+  // gives one its own number.
+  tagValueGates: everyValueAt(taxonomyV01, 0.8),
   plausibility: { maxGrams: 5000, maxMillilitres: 5000, flagZero: true },
   rules: {
     segment: {

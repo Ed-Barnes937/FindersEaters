@@ -40,6 +40,8 @@ export interface TestIngredient {
   parents?: string[]
   madeFrom?: string[]
   dietary?: Partial<Dietary>
+  /** The main-protein tag value whose branch starts at this ingredient. */
+  protein?: string
   measures?: {
     dimension: 'count' | 'volume' | 'mass'
     itemName?: string
@@ -169,7 +171,9 @@ export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): Kb
     ),
     aisles: [],
     scalingFlags: [],
-    proteinBranches: [],
+    proteinBranches: ingredients.flatMap(({ id, protein }) =>
+      protein === undefined ? [] : [{ protein, ingredient: id }],
+    ),
     alwaysHaveSuggestions: [],
     expectations: [],
     audit: { candidates: [], madeFromCandidates: [] },
@@ -206,14 +210,20 @@ export function choiceAnswer(choice: string, options: readonly string[], p = 1) 
   }
 }
 
-/** A fake Clef's answers to a recipe-level request's tag Choices: `none` for each, at p 1. */
+/**
+ * A fake Clef's answers to a recipe-level request's tags, at p 1: `none` for
+ * each Choice and no for each Noul, except a yes to `meal__dinner` (so the
+ * meal-type fallback, answered `dinner`, is not used).
+ */
 export function tagAnswers(request: ClefRequest): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(request.questions).flatMap(([id, q]) =>
-      id in defaultConfig.taxonomy.dimensions && q.type === 'choice'
+    Object.entries(request.questions).flatMap(([id, q]): [string, unknown][] => {
+      if (q.type === 'noul') return [[id, { noul: id === 'meal__dinner' ? 1 : 0 }]]
+      if (id === 'meal_fallback') return [[id, choiceAnswer('dinner', Object.keys(q.criteria))]]
+      return id in defaultConfig.taxonomy.dimensions
         ? [[id, choiceAnswer('none', Object.keys(q.criteria))]]
-        : [],
-    ),
+        : []
+    }),
   )
 }
 

@@ -1,4 +1,10 @@
-import { ClefAnswer, confidence, type ClefQuestion, type ConfidenceFormula } from './clef.ts'
+import {
+  ClefAnswer,
+  confidence,
+  NoulAnswer,
+  type ClefQuestion,
+  type ConfidenceFormula,
+} from './clef.ts'
 import type { ChoiceTemplate, QuestionMode } from './config.ts'
 import type { Question } from './flags.ts'
 import type { FlagCode, FlagTarget } from './output.ts'
@@ -57,6 +63,27 @@ export function modelDecision<T extends string>(
       .map((o) => ({ value: o, probability: probability(o) }))
       .sort((a, b) => b.probability - a.probability)
       .slice(0, 3),
+  }
+}
+
+/**
+ * Clef's answer to a Noul: yes when the probability of yes is at least a half
+ * (the spike's reading), with the engine's confidence over the two answers
+ * (|2p - 1| under Jev's normalised formula) and the other answer as the one
+ * alternative.
+ */
+export function noulDecision(raw: unknown, formula: ConfidenceFormula): ModelDecision<boolean> {
+  const parsed = NoulAnswer.safeParse(raw)
+  if (!parsed.success) throw new UnusableAnswer('Clef Noul answer is malformed')
+  const yes = parsed.data.noul
+  const answer = yes >= 0.5
+  const p = answer ? yes : 1 - yes
+  return {
+    source: 'model',
+    value: answer,
+    answer,
+    confidence: confidence(formula, p, 2),
+    alternatives: [{ value: !answer, probability: 1 - p }],
   }
 }
 

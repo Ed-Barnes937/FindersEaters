@@ -82,6 +82,12 @@ export interface KbSnapshot {
   /** The own-layer `seasoning` flag, inherited the same way; missing is false. */
   seasoning(id: string): boolean
   dietary(id: string): Dietary
+  /**
+   * The ingredients a main-protein tag value's branch starts at (own layer,
+   * protein-branches.yaml): a line resolved under one of them carries that
+   * protein. Empty when the KB has no branch for the value.
+   */
+  proteinBranches(protein: string): string[]
   /** Ingredient ids the always-have editor suggests, most common first. */
   alwaysHaveSuggestions(): string[]
 }
@@ -208,6 +214,10 @@ export function snapshotFromArtifact(artifact: Artifact): KbSnapshot {
     ])
   }
   const aisles = new Map(artifact.aisles.map((a) => [a.ingredient, a.aisle]))
+  const branches = new Map<string, string[]>()
+  for (const b of artifact.proteinBranches) {
+    branches.set(b.protein, [...(branches.get(b.protein) ?? []), b.ingredient])
+  }
   const scalingFlag = (flag: 'whole_only' | 'seasoning') => {
     const values = new Map(
       artifact.scalingFlags.filter((f) => f.flag === flag).map((f) => [f.ingredient, f.value]),
@@ -271,6 +281,7 @@ export function snapshotFromArtifact(artifact: Artifact): KbSnapshot {
       }
     },
     packs: (id) => packs.get(id) ?? [],
+    proteinBranches: (protein) => [...(branches.get(protein) ?? [])],
     alwaysHaveSuggestions: () => [...artifact.alwaysHaveSuggestions],
     aisle: (id) => {
       for (const a of ancestors(id)) {

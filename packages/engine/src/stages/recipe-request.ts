@@ -1,6 +1,6 @@
 import type { ClefQuestion, ClefRequest } from '../clef.ts'
 import type { EngineConfig } from '../config.ts'
-import { choiceQuestion, modelDecision, type ModelDecision } from '../ladder.ts'
+import { choiceQuestion, modelDecision, noulDecision, type ModelDecision } from '../ladder.ts'
 import type { SourceDocument } from '../source.ts'
 import type { Taxonomy } from '../taxonomy.ts'
 
@@ -22,12 +22,32 @@ export interface UnitSystemAsk {
 /** Clef's answer to each single-valued dimension's Choice, by dimension slug. */
 export type TagAnswers = Record<string, ModelDecision<string>>
 
+/** Clef's answer to each multi-valued dimension's Nouls, by dimension slug and then value slug. */
+export type NoulAnswers = Record<string, Record<string, ModelDecision<boolean>>>
+
 /** The spike's `none` option for a Choice whose taxonomy has no `none` value of its own. */
 const NONE_CRITERION = 'None of the other values fits, or it cannot be told from the recipe.'
 
+/** The meal-type fallback Choice's question id (docs/spec/tag-taxonomy.md, "Applying tags"). */
+export const MEAL_FALLBACK = 'meal_fallback'
+
+/**
+ * The meal-type fallback Choice's instructions: the meal question asked as a
+ * pick of one. Not from the spike, which had no fallback; invented here.
+ */
+const MEAL_FALLBACK_QUESTION = 'Which one of these would a UK home cook most likely serve this as?'
+
+/** The question id of one value's Noul in a multi-valued dimension. */
+export const noulId = (dim: string, slug: string) => `${dim}__${slug}`
+
 /**
  * The tag questions, by question id, in taxonomy order. A single-valued
- * dimension is one Choice over its values' definitions plus `none`.
+ * dimension is one Choice over its values' definitions plus `none`. A
+ * multi-valued dimension is one Noul per value, `<dimension>__<value>`, in the
+ * spike's words: the question with `X` or `…` as the value's label in lower
+ * case, then `'<label>' means: <definition>`. A taxonomy with a `meal`
+ * dimension also has the meal-type fallback, a Choice over the meal values'
+ * definitions with no `none`: a recipe always has a meal type.
  */
 export function tagQuestions(taxonomy: Taxonomy): Record<string, ClefQuestion> {
   const questions: Record<string, ClefQuestion> = {}
@@ -38,11 +58,25 @@ export function tagQuestions(taxonomy: Taxonomy): Record<string, ClefQuestion> {
       )
       criteria.none ??= NONE_CRITERION
       questions[dim] = choiceQuestion({ instructions: spec.question, criteria })
+      continue
     }
-    // Seam for #44: a multi-valued dimension (meal, protein, carb, equipment)
-    // is one Noul per value, `${dim}__${slug}`, in the spike's words:
-    // `{question with X or … as the label, lowercased} '{label}' means: {definition}`.
-    // The spike's request for those is in fixtures/spike-v01-recipe-request.json.
+    for (const [slug, { label, definition }] of Object.entries(spec.values)) {
+      // The spike's `re.sub(r"\bX\b|…", label.lower(), question)`.
+      const ask = spec.question.replace(/\bX\b|…/g, () => label.toLowerCase())
+      questions[noulId(dim, slug)] = {
+        type: 'noul',
+        instructions: `${ask} '${label}' means: ${definition}`,
+      }
+    }
+  }
+  const meal = taxonomy.dimensions.meal
+  if (meal) {
+    questions[MEAL_FALLBACK] = choiceQuestion({
+      instructions: MEAL_FALLBACK_QUESTION,
+      criteria: Object.fromEntries(
+        Object.entries(meal.values).map(([slug, value]) => [slug, value.definition]),
+      ),
+    })
   }
   return questions
 }
@@ -83,8 +117,40 @@ export function recipeLevelRequest(
 export function readTagAnswers(raw: Record<string, unknown>, config: EngineConfig): TagAnswers {
   const answers: TagAnswers = {}
   for (const [dim, question] of Object.entries(tagQuestions(config.taxonomy))) {
-    if (question.type !== 'choice') continue
+    if (question.type !== 'choice' || dim === MEAL_FALLBACK) continue
     answers[dim] = modelDecision(raw[dim], Object.keys(question.criteria), config.confidenceFormula)
   }
   return answers
+}
+
+/**
+ * Clef's answers to the tag Nouls, by dimension and value, with the engine's
+ * own confidence. An answer missing or malformed is unusable (the run is then
+ * partial).
+ */
+export function readNoulAnswers(raw: Record<string, unknown>, config: EngineConfig): NoulAnswers {
+  const answers: NoulAnswers = {}
+  for (const [dim, spec] of Object.entries(config.taxonomy.dimensions)) {
+    if (spec.cardinality !== 'multi') continue
+    answers[dim] = Object.fromEntries(
+      Object.keys(spec.values).map((slug) => [
+        slug,
+        noulDecision(raw[noulId(dim, slug)], config.confidenceFormula),
+      ]),
+    )
+  }
+  return answers
+}
+
+/**
+ * Clef's answer to the meal-type fallback Choice, or undefined when the
+ * taxonomy has no meal dimension. Unusable the way every other Choice is.
+ */
+export function readMealFallback(
+  raw: Record<string, unknown>,
+  config: EngineConfig,
+): ModelDecision<string> | undefined {
+  const meal = config.taxonomy.dimensions.meal
+  if (!meal) return undefined
+  return modelDecision(raw[MEAL_FALLBACK], Object.keys(meal.values), config.confidenceFormula)
 }

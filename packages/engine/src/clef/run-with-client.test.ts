@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { confidence, defaultConfig, run } from '../index.ts'
+import { confidence, defaultConfig, run, type ClefQuestion } from '../index.ts'
 import { sourceOf, testDeps } from '../testing.ts'
 import { envelope, json, startFakeServer, type FakeServer } from './fake-server.ts'
 import { createWorkersAiClient } from './workers-ai.ts'
@@ -25,9 +25,11 @@ async function clientFor(handler: Parameters<typeof startFakeServer>[0], timeout
 describe('run() with the Workers AI client against a fake server', () => {
   it('computes confidence from the probabilities and ignores the provider confidence', async () => {
     const clef = await clientFor((req, res) => {
-      const questions = (req.body as { questions: Record<string, { criteria: object }> }).questions
+      const questions = (req.body as { questions: Record<string, ClefQuestion> }).questions
       const answers = Object.fromEntries(
-        Object.entries(questions).map(([id, q]) => {
+        Object.entries(questions).map(([id, q]): [string, unknown] => {
+          // A tag value's Noul: a probability of yes.
+          if (q.type === 'noul') return [id, { noul: 0.9, confidence: 0.999 }]
           const [first, ...rest] = Object.keys(q.criteria)
           const probabilities = { [first!]: 0.7, [rest[0]!]: 0.2, [rest[1]!]: 0.1 }
           // The provider's confidence disagrees wildly with the probabilities.
