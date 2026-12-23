@@ -53,7 +53,7 @@ At factor 1 every line shows its **original text unchanged**. At any other facto
 | Pack size inside a line ("1 x 400g tin", "1 tin (400g)") | The pack count scales; the stated pack size does not ("2 x 400g tins"). |
 | Size word ("1 large onion") | Unchanged. Scaling never changes size. |
 
-**Units are kept as written.** "2 tbsp" doubles to "4 tbsp", never to "60 ml" or "¼ cup". The only promotion is metric: g to kg and ml to l at 1000 and over. Converting to the household's units belongs to the units display rules (map fog "Display of units"); when those land they apply to the scaled amount, and factor 1 keeps showing the original text.
+**Units are kept as written.** (The tablespoon is 15 ml unless the recipe's source domain is Australian, where it is 20 ml; a metric cup, 250 ml, takes the 15 ml tablespoon. This matters for the metric hint and for canonical amounts, never for the displayed unit.) "2 tbsp" doubles to "4 tbsp", never to "60 ml" or "¼ cup". The only promotion is metric: g to kg and ml to l at 1000 and over. Converting to the household's units belongs to the units display rules (map fog "Display of units"); when those land they apply to the scaled amount, and factor 1 keeps showing the original text.
 
 **Recipe view rounding is to the nearest**, unlike shopping's round-up, because a cook is measuring, not buying:
 
