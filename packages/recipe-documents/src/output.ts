@@ -137,6 +137,22 @@ export type Canonical = z.infer<typeof Canonical>
 export const UnitSystem = z.enum(['uk', 'us', 'au'])
 export type UnitSystem = z.infer<typeof UnitSystem>
 
+/** A food knowledge base ingredient id (UUID, docs/spec/data-model.md section 1). */
+export const IngredientId = z.uuid()
+
+/**
+ * Resolution (CONTEXT.md, docs/spec/food-knowledge-base.md section 7): the
+ * ingredient the line names (`exact`), a broader one that clearly applies
+ * (`parent`), or none (`unresolved`, no ingredient id).
+ */
+export const Resolution = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('exact'), ingredientId: IngredientId }),
+  z.object({ kind: z.literal('parent'), ingredientId: IngredientId }),
+  z.object({ kind: z.literal('unresolved'), ingredientId: z.null() }),
+])
+export type Resolution = z.infer<typeof Resolution>
+export type ResolutionKind = Resolution['kind']
+
 /** A decided null field means the line has none ("salt, to taste" has no quantity or unit). */
 export const QuantityDecision = decision(Quantity.nullable())
 export const UnitDecision = decision(Unit.nullable())
@@ -145,6 +161,12 @@ export const TextFieldDecision = decision(TextField.nullable())
 export const OptionalDecision = decision(z.boolean())
 export const CanonicalDecision = decision(Canonical)
 export const UnitSystemDecision = decision(UnitSystem)
+/**
+ * Stage 5. Its source is the rung that settled it; a Clef pick also carries
+ * its confidence and up to three alternatives. A decided null is a
+ * not-an-ingredient line, which has no ingredient (and is never unresolved).
+ */
+export const ResolutionDecision = decision(Resolution.nullable())
 
 /** One part of an ingredient line: part 0 for a line that was not split. */
 export const Part = z.object({
@@ -157,7 +179,7 @@ export const Part = z.object({
   prep: TextFieldDecision,
   note: TextFieldDecision,
   optional: OptionalDecision,
-  resolution: NotYetDecided,
+  resolution: ResolutionDecision,
   canonical: CanonicalDecision,
 })
 export type Part = z.infer<typeof Part>

@@ -1,3 +1,4 @@
+import type { KbSnapshot as Kb } from '@finders-eaters/kb/snapshot'
 import type { ClefClient, ClefQuestion, ClefRequest } from './clef.ts'
 import { engineVersion, type EngineConfig } from './config.ts'
 import {
@@ -19,6 +20,7 @@ import {
   type Line,
   type Part,
   type Quantity,
+  type Resolution,
   type Size,
   type TextField,
   type Unit,
@@ -50,12 +52,14 @@ import {
   type UnitSystemOption,
 } from './stages/unit-system.ts'
 import { normalise, type Normalised } from './stages/normalise.ts'
+import { resolveByRule, type ResolveKb } from './stages/resolve.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
 
-/** A read-only snapshot of the food knowledge base. Lookups arrive with #38. */
-export interface KbSnapshot {
-  version: string
-}
+/**
+ * The engine's read-only port onto the food knowledge base snapshot
+ * (`@finders-eaters/kb/snapshot`): what the stages read from it so far.
+ */
+export type KbSnapshot = Pick<Kb, 'kbVersion'> & ResolveKb
 
 /** The engine's three ports (docs/spec/engine-pipeline.md section 1). */
 export interface EngineDeps {
@@ -72,6 +76,8 @@ interface Draft {
   role: Settled<Role> | null
   split: Settled<Split> | null
   kind: Settled<LineKind> | null
+  /** A pinned ingredient: it skips stage 5's ladder. */
+  ingredient: Settled<Resolution> | null
   /** Quantity and unit as the rules read them, and their size proposal, or null to leave them to Clef. */
   measure: Reading | null
   /** The optional mark as the rules read it, and their ingredient, prep and note proposals, or null. */
@@ -147,7 +153,7 @@ export async function run(
   if (answers) flags.push(...pinned.orphaned)
   return {
     engineVersion: engineVersion(config),
-    kbVersion: deps.kb.version,
+    kbVersion: deps.kb.kbVersion,
     runStatus: answers ? 'complete' : 'partial',
     lines,
     recipe: {
@@ -199,10 +205,34 @@ export async function run(
         split,
         parts:
           kind && measure
-            ? [partOf(0, kind, measure, skipsCanonical ? unknownDecision : canonicalFor(measure))]
+            ? [
+                partOf(
+                  0,
+                  kind,
+                  measure,
+                  resolve(kind, measure.ingredient),
+                  skipsCanonical ? unknownDecision : canonicalFor(measure),
+                ),
+              ]
             : [],
       },
       flags: lineFlags,
+    }
+
+    /**
+     * Stage 5: pin, then rule. A not-an-ingredient line has no ingredient, so
+     * it is never unresolved. Without a span (Clef not asked or down) nothing
+     * is decided.
+     */
+    function resolve(
+      kind: Decided<LineKind>,
+      ingredient: Decided<TextField | null>,
+    ): Part['resolution'] {
+      if (draft.ingredient) return draft.ingredient
+      if (kind.value === 'not_ingredient') return { source: 'rule', value: null }
+      if (ingredient.source === null) return unknownDecision
+      // The Clef rung (#132) picks over candidates where the rule leaves it open.
+      return resolveByRule(ingredient.value?.text ?? null, deps.kb) ?? unknownDecision
     }
 
     /**
@@ -469,6 +499,10 @@ function draftLine(
     splitPoints(normalised.text, rules.segment).length === 0 ? 'single' : null,
   )
   const kind = settle(pins.kind.get(0), () => kindByRule(normalised.text, rules.classify))
+  const ingredient = settle<Resolution>(
+    pins.ingredient === undefined ? undefined : { kind: 'exact', ingredientId: pins.ingredient },
+    () => null,
+  )
   const measure = measureByRule(line.text, normalised, rules.extract)
   const words = measure && wordsByRule(line.text, normalised, measure, rules.extract)
 
@@ -479,7 +513,18 @@ function draftLine(
   if (mayBeIngredientLine && !kind) ask.push('kind')
   // Clef's token labels decide or confirm the words of every line that may be an ingredient.
   if (mayBeIngredientLine && kind?.value !== 'not_ingredient') ask.push('extract')
-  return { index, original: line.text, normalised, role, split, kind, measure, words, ask }
+  return {
+    index,
+    original: line.text,
+    normalised,
+    role,
+    split,
+    kind,
+    ingredient,
+    measure,
+    words,
+    ask,
+  }
 }
 
 /**
@@ -576,12 +621,12 @@ async function askClef(
   }
 }
 
-/** A part with ingredient resolution still a stub. */
 function partOf(
   index: number,
   kind: Part['kind'],
   measure: PartMeasure,
+  resolution: Part['resolution'],
   canonical: Part['canonical'],
 ): Part {
-  return { index, kind, ...measure, resolution: unknownDecision, canonical }
+  return { index, kind, ...measure, resolution, canonical }
 }
