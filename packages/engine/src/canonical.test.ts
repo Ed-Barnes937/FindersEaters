@@ -399,12 +399,15 @@ describe('no conversion path', () => {
       [0, 14],
     ],
     ['a pack unit with no stated or typical pack', '1 tin basmati rice', 'basmati rice', [0, 5]],
-  ] as const)('keeps %s as written and raises an info flag', async (_name, line, ingredient, span) => {
-    const { part, flags } = await runOn(line, ingredient)
-    expect(part.resolution.value?.kind).toBe('exact')
-    expect(part.canonical).toEqual({ source: null, value: null })
-    expect(flags).toEqual([noConversion(part.quantity.value, [...span])])
-  })
+  ] as const)(
+    'keeps %s as written and raises an info flag',
+    async (_name, line, ingredient, span) => {
+      const { part, flags } = await runOn(line, ingredient)
+      expect(part.resolution.value?.kind).toBe('exact')
+      expect(part.canonical).toEqual({ source: null, value: null })
+      expect(flags).toEqual([noConversion(part.quantity.value, [...span])])
+    },
+  )
 
   it.each([
     [

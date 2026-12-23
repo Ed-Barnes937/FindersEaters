@@ -271,7 +271,10 @@ export const Flag = z.object({
    * first line in the section naming the same ingredient ("Butter is also on
    * line 2"). Null for every other flag.
    */
-  related: z.object({ lineIndex: z.int().min(0), partIndex: z.int().min(0) }).nullable().default(null),
+  related: z
+    .object({ lineIndex: z.int().min(0), partIndex: z.int().min(0) })
+    .nullable()
+    .default(null),
 })
 export type Flag = z.infer<typeof Flag>
 

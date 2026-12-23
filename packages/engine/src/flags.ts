@@ -21,8 +21,8 @@ export function asked(question: Question, lines: Line[], input: SourceDocument):
   const original = input.ingredientLines[target.lineIndex]
   if (!original) return flag
   const part = lines[target.lineIndex]?.parts[target.partIndex]
-  const span =
-    (part && fieldSpan(part, target.field)) ?? spanIn(question.answer) ?? [0, original.text.length]
+  const span = (part && fieldSpan(part, target.field)) ??
+    spanIn(question.answer) ?? [0, original.text.length]
   return { ...flag, span }
 }
 
