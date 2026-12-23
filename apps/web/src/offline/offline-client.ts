@@ -247,7 +247,14 @@ export function createOfflineClient({
 
   const persistOptions = { persister, maxAge: PERSIST_MAX_AGE_MS, dehydrateOptions }
 
+  /** Counts confirmations, so only the latest one confirms anyone. */
+  let latestConfirmation = 0
+
   async function confirm(userId: string) {
+    const thisConfirmation = ++latestConfirmation
+    // The cookie is someone else's from now on: nothing more is sent as the
+    // last account while the switch is saved.
+    if (confirmed !== userId) unconfirm()
     await restored
     if (account !== userId) {
       const cache = queryClient.getMutationCache()
@@ -266,6 +273,9 @@ export function createOfflineClient({
       await persistQueryClientSave({ queryClient, persister, dehydrateOptions })
       if (others.length > 0) emit({ type: 'discarded', count: others.length })
     }
+    // Someone else was named while this one was saved (Bob, then Carol): the
+    // cookie is theirs, so their confirmation is the one that counts.
+    if (thisConfirmation !== latestConfirmation) return
     confirmed = userId
     wake()
   }

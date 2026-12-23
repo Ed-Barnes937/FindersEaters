@@ -28,9 +28,14 @@ async function app(
   probe?: (vars: unknown) => Promise<unknown>,
   { as = 'ann' }: { as?: string | null } = {},
 ) {
+  let retries = 0
   const client = createOfflineClient({
     dbName: name,
-    retryDelay: () => 1, // a tiny backoff so the retry test is quick
+    // A tiny backoff so the retry tests are quick, counted so a test can wait for a retry.
+    retryDelay: () => {
+      retries += 1
+      return 1
+    },
     mutations: {
       probe:
         probe ??
@@ -48,16 +53,36 @@ async function app(
   await restored // the subscription starts once the restore settles
   void client.queryClient.resumePausedMutations()
   if (as !== null) await client.signedInAs(as)
-  return { ...client, stopPersisting }
+  return { ...client, stopPersisting, retries: () => retries }
 }
 
+/** Makes a change; `settled` resolves once it is sent or given up for good. */
 function queue(client: { queryClient: import('@tanstack/react-query').QueryClient }, vars: object) {
   const { queryClient } = client
-  void queryClient
-    .getMutationCache()
-    .build(queryClient, { mutationKey: KEY })
-    .execute(vars)
-    .catch(() => undefined)
+  const mutation = queryClient.getMutationCache().build(queryClient, { mutationKey: KEY })
+  const settled = mutation.execute(vars).then(
+    () => undefined,
+    () => undefined,
+  )
+  return { mutation, settled }
+}
+
+/**
+ * Lets a retry run once `retries()` shows its backoff (1 ms in these tests)
+ * was scheduled: that timer was set first, so it fires before this one.
+ */
+const afterBackoff = () => new Promise((resolve) => setTimeout(resolve, 1))
+
+/** Holds a window's writes to IndexedDB until `release` is called. */
+function holdSaves(persister: Persister) {
+  const save = persister.persistClient.bind(persister)
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  persister.persistClient = async (client) => {
+    await held
+    await save(client)
+  }
+  return release
 }
 
 const unauthorized = () => Promise.reject(Object.assign(new Error('Unauthorized'), { status: 401 }))
@@ -270,6 +295,52 @@ describe('two windows of the app share one session (decision D16, #129)', () => 
     // The window now holds Bob's session: what is made there is his.
     queue(left, { n: 2 })
     await vi.waitFor(() => expect(state.received).toEqual([{ as: 'bob', vars: { n: 2 } }]))
+  })
+
+  it("stops sending Ann's changes as soon as it hears of Bob, before its own record is saved", async () => {
+    const { state, probe, release } = server('ann')
+    const { left, right, heard } = await windows('w4', probe)
+    left.queryClient.setQueryData(['recipes'], ["Ann's library"])
+    const ann = queue(left, { n: 1 }) // Ann's change, caught on a slow connection
+    const releaseSaves = holdSaves(left.persister) // a slow IndexedDB in this window
+
+    state.session = 'bob'
+    await right.signedInAs('bob')
+    // This window has heard and is saving its record as Bob's.
+    await vi.waitFor(() => expect(left.queryClient.getQueryData(['recipes'])).toBeUndefined())
+
+    release() // the connection drops and the queue retries while the save is held
+    await vi.waitFor(() => expect(left.retries()).toBe(1))
+    await afterBackoff()
+    expect(state.received).toEqual([])
+
+    releaseSaves()
+    await ann.settled
+    expect(state.received).toEqual([])
+    expect(heard.left).toEqual([{ type: 'discarded', count: 1 }])
+  })
+
+  it('after two quick sign-ins, Bob then Carol, sends nothing as Bob under Carol\'s session', async () => {
+    const state = { session: 'ann', received: [] as { as: string; vars: unknown }[] }
+    const probe = (vars: unknown) => {
+      state.received.push({ as: state.session, vars })
+      return Promise.resolve()
+    }
+    const { left, right, heard } = await windows('w5', probe)
+    left.queryClient.setQueryData(['recipes'], ["Ann's library"])
+    const releaseSaves = holdSaves(left.persister)
+
+    state.session = 'bob'
+    await right.signedInAs('bob')
+    await vi.waitFor(() => expect(left.queryClient.getQueryData(['recipes'])).toBeUndefined())
+    const bob = queue(left, { n: 1 }) // made as Bob while this window saves his record
+    state.session = 'carol'
+    await right.signedInAs('carol')
+
+    releaseSaves()
+    await bob.settled
+    expect(state.received).toEqual([])
+    expect(heard.left).toEqual([{ type: 'discarded', count: 1 }])
   })
 
   it('a sign-in as the same user in another window sends the changes this window held for sign-in', async () => {
