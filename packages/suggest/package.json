@@ -9,7 +9,8 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "suggest-report": "node src/report.ts"
   },
   "devDependencies": {
     "@finders-eaters/config": "workspace:*",

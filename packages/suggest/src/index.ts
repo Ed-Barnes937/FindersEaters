@@ -21,3 +21,6 @@ export type {
   SuggestRequest,
   SuggestResult,
 } from './types.ts'
+export { cardReasons, detailReasons } from './reasons.ts'
+export { describeReason, renderReport } from './report.ts'
+export { syntheticContext, syntheticLibrary } from './fixtures.ts'

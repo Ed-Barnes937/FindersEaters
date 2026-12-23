@@ -92,6 +92,7 @@ export function suggest(
         groupIndex,
         score: best.score,
         reasons: best.reasons,
+        planEmpty: set.length === 0,
       })
     }
   }

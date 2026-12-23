@@ -67,6 +67,8 @@ export type Suggestion = {
   score: number
   /** Every non-zero term; the contributions sum to `score`. */
   reasons: Reason[]
+  /** True when the set this pick was scored against (plan, pending, earlier picks) was empty. */
+  planEmpty: boolean
 }
 
 export type GroupCount = {
