@@ -39,12 +39,6 @@ export function decision<T extends z.ZodType>(value: T) {
   ])
 }
 
-/**
- * A field whose stage is still a stub: always unknown. The ticket that builds
- * the stage replaces it with `decision(<its value type>)`.
- */
-export const NotYetDecided = z.object({ source: z.literal(null), value: z.literal(null) })
-
 export const Role = z.enum(['header', 'ingredient', 'note'])
 export type Role = z.infer<typeof Role>
 
@@ -265,12 +259,35 @@ export const ServingsDecision = decision(Servings)
 /** Stage 8. Total time in minutes (decimals allowed). Unknown is a valid fact, so it is not flagged. */
 export const TotalTimeDecision = decision(z.number().positive())
 
+/** The `diet` dimension's values (docs/spec/tag-taxonomy.md), in the taxonomy's order. */
+export const Diet = z.enum([
+  'vegan',
+  'vegetarian',
+  'pescatarian',
+  'gluten_free',
+  'dairy_free',
+  'egg_free',
+  'nut_free',
+])
+export type Diet = z.infer<typeof Diet>
+
+/**
+ * Stage 8. Always `derived` from the resolved lines and the knowledge base,
+ * never classified or corrected directly; implied values are stored (a vegan
+ * recipe also carries vegetarian, pescatarian, dairy free and egg free).
+ */
+export const DietDecision = decision(z.array(Diet))
+
+/** The recipe's tags by dimension. The Clef-tagged dimensions join with #135 and #44. */
+export const Tags = z.object({ diet: DietDecision })
+export type Tags = z.infer<typeof Tags>
+
 export const RecipeFacts = z.object({
   title: TitleDecision,
   servings: ServingsDecision,
   totalTime: TotalTimeDecision,
   unitSystem: UnitSystemDecision,
-  tags: NotYetDecided,
+  tags: Tags,
 })
 export type RecipeFacts = z.infer<typeof RecipeFacts>
 

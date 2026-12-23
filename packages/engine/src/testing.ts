@@ -1,5 +1,5 @@
 // Test helpers for the engine's own tests and the golden harness.
-import { nameForms, snapshotFromArtifact } from '@finders-eaters/kb/snapshot'
+import { nameForms, snapshotFromArtifact, type Dietary } from '@finders-eaters/kb/snapshot'
 import { defaultConfig } from './config.ts'
 import type { ClefClient } from './clef.ts'
 import type { EngineDeps, KbSnapshot } from './run.ts'
@@ -11,8 +11,18 @@ export const unavailableClef: ClefClient = {
   ask: () => Promise.reject(new Error('Clef unavailable')),
 }
 
-/** No KB artifact: an empty name index, so no ingredient span is in it. */
-export const noKb: KbSnapshot = { kbVersion: 'none', lookupName: () => [] }
+/** No KB artifact: an empty name index, so no ingredient span is in it and nothing resolves. */
+export const noKb: KbSnapshot = {
+  kbVersion: 'none',
+  lookupName: () => [],
+  dietary: (id) => {
+    throw new Error(`no KB: unknown ingredient ${id}`)
+  },
+  ancestors: (id) => [id],
+  ingredient: (id) => {
+    throw new Error(`no KB: unknown ingredient ${id}`)
+  },
+}
 
 export function testDeps(overrides: Partial<EngineDeps> = {}): EngineDeps {
   return { kb: testKb([]), clef: unavailableClef, config: defaultConfig, ...overrides }
@@ -30,13 +40,23 @@ const NAME_SOURCES = [
 ] as const
 
 /**
- * A real KB snapshot over a hand-made artifact holding only the given
- * ingredients and their names: no hierarchy, measures or properties.
+ * An ingredient as `testKb` takes it: its names, and optionally its own
+ * dietary facts and its "is a" and "made from" parents (by id).
  */
-export function testKb(
-  ingredients: { id: string; slug: string; names: TestName[] }[],
-  kbVersion = 'kb-test',
-): KbSnapshot {
+export interface TestIngredient {
+  id: string
+  slug: string
+  names: TestName[]
+  dietary?: Partial<Dietary>
+  isA?: string[]
+  madeFrom?: string[]
+}
+
+/**
+ * A real KB snapshot over a hand-made artifact holding only the given
+ * ingredients, their names, dietary facts and parent edges: no measures.
+ */
+export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): KbSnapshot {
   const artifact: Parameters<typeof snapshotFromArtifact>[0] = {
     format: 1,
     kbVersion,
@@ -83,9 +103,29 @@ export function testKb(
         }
       }),
     ),
-    edges: [],
+    edges: ingredients.flatMap(({ id, isA = [], madeFrom = [] }) => [
+      ...isA.map((parent) => ({
+        child: id,
+        parent,
+        kind: 'is_a' as const,
+        source: 'own' as const,
+      })),
+      ...madeFrom.map((parent) => ({
+        child: id,
+        parent,
+        kind: 'made_from' as const,
+        source: 'own' as const,
+      })),
+    ]),
     ancestors: [],
-    properties: [],
+    properties: ingredients.flatMap(({ id, dietary = {} }) =>
+      Object.entries(dietary).map(([property, value]) => ({
+        ingredient: id,
+        property,
+        value,
+        source: 'own' as const,
+      })),
+    ),
     itemWeights: [],
     densities: [],
     packs: [],

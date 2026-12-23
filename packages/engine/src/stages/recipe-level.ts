@@ -66,7 +66,8 @@ export function totalMinutesByRule(times: SourceDocument['times']): number | nul
 }
 
 /** An ISO 8601 duration with days, hours, minutes and seconds ("PT1H30M"), in minutes; null if it is not one. */
-const DURATION = /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+const DURATION =
+  /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
 
 function minutesOf(duration: string | undefined): number | null {
   const match = duration === undefined ? null : DURATION.exec(duration.trim())

@@ -30,6 +30,7 @@ import { indexPins, type LinePins, type Pin } from './pins.ts'
 import type { SourceDocument } from './source.ts'
 import { kindByRule } from './stages/classify.ts'
 import { canonicalOf } from './stages/canonical.ts'
+import { deriveDiet, type DietKb } from './stages/diet.ts'
 import { measureByRule, type Reading } from './stages/extract.ts'
 import {
   quantityFromLabels,
@@ -60,7 +61,7 @@ import { roleByRule, splitPoints } from './stages/segment.ts'
  * The engine's read-only port onto the food knowledge base snapshot
  * (`@finders-eaters/kb/snapshot`): what the stages read from it so far.
  */
-export type KbSnapshot = Pick<Kb, 'kbVersion'> & ResolveKb
+export type KbSnapshot = Pick<Kb, 'kbVersion'> & ResolveKb & DietKb
 
 /** The engine's three ports (docs/spec/engine-pipeline.md section 1). */
 export interface EngineDeps {
@@ -164,7 +165,7 @@ export async function run(
       servings: level.servings,
       totalTime: level.totalTime,
       unitSystem,
-      tags: unknownDecision,
+      tags: { diet: { source: 'derived', value: deriveDiet(lines, deps.kb) } },
     },
     flags,
   }
