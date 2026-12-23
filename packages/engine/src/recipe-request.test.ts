@@ -73,7 +73,10 @@ describe('the recipe-level Clef request', () => {
     // protein, carb and equipment, as `<dimension>__<value>`. Then the
     // meal-type fallback Choice, which the spike did not have.
     const { meal_fallback: fallback, ...spikeQuestions } = asked!.questions
-    expect(Object.keys(asked!.questions)).toEqual([...Object.keys(spike.questions), 'meal_fallback'])
+    expect(Object.keys(asked!.questions)).toEqual([
+      ...Object.keys(spike.questions),
+      'meal_fallback',
+    ])
     expect(spikeQuestions).toEqual(spike.questions)
     expect(fallback).toMatchObject({ type: 'choice' })
   })
