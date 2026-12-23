@@ -1,5 +1,5 @@
 import type { Dietary, KbSnapshot as Kb } from '@finders-eaters/kb/snapshot'
-import { Diet, type Line } from '../output.ts'
+import { Diet, type Line, type Resolution } from '../output.ts'
 
 /** What diet derivation reads from the knowledge base snapshot: dietary facts and the "is a" chain. */
 export type DietKb = Pick<Kb, 'dietary' | 'ancestors' | 'ingredient'>
@@ -65,7 +65,12 @@ export function deriveDiet(lines: Line[], kb: DietKb | null): Diet[] {
  * counts as null.
  */
 export function countedIngredients(lines: Line[]): (string | null)[] {
-  const counted: (string | null)[] = []
+  return countedResolutions(lines).map((resolution) => resolution?.ingredientId ?? null)
+}
+
+/** The resolution of each counted line (see `countedIngredients`), null where it is not decided. */
+export function countedResolutions(lines: Line[]): (Resolution | null)[] {
+  const counted: (Resolution | null)[] = []
   for (const line of lines) {
     if (line.role.value === 'header' || line.role.value === 'note') continue
     // An ingredient line with no parts has not been read yet; an alternatives
@@ -74,8 +79,7 @@ export function countedIngredients(lines: Line[]): (string | null)[] {
     if (line.split?.value === 'alternatives' && line.parts.length === 1) counted.push(null)
     for (const part of line.parts) {
       if (part.kind.value === 'not_ingredient') continue
-      const resolution = part.kind.value === null ? null : part.resolution.value
-      counted.push(resolution?.ingredientId ?? null)
+      counted.push(part.kind.value === null ? null : part.resolution.value)
     }
   }
   return counted
