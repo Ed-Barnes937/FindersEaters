@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 
-import { expect, type Page } from '@playwright/test'
+import { expect, request, type BrowserContext, type Page } from '@playwright/test'
 
 import { serverEnv } from '../playwright.config.ts'
 
@@ -78,4 +78,35 @@ export function persistedMutations(page: Page) {
       }
     })
   })
+}
+
+export interface Received {
+  as: string | null
+  id: string
+}
+
+/**
+ * The probe route as the API would answer it: it asks the real server's tRPC
+ * API (`account.me`) whose session each request carries, refuses one without
+ * a session (401) and records the rest under that user's email.
+ */
+export async function probeAsTheServer(context: BrowserContext) {
+  const received: Received[] = []
+  const api = await request.newContext({ baseURL: serverEnv.BETTER_AUTH_URL })
+  await context.route('**/api/offline-probe', async (route) => {
+    const cookie = await route.request().headerValue('cookie')
+    const me = await api.get('/trpc/account.me', { headers: cookie ? { cookie } : {} })
+    if (me.status() !== 200 && me.status() !== 401) {
+      throw new Error(`account.me answered ${me.status()}: ${await me.text()}`)
+    }
+    const as =
+      me.status() === 200
+        ? ((await me.json()) as { result: { data: { user: { email: string } } } }).result.data.user
+            .email
+        : null
+    const { id } = route.request().postDataJSON() as { id: string }
+    received.push({ as, id })
+    await route.fulfill({ status: as === null ? 401 : 204 })
+  })
+  return received
 }
