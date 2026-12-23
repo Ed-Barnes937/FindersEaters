@@ -244,9 +244,27 @@ export const Flag = z.object({
 })
 export type Flag = z.infer<typeof Flag>
 
+/** Stage 8. The title is the source document's, unless a correction pins another. */
+export const TitleDecision = decision(z.string())
+
+/** How the recipe's yield counts: people served, or things made ("Makes 12"). */
+export const YieldKind = z.enum(['serves', 'makes'])
+export type YieldKind = z.infer<typeof YieldKind>
+
+/**
+ * Servings in the recipe's yield kind (docs/spec/data-model.md section 8):
+ * people for `serves`, things made for `makes`. A range is reduced to its
+ * lower bound (docs/spec/scaling.md section 2).
+ */
+export const Servings = z.object({ kind: YieldKind, count: z.number().positive() })
+export type Servings = z.infer<typeof Servings>
+
+/** Stage 8. Unknown servings is flagged `servings_unknown`: scaling needs them. */
+export const ServingsDecision = decision(Servings)
+
 export const RecipeFacts = z.object({
-  title: NotYetDecided,
-  yield: NotYetDecided,
+  title: TitleDecision,
+  servings: ServingsDecision,
   totalTime: NotYetDecided,
   unitSystem: UnitSystemDecision,
   tags: NotYetDecided,

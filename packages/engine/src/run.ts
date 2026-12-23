@@ -52,6 +52,7 @@ import {
   type UnitSystemOption,
 } from './stages/unit-system.ts'
 import { normalise, type Normalised } from './stages/normalise.ts'
+import { recipeLevel } from './stages/recipe-level.ts'
 import { resolveByRule, type ResolveKb } from './stages/resolve.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
 
@@ -151,14 +152,16 @@ export async function run(
   })
   // A partial run raises no line flags: the recipe shows "still being read" instead.
   if (answers) flags.push(...pinned.orphaned)
+  const level = recipeLevel(input)
+  flags.push(...level.flags)
   return {
     engineVersion: engineVersion(config),
     kbVersion: deps.kb.kbVersion,
     runStatus: answers ? 'complete' : 'partial',
     lines,
     recipe: {
-      title: unknownDecision,
-      yield: unknownDecision,
+      title: level.title,
+      servings: level.servings,
       totalTime: unknownDecision,
       unitSystem,
       tags: unknownDecision,

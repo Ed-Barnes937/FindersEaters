@@ -107,7 +107,8 @@ export function sourceOf(
     title: 'Test recipe',
     ingredientLines: lines.map((l) => (typeof l === 'string' ? { text: l } : l)),
     method: [],
-    yield: null,
+    // Known servings, so a test about the lines sees no `servings_unknown` flag.
+    yield: 'Serves 4',
     times: {},
     sourceDomain: null,
     ...overrides,
