@@ -19,6 +19,39 @@ describe('title', () => {
   })
 })
 
+describe('total time', () => {
+  it.each([
+    [{ totalTime: 'PT45M' }, 45],
+    [{ totalTime: 'PT1H30M' }, 90],
+    [{ totalTime: 'P1DT2H' }, 1560],
+    [{ totalTime: 'PT90S' }, 1.5],
+    [{ totalTime: 'PT1H', prepTime: 'PT10M', cookTime: 'PT20M' }, 60],
+    [{ prepTime: 'PT15M', cookTime: 'PT1H' }, 75],
+    [{ totalTime: 'soon', prepTime: 'PT15M', cookTime: 'PT0M' }, 15],
+    [{ totalTime: 'PT0M', prepTime: 'PT5M', cookTime: 'PT10M' }, 15],
+  ])('reads %j as %d minutes, by rule', async (times, minutes) => {
+    const { recipe } = await recipeOf({ times })
+    expect(recipe.totalTime).toEqual({ source: 'rule', value: minutes })
+  })
+
+  it.each([{}, { prepTime: 'PT15M' }, { cookTime: 'PT1H' }, { totalTime: 'about an hour' }])(
+    'is unknown for %j, with no flag',
+    async (times) => {
+      const { recipe, flags } = await recipeOf({ times })
+      expect(recipe.totalTime).toEqual({ source: null, value: null })
+      expect(flags).toEqual([])
+    },
+  )
+
+  it('is never read from the method text', async () => {
+    const { recipe } = await recipeOf({
+      times: {},
+      method: [{ text: 'Simmer for 20 minutes.' }, { text: 'Bake for 1 hour.' }],
+    })
+    expect(recipe.totalTime).toEqual({ source: null, value: null })
+  })
+})
+
 describe('servings', () => {
   it.each([
     ['Serves 4', 'serves', 4],

@@ -162,7 +162,7 @@ export async function run(
     recipe: {
       title: level.title,
       servings: level.servings,
-      totalTime: unknownDecision,
+      totalTime: level.totalTime,
       unitSystem,
       tags: unknownDecision,
     },

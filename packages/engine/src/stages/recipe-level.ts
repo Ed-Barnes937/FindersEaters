@@ -6,6 +6,7 @@ import type { SourceDocument } from '../source.ts'
 export interface RecipeLevel {
   title: Decided<string>
   servings: Decided<Servings>
+  totalTime: Decided<number>
   flags: Flag[]
 }
 
@@ -26,11 +27,38 @@ export function recipeLevel(input: SourceDocument): RecipeLevel {
   const servings = servingsByRule(input.yield)
   // Scaling needs servings, so unknown is a check; a rule needs no Clef, so a partial run raises it too.
   if (!servings) flags.push(servingsUnknown)
+  const totalTime = totalMinutesByRule(input.times)
   return {
     title: { source: 'rule', value: input.title },
     servings: servings ? { source: 'rule', value: servings } : unknownDecision,
+    totalTime: totalTime === null ? unknownDecision : { source: 'rule', value: totalTime },
     flags,
   }
+}
+
+/**
+ * Stage 8's total time rule: `totalTime`, else `prepTime + cookTime` (both
+ * needed: one alone would understate it), else null. Never read from the
+ * method text. A total of zero is a placeholder some sites publish, not a
+ * time, so it counts as missing.
+ */
+export function totalMinutesByRule(times: SourceDocument['times']): number | null {
+  const total = minutesOf(times.totalTime)
+  if (total !== null && total > 0) return total
+  const prep = minutesOf(times.prepTime)
+  const cook = minutesOf(times.cookTime)
+  if (prep === null || cook === null) return null
+  return prep + cook > 0 ? prep + cook : null
+}
+
+/** An ISO 8601 duration with days, hours, minutes and seconds ("PT1H30M"), in minutes; null if it is not one. */
+const DURATION = /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+
+function minutesOf(duration: string | undefined): number | null {
+  const match = duration === undefined ? null : DURATION.exec(duration.trim())
+  if (!match || !match.slice(1).some((part) => part !== undefined)) return null
+  const [days, hours, minutes, seconds] = match.slice(1).map((part) => Number(part ?? 0))
+  return days! * 1440 + hours! * 60 + minutes! + seconds! / 60
 }
 
 /** A number, or a range ("4-6", "4 to 6") whose lower bound is kept. */

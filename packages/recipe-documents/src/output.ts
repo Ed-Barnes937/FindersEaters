@@ -262,10 +262,13 @@ export type Servings = z.infer<typeof Servings>
 /** Stage 8. Unknown servings is flagged `servings_unknown`: scaling needs them. */
 export const ServingsDecision = decision(Servings)
 
+/** Stage 8. Total time in minutes (decimals allowed). Unknown is a valid fact, so it is not flagged. */
+export const TotalTimeDecision = decision(z.number().positive())
+
 export const RecipeFacts = z.object({
   title: TitleDecision,
   servings: ServingsDecision,
-  totalTime: NotYetDecided,
+  totalTime: TotalTimeDecision,
   unitSystem: UnitSystemDecision,
   tags: NotYetDecided,
 })
