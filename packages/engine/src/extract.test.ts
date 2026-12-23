@@ -7,7 +7,7 @@ import {
   type ClefRequest,
   type EngineConfig,
 } from './index.ts'
-import { extractAnswers, sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, testDeps, tagAnswers } from './testing.ts'
 
 // Stage 4, Extract: quantity and unit by rule (docs/spec/engine-pipeline.md
 // section 3). Clef is down here, so what is decided was decided by rule.
@@ -189,6 +189,7 @@ function scriptedClef(answers: Record<string, unknown>) {
   const requests: ClefRequest[] = []
   const client: ClefClient = {
     ask: (request) => {
+      if ('title' in request.state) return Promise.resolve(tagAnswers(request))
       requests.push(request)
       return Promise.resolve(answers)
     },

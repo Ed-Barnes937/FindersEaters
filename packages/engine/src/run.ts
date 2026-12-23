@@ -54,6 +54,7 @@ import {
 } from './stages/unit-system.ts'
 import { normalise, type Normalised } from './stages/normalise.ts'
 import { recipeLevel } from './stages/recipe-level.ts'
+import { readTagAnswers, recipeLevelRequest, type TagAnswers } from './stages/recipe-request.ts'
 import {
   candidatesFor,
   NONE,
@@ -119,10 +120,12 @@ interface SystemAnswer {
   probability: number
 }
 
-/** Every Clef answer to one run: per line, and the recipe-level unit system. */
+/** Every Clef answer to one run: per line, and the recipe-level request's unit system and tags. */
 interface ClefAnswers {
   lines: LineAnswers[]
   unitSystem?: SystemAnswer
+  /** Clef's answer to each single-valued tag dimension's Choice, not yet applied. */
+  tags: TagAnswers
 }
 
 /** Clef's decisions for one line, by question. */
@@ -149,7 +152,8 @@ export async function run(
   const drafts = input.ingredientLines.map((line, index) =>
     draftLine(line, index, pinned.lines[index]!, config, deps.kb),
   )
-  // Stage 6's recipe-level question needs only the lines as written, so it goes with the rest.
+  // The recipe-level request (stage 6's unit system, stage 8's tags) needs only
+  // the recipe as written, so it goes with the rest.
   const systemByRule = systemOfDomain(input.sourceDomain, config.rules.unitSystem)
   const ambiguousLine = systemByRule
     ? null
@@ -159,7 +163,12 @@ export async function run(
       )
   const recipeAsk =
     ambiguousLine === null ? null : { line: ambiguousLine, site: input.sourceDomain }
-  const answers = await askClef(drafts, recipeAsk, deps.clef, config)
+  const answers = await askClef(
+    drafts,
+    recipeLevelRequest(input, recipeAsk, config),
+    deps.clef,
+    config,
+  )
   const flags: Flag[] = []
   const unitSystem = decideUnitSystem(systemByRule, answers?.unitSystem, config, flags)
   const lines = drafts.map((draft) => {
@@ -181,6 +190,9 @@ export async function run(
       servings: level.servings,
       totalTime: level.totalTime,
       unitSystem,
+      // Seam for the Choice tags (cuisine, method, effort): decide them from
+      // `answers?.tags` (unknown when the run is partial). The Noul dimensions
+      // come with #44.
       tags: { diet: { source: 'derived', value: deriveDiet(lines, deps.kb) } },
     },
     flags,
@@ -625,13 +637,14 @@ function resolveCandidates(text: string, words: Words | null, kb: KbSnapshot): C
 }
 
 /**
- * One Clef request per line that still has questions, all in flight together.
+ * One Clef request per line that still has questions, and the recipe-level
+ * request, all in flight together.
  * Returns each line's decisions, or null when Clef failed or gave an unusable
  * answer: the run is then partial and every Clef-dependent decision unknown.
  */
 async function askClef(
   drafts: Draft[],
-  recipe: { line: string; site: string | null } | null,
+  recipe: ClefRequest | null,
   clef: ClefClient,
   config: EngineConfig,
 ): Promise<ClefAnswers | null> {
@@ -645,20 +658,19 @@ async function askClef(
       throw new UnusableAnswer('Clef is unavailable', { cause: error })
     }
   }
-  /** The recipe-level request: stage 6's unit system, with the spike's per-line state. */
-  const askRecipe = async (): Promise<SystemAnswer | undefined> => {
-    if (!recipe) return undefined
-    const raw = await send({
-      state: { line: recipe.line, source_site: recipe.site ?? '' },
-      questions: { unit_system: choiceQuestion(framing.questions.unitSystem) },
-    })
+  /** The recipe-level request: stage 6's unit system when asked, and the tags. */
+  const askRecipe = async (): Promise<Omit<ClefAnswers, 'lines'>> => {
+    if (!recipe) return { tags: {} }
+    const raw = await send(recipe)
+    const tags = readTagAnswers(raw, config)
+    if (!('unit_system' in recipe.questions)) return { tags }
     const decided = modelDecision(raw.unit_system, unitSystemOptions, confidenceFormula)
     const answer = raw.unit_system as { probabilities: Record<string, number> }
-    return { decided, probability: answer.probabilities[decided.answer] ?? 0 }
+    return { tags, unitSystem: { decided, probability: answer.probabilities[decided.answer] ?? 0 } }
   }
   try {
-    const [unitSystem, lines] = await Promise.all([askRecipe(), askLines()])
-    return { lines, unitSystem }
+    const [recipeAnswers, lines] = await Promise.all([askRecipe(), askLines()])
+    return { lines, ...recipeAnswers }
   } catch (error) {
     // Clef down or an answer the engine cannot use: partial. Anything else is a bug.
     if (error instanceof UnusableAnswer) return null

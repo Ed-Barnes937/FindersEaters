@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { EngineOutput, run, type ClefClient, type ClefRequest } from './index.ts'
-import { extractAnswers, sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, tagAnswers, tagsOnlyClef, testDeps } from './testing.ts'
 
 /** A fake Clef answering from a script keyed by line text, recording every request. */
 function scriptedClef(script: Record<string, Record<string, unknown>>) {
   const requests: ClefRequest[] = []
   const client: ClefClient = {
     ask: (request) => {
+      if ('title' in request.state) return Promise.resolve(tagAnswers(request))
       requests.push(request)
       const answers = script[request.state['line'] as string]
       return answers ? Promise.resolve(answers) : Promise.reject(new Error('no answer scripted'))
@@ -24,7 +25,8 @@ const answer = (choice: string, probabilities: Record<string, number>) => ({
 
 describe('run', () => {
   it('reads a "For the ..." line as a header by rule, in a schema-valid output', async () => {
-    const output = await run(sourceOf(['For the sauce:']), [], testDeps())
+    // The line asks Clef nothing; only the recipe-level request goes out.
+    const output = await run(sourceOf(['For the sauce:']), [], testDeps({ clef: tagsOnlyClef }))
 
     expect(EngineOutput.parse(output)).toEqual(output)
     expect(output.lines[0]?.role).toEqual({ source: 'rule', value: 'header' })

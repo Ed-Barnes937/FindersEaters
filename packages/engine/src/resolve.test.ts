@@ -9,7 +9,7 @@ import {
   type EngineConfig,
   type LineKind,
 } from './index.ts'
-import { choiceAnswer, extractAnswers, sourceOf, testDeps, testKb } from './testing.ts'
+import { choiceAnswer, extractAnswers, sourceOf, testDeps, testKb, tagAnswers } from './testing.ts'
 
 // Stage 5, the rule rung (docs/spec/engine-pipeline.md section 3): the
 // ingredient span is looked up in the KB name index.
@@ -44,6 +44,7 @@ function labelledClef(lines: Record<string, Labels>) {
   const sent: ClefRequest[] = []
   const client: ClefClient = {
     ask: (request) => {
+      if ('title' in request.state) return Promise.resolve(tagAnswers(request))
       sent.push(request)
       const line = request.state['line'] as string
       const labels = lines[line]

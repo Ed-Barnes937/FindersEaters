@@ -291,7 +291,8 @@ describe('golden harness', () => {
       'Marinade',
       '1½ tsp &amp; ground cumin',
       '4 servings',
-    ])
+    ]) // A golden line runs as a one-line recipe: tagging it would only spend requests.
+    expect(asked.filter((r) => 'title' in r.state)).toEqual([])
   })
 
   it('counts, per field, the model answers at or above the stage gate and how many were right', async () => {

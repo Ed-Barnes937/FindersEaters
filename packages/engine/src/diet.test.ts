@@ -11,7 +11,7 @@ import {
   type Split,
 } from './index.ts'
 import { deriveDiet } from './stages/diet.ts'
-import { choiceAnswer, extractAnswers, sourceOf, testDeps, testKb } from './testing.ts'
+import { choiceAnswer, extractAnswers, sourceOf, testDeps, testKb, tagAnswers } from './testing.ts'
 
 // Stage 8's derived diet (docs/spec/tag-taxonomy.md, "Dietary derivation"):
 // a value applies only when every counted line resolves to an ingredient
@@ -164,6 +164,7 @@ const LINES: Record<string, Labelled> = {
 /** A fake Clef labelling each line as `LINES` says. */
 const clef: ClefClient = {
   ask: (request) => {
+    if ('title' in request.state) return Promise.resolve(tagAnswers(request))
     const line = request.state['line'] as string
     const labelled = Object.values(LINES).find(([text]) => text === line)
     if (!labelled) return Promise.reject(new Error(`no labels for "${line}"`))

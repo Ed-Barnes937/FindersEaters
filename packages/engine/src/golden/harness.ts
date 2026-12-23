@@ -99,6 +99,17 @@ const FIELD_QUESTION: Partial<Record<Field, keyof EngineConfig['questions']>> = 
 
 type Got = { source: DecisionSource | null; value: unknown; confidence?: number }
 
+/**
+ * The configuration a golden line runs under. Each golden line runs as a
+ * one-line recipe, so it is not tagged: a taxonomy with no dimensions leaves
+ * the recipe-level request to the unit system alone, in the spike's own state,
+ * and spends no canary requests on tags. Recipe tags are scored on the golden
+ * recipes.
+ */
+export function goldenLineConfig(config: EngineConfig): EngineConfig {
+  return { ...config, taxonomy: { ...config.taxonomy, dimensions: {} } }
+}
+
 export async function runGolden(
   golden: GoldenSet,
   set: GoldenSetName,
@@ -150,7 +161,8 @@ export async function runGolden(
     misses.push({ id: item.id, field, expected, got: got.value, source: got.source })
   }
 
-  const outputs = await Promise.all(lines.map((item) => run(sourceFor(item), [], deps)))
+  const lineDeps = { ...deps, config: goldenLineConfig(deps.config) }
+  const outputs = await Promise.all(lines.map((item) => run(sourceFor(item), [], lineDeps)))
   lines.forEach((item, i) => {
     const output = EngineOutput.parse(outputs[i])
     runs[output.runStatus] += 1

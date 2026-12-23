@@ -9,6 +9,7 @@ export {
 } from './golden-set.ts'
 export {
   formatReport,
+  goldenLineConfig,
   runGolden,
   type FieldScore,
   type GoldenReport,

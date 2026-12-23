@@ -1,0 +1,126 @@
+{
+  "framingVersion": "v2",
+  "modelId": "@cf/cloudflare/clef",
+  "baselineFingerprint": "unbaselined",
+  "requestHash": "62b4ceb77d704d433a007440354dccd538c54d0707ebf4122c47ca3467491063",
+  "answerFingerprint": "7ce37de5a40cf348373a5a04f04d97d9b79861e11291f81001823b7de25c3fa1",
+  "request": {
+    "state": {
+      "title": "Test recipe",
+      "ingredients": [
+        "Marinade",
+        "Salt and pepper"
+      ],
+      "method": ""
+    },
+    "questions": {
+      "cuisine": {
+        "type": "choice",
+        "instructions": "Which culinary tradition would a UK home cook say this dish comes from? tag the tradition the dish is identified with, not where its ingredients come from. Anglicised classics take the tradition they name (spaghetti bolognese is `italian`, chicken tikka masala is `indian`). Fusion takes the dominant tradition. Dishes with no clear tradition (plain roast vegetables, a green salad) are `none`.",
+        "criteria": {
+          "british": "British and Irish home cooking: roasts, pies, stews, crumbles, fry-ups, cottage pie.",
+          "french": "French cooking: gratins, bourguignon, quiche, tarte tatin.",
+          "italian": "Italian cooking: pasta dishes, risotto, pizza, Italian-American classics.",
+          "spanish_portuguese": "Iberian cooking: paella, tortilla, tapas, piri-piri (Portuguese style).",
+          "greek_turkish": "Greek, Cypriot and Turkish cooking: moussaka, souvlaki, kofte, pide.",
+          "middle_eastern": "Levantine, Persian and Gulf cooking: shawarma, fattoush, khoresh, mezze plates.",
+          "north_african": "Moroccan, Algerian, Tunisian, Libyan and Egyptian cooking: tagines, shakshuka, harissa dishes.",
+          "african": "Sub-Saharan African cooking: jollof, peanut stews, bobotie, injera dishes.",
+          "central_eastern_european": "German, Austrian, Polish, Hungarian, Russian and Ukrainian cooking: goulash, pierogi, schnitzel.",
+          "nordic": "Scandinavian and Finnish cooking: meatballs with lingonberry, gravlax, cinnamon buns.",
+          "indian": "South Asian cooking (India, Pakistan, Bangladesh, Sri Lanka, Nepal) and British-Indian restaurant dishes: curries, dals, biryanis.",
+          "chinese": "Chinese cooking and British-Chinese takeaway dishes: stir-fries, chow mein, sweet and sour, dumplings.",
+          "japanese": "Japanese cooking: katsu, ramen, teriyaki, donburi.",
+          "korean": "Korean cooking: bibimbap, bulgogi, kimchi dishes.",
+          "thai": "Thai cooking: green and red curries, pad thai, larb.",
+          "south_east_asian": "Vietnamese, Malaysian, Indonesian, Filipino and Singaporean cooking: pho, rendang, nasi goreng, adobo.",
+          "mexican": "Mexican and Tex-Mex cooking: tacos, fajitas, chilli con carne, enchiladas.",
+          "latin_american": "Central and South American cooking other than Mexican: empanadas, ceviche, feijoada.",
+          "caribbean": "Caribbean cooking: jerk, rice and peas, curry goat, roti.",
+          "american": "US cooking other than Tex-Mex and Italian-American: burgers, mac and cheese, barbecue, pancakes.",
+          "none": "No clear tradition, or a generic preparation."
+        }
+      },
+      "method": {
+        "type": "choice",
+        "instructions": "What is the defining cooking step of this dish? The defining step is the one that gives the dish its character, usually the longest or last cooking step, not preparation like browning onions first.",
+        "criteria": {
+          "roast": "Cooked uncovered in a hot oven to brown the main item: roast joints, roast vegetables, tray roasts and traybakes of meat or veg.",
+          "bake": "Cooked in the oven as a mixture, dough, batter or assembled dish: cakes, bread, pies, lasagne, gratins, crumbles.",
+          "grill": "Cooked by direct radiant heat: under a grill, on a griddle pan or over a barbecue.",
+          "fry": "Cooked quickly in a pan with a little fat: stir-fries, sautés, pan-fried fish, omelettes, fritters.",
+          "deep_fry": "Submerged in hot oil, or air-fried as a substitute for it: chips, tempura, fried chicken.",
+          "simmer": "Cooked in liquid on the hob for under two hours: curries, soups, sauces, risotto, poached and boiled dishes.",
+          "slow_cook": "Cooked at low heat for two hours or more, in any appliance: slow cooker, low oven, or a long hob braise.",
+          "steam": "Cooked in steam: steamed fish, dumplings, steamed puddings.",
+          "pressure_cook": "Cooked under pressure in a pressure cooker or multicooker.",
+          "no_cook": "No heat applied to the dish as a whole: salads, cold desserts, dips, overnight oats.",
+          "none": "None of the other values fits, or it cannot be told from the recipe."
+        }
+      },
+      "effort": {
+        "type": "choice",
+        "instructions": "How much hands-on effort and skill does this take for a typical home cook? Hands-on time only; waiting time (marinating, slow cooking) does not count.",
+        "criteria": {
+          "easy": "About 20 minutes or less hands-on, basic skills only (chop, stir, fry, boil), one main thing on the go at once.",
+          "medium": "Up to about an hour hands-on, or a few components to time together, or one technique that needs attention (making a roux, a risotto).",
+          "hard": "Over an hour hands-on, or demanding technique (laminated or hot-water pastry, tempering, deboning), or many components that must come together at once.",
+          "none": "None of the other values fits, or it cannot be told from the recipe."
+        }
+      }
+    }
+  },
+  "answers": {
+    "cuisine": {
+      "choice": "none",
+      "probabilities": {
+        "french": 0.002632,
+        "italian": 0.002632,
+        "spanish_portuguese": 0.002632,
+        "greek_turkish": 0.002632,
+        "middle_eastern": 0.002632,
+        "north_african": 0.002632,
+        "african": 0.002632,
+        "central_eastern_european": 0.002632,
+        "nordic": 0.002632,
+        "indian": 0.002632,
+        "chinese": 0.002632,
+        "japanese": 0.002632,
+        "korean": 0.002632,
+        "thai": 0.002632,
+        "south_east_asian": 0.002632,
+        "mexican": 0.002632,
+        "latin_american": 0.002632,
+        "caribbean": 0.002632,
+        "american": 0.002632,
+        "none": 0.9,
+        "british": 0.05
+      }
+    },
+    "method": {
+      "choice": "none",
+      "probabilities": {
+        "roast": 0.005556,
+        "bake": 0.005556,
+        "grill": 0.005556,
+        "fry": 0.005556,
+        "deep_fry": 0.005556,
+        "simmer": 0.005556,
+        "slow_cook": 0.005556,
+        "steam": 0.005556,
+        "pressure_cook": 0.005556,
+        "none": 0.85,
+        "no_cook": 0.1
+      }
+    },
+    "effort": {
+      "choice": "easy",
+      "probabilities": {
+        "hard": 0.05,
+        "easy": 0.7,
+        "medium": 0.2,
+        "none": 0.05
+      }
+    }
+  }
+}

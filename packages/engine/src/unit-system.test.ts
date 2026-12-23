@@ -7,7 +7,7 @@ import {
   type ClefRequest,
   type EngineConfig,
 } from './index.ts'
-import { extractAnswers, sourceOf, testDeps, testKb } from './testing.ts'
+import { extractAnswers, sourceOf, tagAnswers, testDeps, testKb } from './testing.ts'
 
 // Stage 6, the recipe's unit system (docs/spec/engine-pipeline.md section 3,
 // docs/spec/v0.1.md section 17.4): the source-domain table, else Clef for an
@@ -19,9 +19,9 @@ const kindAnswer = {
 }
 
 /**
- * A fake Clef: the unit system question gets `system`, every line gets
- * `kindAnswer` and every token labelled filler. Only recipe-level flags are
- * looked at here.
+ * A fake Clef: the unit system question gets `system` (in the recipe-level
+ * request, beside the tags, which get `none`), every line gets `kindAnswer`
+ * and every token labelled filler. Only recipe-level flags are looked at here.
  */
 function clefAnswering(system: Record<string, number>) {
   const requests: ClefRequest[] = []
@@ -29,8 +29,13 @@ function clefAnswering(system: Record<string, number>) {
   const client: ClefClient = {
     ask: (request) => {
       requests.push(request)
-      if ('unit_system' in request.questions) {
-        return Promise.resolve({ unit_system: { choice, probabilities: system } })
+      if ('title' in request.state) {
+        return Promise.resolve({
+          ...tagAnswers(request),
+          ...('unit_system' in request.questions && {
+            unit_system: { choice, probabilities: system },
+          }),
+        })
       }
       return Promise.resolve({
         kind: kindAnswer,
@@ -107,7 +112,11 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
     )
 
     const asked = clef.requests.find((r) => 'unit_system' in r.questions)!
-    expect(asked.state).toEqual({ line: '1 pint heavy cream', source_site: 'deliaonline.com' })
+    // The spike's unit system state, beside the tags' state in the one recipe-level request.
+    expect(asked.state).toMatchObject({
+      line: '1 pint heavy cream',
+      source_site: 'deliaonline.com',
+    })
     expect(asked.questions.unit_system).toMatchObject({
       type: 'choice',
       instructions:
@@ -127,7 +136,7 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
     await runOn(['1 tbsp oil', '2 cups flour'], null, clef.client)
 
     const asked = clef.requests.find((r) => 'unit_system' in r.questions)!
-    expect(asked.state).toEqual({ line: '2 cups flour', source_site: '' })
+    expect(asked.state).toMatchObject({ line: '2 cups flour', source_site: '' })
   })
 
   it("applies UK below the gate and flags unit_system_assumed with Clef's answer as the alternative", async () => {
@@ -140,7 +149,7 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
     const output = await runOn(['2 cups flour'], null, clef.client)
 
     const asked = clef.requests.find((r) => 'unit_system' in r.questions)!
-    expect(asked.state).toEqual({ line: '2 cups flour', source_site: '' })
+    expect(asked.state).toMatchObject({ line: '2 cups flour', source_site: '' })
     expect(output.recipe.unitSystem).toMatchObject({ source: 'model', value: 'uk', answer: 'us' })
     expect(output.flags).toEqual([
       {

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { EngineOutput, run, type Pin } from './index.ts'
 import type { SourceDocument } from './source.ts'
-import { sourceOf, testDeps } from './testing.ts'
+import { sourceOf, tagsOnlyClef, testDeps } from './testing.ts'
 
 // Stage 8 by rule (docs/spec/engine-pipeline.md section 3): title, servings
 // and total time, read from the source document's recipe-level fields.
 
 async function recipeOf(overrides: Partial<SourceDocument>, pins: Pin[] = []) {
-  const output = await run(sourceOf([], overrides), pins, testDeps())
+  // No line asks Clef; the recipe-level request is answered, so the run is complete.
+  const output = await run(sourceOf([], overrides), pins, testDeps({ clef: tagsOnlyClef }))
   expect(EngineOutput.parse(output)).toEqual(output)
   return output
 }

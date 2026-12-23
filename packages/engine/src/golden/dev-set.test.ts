@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { run } from '../run.ts'
+import { defaultConfig } from '../config.ts'
 import { sourceOf, testDeps, testKb } from '../testing.ts'
 import { goldenClef } from './golden-clef.ts'
-import { linesOf, loadGolden, runGolden } from './index.ts'
+import { goldenLineConfig, linesOf, loadGolden, runGolden } from './index.ts'
+
+// Golden lines run as one-line recipes, untagged, as the harness runs them.
+const config = goldenLineConfig(defaultConfig)
 
 const EXTRACT_FIELDS = [
   'extract.quantity',
@@ -73,7 +77,7 @@ describe('the rule stages on the dev golden set', () => {
     const clef = goldenClef(lines)
     let byClef = 0
     for (const item of lines) {
-      const output = await run(sourceOf([item.line]), [], testDeps({ kb, clef }))
+      const output = await run(sourceOf([item.line]), [], testDeps({ kb, clef, config }))
       expect(output.runStatus, item.id).toBe('complete')
       for (const part of output.lines[0]!.parts) {
         if (part.ingredient.source === null || part.kind.value === 'not_ingredient') continue
@@ -111,7 +115,7 @@ describe('the rule stages on the dev golden set', () => {
       const output = await run(
         sourceOf([item.line], { sourceDomain: item.source }),
         [],
-        testDeps({ kb, clef: goldenClef([item]) }),
+        testDeps({ kb, clef: goldenClef([item]), config }),
       )
 
       expect(output.lines[0]!.parts[0]!.canonical).toEqual({

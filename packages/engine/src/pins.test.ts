@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lineHash, run, type ClefClient, type ClefRequest, type Pin } from './index.ts'
-import { extractAnswers, sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, testDeps, tagAnswers } from './testing.ts'
 
 const LINE = 'Salt and pepper'
 
@@ -8,6 +8,7 @@ function recordingClef() {
   const requests: ClefRequest[] = []
   const client: ClefClient = {
     ask: (request) => {
+      if ('title' in request.state) return Promise.resolve(tagAnswers(request))
       requests.push(request)
       return Promise.resolve({
         role: { choice: 'ingredient', probabilities: { header: 0, ingredient: 1, note: 0 } },

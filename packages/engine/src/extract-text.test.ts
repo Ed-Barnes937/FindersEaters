@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EngineOutput, run, type ClefClient, type ClefRequest } from './index.ts'
-import { choiceAnswer, extractAnswers, sourceOf, testDeps } from './testing.ts'
+import { choiceAnswer, extractAnswers, sourceOf, testDeps, tagAnswers } from './testing.ts'
 
 // Stage 4, Extract: size, ingredient, prep, note and the optional mark
 // (docs/spec/engine-pipeline.md section 3). The rules propose the words of the
@@ -18,6 +18,7 @@ async function runLabelled(line: string, fields: Fields = {}, p = 1) {
   const requests: ClefRequest[] = []
   const clef: ClefClient = {
     ask: (request) => {
+      if ('title' in request.state) return Promise.resolve(tagAnswers(request))
       requests.push(request)
       return Promise.resolve({
         role: choiceAnswer('ingredient', ['header', 'ingredient', 'note']),
@@ -156,6 +157,7 @@ describe('extract: words of the line by rule', () => {
     const requests: ClefRequest[] = []
     const clef: ClefClient = {
       ask: (request) => {
+        if ('title' in request.state) return Promise.resolve(tagAnswers(request))
         requests.push(request)
         return Promise.reject(new Error('down'))
       },
@@ -262,6 +264,7 @@ describe('extract: the ingredient span pick cross-checks Clef token labels', () 
     const requests: ClefRequest[] = []
     const clef: ClefClient = {
       ask: (request) => {
+        if ('title' in request.state) return Promise.resolve(tagAnswers(request))
         requests.push(request)
         return Promise.resolve({
           kind: {
