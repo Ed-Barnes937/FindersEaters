@@ -1,4 +1,4 @@
-import { EngineOutput, type DecisionSource } from '../output.ts'
+import { EngineOutput, type DecisionSource, type ResolutionKind } from '../output.ts'
 import { run, type EngineDeps } from '../run.ts'
 import { systemOfDomain } from '../stages/unit-system.ts'
 import { normalise, originalSpan } from '../stages/normalise.ts'
@@ -29,6 +29,8 @@ export interface FieldScore {
    * the canary's re-baseline read.
    */
   atGate: { n: number; correct: number }
+  /** `resolve.ingredient` only: how the decided lines resolved. */
+  byKind?: Partial<Record<ResolutionKind, number>>
 }
 
 export interface Miss {
@@ -72,7 +74,8 @@ const FIELDS = [
   'canonicalise.measure',
 ] as const
 type Field = (typeof FIELDS)[number]
-const COVERAGE_ONLY: readonly Field[] = ['canonicalise.measure']
+/** Fields with no golden label to grade against. The resolve labels are the spike's candidate keys, not KB ids. */
+const COVERAGE_ONLY: readonly Field[] = ['canonicalise.measure', 'resolve.ingredient']
 
 /** Which configured Clef question decides each field, for its gate. */
 const FIELD_QUESTION: Partial<Record<Field, keyof EngineConfig['questions']>> = {
@@ -193,16 +196,14 @@ export async function runGolden(
       const got: Got = part?.canonical ?? { source: null, value: null }
       record(item, 'canonicalise.measure', got, null, true)
     }
-    if (item.resolve) {
-      const got: Got = part?.resolution ?? { source: null, value: null }
-      const expected = [item.resolve.expected].flat()
-      record(
-        item,
-        'resolve.ingredient',
-        got,
-        item.resolve.expected,
-        expected.some((e) => e === got.value),
-      )
+    // Stage 5 runs on every line with an ingredient (not-an-ingredient lines have none).
+    if (item.compound === 'single' && item.kind !== 'not_ingredient') {
+      const resolution = part?.resolution ?? { source: null, value: null }
+      record(item, 'resolve.ingredient', resolution, null, true)
+      if (resolution.value) {
+        const byKind = (scores.get('resolve.ingredient')!.byKind ??= {})
+        byKind[resolution.value.kind] = (byKind[resolution.value.kind] ?? 0) + 1
+      }
     }
     if (item.unit_system) {
       const got: Got = output.recipe.unitSystem
@@ -312,6 +313,14 @@ export function formatReport(report: GoldenReport): string {
       } |`
     }),
   ]
+  const kinds = report.fields.find((f) => f.field === 'resolve.ingredient')?.byKind
+  if (kinds) {
+    const count = (kind: ResolutionKind) => kinds[kind] ?? 0
+    out.push(
+      '',
+      `Resolution kinds: ${count('exact')} exact, ${count('parent')} parent, ${count('unresolved')} unresolved.`,
+    )
+  }
   if (report.misses?.length) {
     out.push(
       '',

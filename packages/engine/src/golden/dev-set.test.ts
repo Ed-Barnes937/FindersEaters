@@ -14,7 +14,7 @@ const EXTRACT_FIELDS = [
   'extract.optional',
 ]
 
-// The dev set only: held-out lines are reported by the golden CI job, never asserted on here.
+// The dev set only: held-out lines are reported by the manual golden-heldout workflow, never asserted on here.
 describe('the rule stages on the dev golden set', () => {
   it('normalise keeps every golden span, and no rule decides a role, structure, kind, extract number or unit system wrong', async () => {
     const report = await runGolden(loadGolden(), 'dev', testDeps())

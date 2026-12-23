@@ -1,8 +1,9 @@
 # The golden-set report (docs/spec/v0.1.md section 17.2, Engine regression
-# row; docs/research/golden-set.md): runs the engine over the dev and held-out
-# golden lines on every PR touching the engine, the knowledge base or the
-# golden set, and writes per-stage, per-field scores for each set separately
-# to the job summary, with the engine version, model id and confidence formula.
+# row; docs/research/golden-set.md): runs the engine over the dev golden lines
+# on every PR touching the engine, the knowledge base or the golden set, and
+# writes per-stage, per-field scores to the job summary, with the engine
+# version, model id and confidence formula. The held-out set is not read here:
+# it runs only by hand, from the manual golden-heldout.yml workflow (D16).
 #
 # It reports; the pass rule that fails a PR on these numbers comes with #44.
 # Until the cassette client lands (#41), Clef-dependent decisions are unknown,
@@ -43,8 +44,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Golden set, dev and held-out
-        run: pnpm --silent --filter @finders-eaters/engine golden --set all --allow-heldout --json "$RUNNER_TEMP/golden.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Golden set, dev
+        run: pnpm --silent --filter @finders-eaters/engine golden --set dev --json "$RUNNER_TEMP/golden.json" | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
 
       - name: Upload the report

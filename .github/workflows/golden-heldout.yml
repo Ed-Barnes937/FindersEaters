@@ -1,0 +1,46 @@
+# Held-out golden-set report (docs/spec/v0.1.md section 17.2, decision D16).
+# Manual only: nothing triggers it, so held-out lines are never read on a PR or
+# a schedule. Run it at a canary rebaseline, then download the golden-heldout-report
+# artifact and pass it to `canary rebaseline --heldout-report <file>`
+# (packages/engine/README.md). It prints only the aggregate scores the golden CLI
+# prints, calls no hosted model, and retries are 0, as everywhere in CI.
+name: Golden set held-out
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: golden-heldout
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: held-out golden-set report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6 # version comes from package.json packageManager
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Golden set, held-out
+        run: pnpm --silent --filter @finders-eaters/engine golden --set heldout --allow-heldout --json "$RUNNER_TEMP/golden-heldout.json" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+
+      - name: Upload the report
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-heldout-report
+          path: ${{ runner.temp }}/golden-heldout.json
+          if-no-files-found: error
+          retention-days: 30

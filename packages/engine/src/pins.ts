@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { LineKind, Role, Split, type Flag } from './output.ts'
+import { IngredientId, LineKind, Role, Split, type Flag } from './output.ts'
 import type { SourceDocument } from './source.ts'
 
 /**
@@ -28,10 +28,11 @@ export function lineHash(text: string): string {
 }
 
 /**
- * The line fields read from pins so far, with the values each takes. Extract's
- * fields (quantity, unit and the rest) take pins with #49.
+ * The line fields read from pins so far, with the values each takes. An
+ * `ingredient` pin is an ingredient id (docs/spec/engine-pipeline.md section
+ * 6). Extract's fields (quantity, unit and the rest) take pins with #49.
  */
-const LINE_FIELDS = { role: Role, split: Split, kind: LineKind } as const
+const LINE_FIELDS = { role: Role, split: Split, kind: LineKind, ingredient: IngredientId } as const
 type PinnedLineField = keyof typeof LINE_FIELDS
 
 export interface LinePins {
@@ -39,6 +40,8 @@ export interface LinePins {
   split?: Split
   /** Kind pins by part index. */
   kind: Map<number, LineKind>
+  /** The ingredient id a correction points the line at. */
+  ingredient?: string
 }
 
 export interface PinIndex {
@@ -82,6 +85,7 @@ export function indexPins(input: SourceDocument, pins: Pin[]): PinIndex {
     const pinned = lines[pin.lineIndex]!
     if (field === 'role') pinned.role = value.data as Role
     else if (field === 'split') pinned.split = value.data as Split
+    else if (field === 'ingredient') pinned.ingredient = value.data
     else pinned.kind.set(partIndex, value.data as LineKind)
   }
   return { lines, orphaned }

@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing/fixtures.ts",
-    "./snapshot": "./src/snapshot/index.ts"
+    "./snapshot": "./src/snapshot/index.ts",
+    "./aisles": "./src/aisles.ts"
   },
   "scripts": {
     "kb": "node src/cli.ts",

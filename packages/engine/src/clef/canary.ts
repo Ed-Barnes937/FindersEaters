@@ -3,6 +3,7 @@ import type { EngineConfig } from '../config.ts'
 import type { ClefClient, ClefRequest } from '../clef.ts'
 import { formatReport, runGolden, type GoldenReport } from '../golden/harness.ts'
 import { linesOf, type GoldenSet } from '../golden/golden-set.ts'
+import { noKb } from '../testing.ts'
 import { canonicalJson, requestHash } from './canonical.ts'
 
 /**
@@ -71,7 +72,7 @@ export async function collectRequests(
       return Promise.reject(new Error('collect only'))
     },
   }
-  await runGolden(golden, 'dev', { kb: { version: 'none' }, clef: collector, config })
+  await runGolden(golden, 'dev', { kb: noKb, clef: collector, config })
   return [...unique.values()]
 }
 
@@ -174,7 +175,7 @@ export async function runCanary(options: CanaryOptions): Promise<CanaryResult> {
   }
   // The dev set only: a held-out line never reaches the engine, so never reaches Clef.
   const report = await runGolden(golden, 'dev', {
-    kb: { version: 'none' },
+    kb: noKb,
     clef: capturing,
     config,
   })

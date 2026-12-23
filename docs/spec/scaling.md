@@ -103,7 +103,7 @@ A scaling note is attached to a line only when the factor is not 1, and says in 
 | Biscuits makes 12, plan item null | As written; stepper offers 6 or 24 next. |
 | Stew, servings unknown | Factor 1, "Servings unknown · Set servings"; list entry "Stew (as written)". |
 | "1 cup plus 2 tbsp flour", flour has a density | Evaluated in g in the canonical group. |
-| "1 cup plus 2 tbsp" of an unresolved ingredient | Evaluated as 1.125 cups in the cup as-written group. |
+| "1 cup plus 2 tbsp" of an unresolved ingredient | Evaluated as 1.12 cups in the cup as-written group. |
 | Serves 4-6, plan item 2 | Servings recorded as 4; ×½. |
 
 ## 9. What this asks of other tickets
