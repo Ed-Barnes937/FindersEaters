@@ -1,6 +1,16 @@
 import type { Dietary } from '@finders-eaters/kb/snapshot'
 import { describe, expect, it } from 'vitest'
-import { EngineOutput, lineHash, run, type ClefClient, type LineKind, type Pin } from './index.ts'
+import {
+  EngineOutput,
+  Line,
+  lineHash,
+  run,
+  type ClefClient,
+  type LineKind,
+  type Pin,
+  type Split,
+} from './index.ts'
+import { deriveDiet } from './stages/diet.ts'
 import { choiceAnswer, extractAnswers, sourceOf, testDeps, testKb } from './testing.ts'
 
 // Stage 8's derived diet (docs/spec/tag-taxonomy.md, "Dietary derivation"):
@@ -36,6 +46,8 @@ const CORIANDER_SEED = id(15)
 const ALMOND = id(16)
 const SALMON = id(17)
 const EGG = id(18)
+const RENNET = id(19)
+const ANIMAL_RENNET = id(20)
 
 const kb = testKb([
   { id: ONION, slug: 'onion', names: ['Onion'], dietary: none },
@@ -90,6 +102,13 @@ const kb = testKb([
     names: ['Almonds'],
     dietary: { ...none, contains_tree_nuts_or_peanuts: 'yes' },
   },
+  {
+    id: RENNET,
+    slug: 'rennet',
+    names: ['Rennet'],
+    dietary: { ...none, contains_other_animal_product: 'yes' },
+  },
+  { id: ANIMAL_RENNET, slug: 'animal-rennet', names: ['Animal rennet'], isA: [RENNET] },
   { id: MYSTERY, slug: 'mystery-sauce', names: ['Mystery sauce'] },
   // Two ingredients behind one name: the rule cannot settle it, so it waits for Clef (#132).
   { id: CORIANDER_LEAF, slug: 'coriander-leaf', names: ['Coriander'], dietary: none },
@@ -106,8 +125,8 @@ const ALL = [
   'nut_free',
 ] as const
 
-/** A line and what the fake Clef says of it: its kind and ingredient words. */
-type Labelled = [line: string, kind: LineKind, ingredient: string | null]
+/** A line and what the fake Clef says of it: its kind, ingredient words and (if not single) its structure. */
+type Labelled = [line: string, kind: LineKind, ingredient: string | null, compound?: Split]
 
 const LINES: Record<string, Labelled> = {
   onion: ['1 onion', 'quantified', 'onion'],
@@ -127,6 +146,10 @@ const LINES: Record<string, Labelled> = {
   mystery: ['50ml mystery sauce', 'quantified', 'mystery sauce'],
   dragonfruit: ['1 dragonfruit', 'quantified', 'dragonfruit'],
   coriander: ['5g coriander', 'quantified', 'coriander'],
+  rennet: ['1 tsp rennet', 'quantified', 'rennet'],
+  animalRennet: ['1 tsp animal rennet', 'quantified', 'animal rennet'],
+  butterOrOil: ['50g butter or olive oil', 'quantified', 'butter', 'alternatives'],
+  saltedButter: ['50g salted butter', 'quantified', 'salted butter'],
 }
 
 /** A fake Clef labelling each line as `LINES` says. */
@@ -137,7 +160,7 @@ const clef: ClefClient = {
     if (!labelled) return Promise.reject(new Error(`no labels for "${line}"`))
     return Promise.resolve({
       role: choiceAnswer('ingredient', ['header', 'ingredient', 'note']),
-      compound: choiceAnswer('single', ['single', 'compound', 'alternatives']),
+      compound: choiceAnswer(labelled[3] ?? 'single', ['single', 'compound', 'alternatives']),
       kind: choiceAnswer(labelled[1], ['quantified', 'unquantified', 'not_ingredient']),
       ...extractAnswers(line, { ingredient: labelled[2] }),
     })
@@ -205,6 +228,81 @@ describe('derived diet', () => {
     expect(await dietOf(['onion', 'parmesan'])).toEqual(
       derived(['pescatarian', 'gluten_free', 'egg_free', 'nut_free']),
     )
+  })
+
+  it('reads "other animal product" against vegetarian for rennet, and what is a rennet', async () => {
+    const noVegetarian = derived([
+      'pescatarian',
+      'gluten_free',
+      'dairy_free',
+      'egg_free',
+      'nut_free',
+    ])
+    expect(await dietOf(['onion', 'rennet'])).toEqual(noVegetarian)
+    expect(await dietOf(['onion', 'animalRennet'])).toEqual(noVegetarian)
+  })
+
+  it('applies no value with an alternatives line: "butter or olive oil" is one span the rule cannot resolve', async () => {
+    // Extract reads the whole choice as the ingredient span; until Clef picks over candidates (#132) it is unknown.
+    expect(await dietOf(['onion', 'butterOrOil'])).toEqual(derived([]))
+  })
+
+  it('counts every part of an alternatives line, not only the first-named', async () => {
+    // Stage 3 does not split lines into parts yet: build the split line the
+    // diet reads from two read lines, olive oil first and butter second.
+    const { lines } = await run(
+      sourceOf(['30ml olive oil', '50g butter']),
+      [],
+      testDeps({ kb, clef }),
+    )
+    const [oil, butter] = lines
+    const split: Line = {
+      ...oil!,
+      split: { source: 'rule', value: 'alternatives' },
+      parts: [oil!.parts[0]!, { ...butter!.parts[0]!, index: 1 }],
+    }
+    expect(Line.parse(split)).toEqual(split)
+    expect(deriveDiet([split], kb)).toEqual([
+      'vegetarian',
+      'pescatarian',
+      'gluten_free',
+      'egg_free',
+      'nut_free',
+    ])
+  })
+
+  it('counts a parent resolution with the parent\'s facts: "salted butter" as butter', async () => {
+    // Only the Clef rung (#132) resolves to a parent: set the pick it would make.
+    const { lines } = await run(
+      sourceOf([LINES.onion![0], LINES.saltedButter![0]]),
+      [],
+      testDeps({ kb, clef }),
+    )
+    const [onion, saltedButter] = lines
+    const part = saltedButter!.parts[0]!
+    const picked: Line = {
+      ...saltedButter!,
+      parts: [
+        {
+          ...part,
+          resolution: {
+            source: 'model',
+            value: { kind: 'parent', ingredientId: BUTTER },
+            answer: { kind: 'parent', ingredientId: BUTTER },
+            confidence: 0.95,
+            alternatives: [],
+          },
+        },
+      ],
+    }
+    expect(Line.parse(picked)).toEqual(picked)
+    expect(deriveDiet([onion!, picked], kb)).toEqual([
+      'vegetarian',
+      'pescatarian',
+      'gluten_free',
+      'egg_free',
+      'nut_free',
+    ])
   })
 
   it('applies gluten free and nut free from their own facts', async () => {
