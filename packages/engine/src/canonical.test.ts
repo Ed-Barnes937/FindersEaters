@@ -6,6 +6,7 @@ import {
   run,
   type ClefClient,
   type EngineConfig,
+  type KbSnapshot,
   type Pin,
 } from './index.ts'
 import {
@@ -109,7 +110,12 @@ const ingredients: TestIngredient[] = [
   { id: id(22), slug: 'floury-potatoes', names: ['Floury potatoes'] },
   { id: id(23), slug: 'lemonade', names: ['Lemonade'], measures: { dimension: 'volume' } },
   // Two ingredients behind one best-ranked name: the rule leaves it to Clef (#132).
-  { id: id(24), slug: 'mint-leaf', names: ['Mint'] },
+  {
+    id: id(24),
+    slug: 'mint-leaf',
+    names: ['Mint'],
+    measures: { dimension: 'mass', gramsPerMl: 0.1 },
+  },
   { id: id(25), slug: 'mint-sauce', names: ['Mint'] },
   { id: id(26), slug: 'lemongrass', names: ['Lemongrass'] },
   // A mass ingredient whose item is a clove but whose default item weight is the bulb.
@@ -129,23 +135,41 @@ const ingredients: TestIngredient[] = [
 ]
 const kb = testKb(ingredients)
 
-/** A fake Clef answering the line quantified and labelling `ingredient` as its ingredient. */
-const clefFor = (ingredient: string | null): ClefClient => ({
-  ask: (request) =>
-    Promise.resolve({
+/**
+ * A fake Clef answering the line quantified and labelling `ingredient` as its
+ * ingredient; where it is offered resolution candidates, it picks `pick`.
+ */
+const clefFor = (ingredient: string | null, pick?: string): ClefClient => ({
+  ask: (request) => {
+    const offered = request.questions['resolve'] as { criteria: object } | undefined
+    return Promise.resolve({
       role: choiceAnswer('ingredient', ['header', 'ingredient', 'note']),
       compound: choiceAnswer('single', ['single', 'compound', 'alternatives']),
       kind: choiceAnswer('quantified', ['quantified', 'unquantified', 'not_ingredient']),
       ...extractAnswers(request.state['line'] as string, { ingredient }),
-    }),
+      ...(offered && pick ? { resolve: choiceAnswer(pick, Object.keys(offered.criteria)) } : {}),
+    })
+  },
 })
 
 async function runOn(
   line: string,
   ingredient: string | null,
-  { sourceDomain = 'bbcgoodfood.com', config = defaultConfig, pins = [] as Pin[] } = {},
+  {
+    sourceDomain = 'bbcgoodfood.com',
+    config = defaultConfig,
+    pins = [],
+    knowledge = kb,
+    pick,
+  }: {
+    sourceDomain?: string
+    config?: EngineConfig
+    pins?: Pin[]
+    knowledge?: KbSnapshot | null
+    pick?: string
+  } = {},
 ) {
-  const deps = testDeps({ kb, config, clef: clefFor(ingredient) })
+  const deps = testDeps({ kb: knowledge, config, clef: clefFor(ingredient, pick) })
   const output = await run(sourceOf([line], { sourceDomain }), pins, deps)
   expect(EngineOutput.parse(output)).toEqual(output)
   const flags = output.flags.filter((f) => ['implausible_amount', 'no_conversion'].includes(f.code))
@@ -294,6 +318,61 @@ describe('canonical measure through the resolved ingredient', () => {
       value: { kind: 'exact', ingredientId: id(14) },
     })
     expect(part.canonical).toEqual({ source: 'derived', value: grams(300) })
+  })
+
+  it.each([
+    ['exact', '2 tbsp mint', 'mint'],
+    ['parent', '2 tbsp garden mint', 'garden mint'],
+  ])('converts through an ingredient Clef resolved as %s', async (kind, line, ingredient) => {
+    const { part, flags } = await runOn(line, ingredient, { pick: 'mint-leaf' })
+    expect(part.resolution).toMatchObject({
+      source: 'model',
+      value: { kind, ingredientId: id(24) },
+    })
+    // 2 UK tablespoons are 30 ml; mint leaf is 0.1 g/ml.
+    expect(part.canonical).toEqual({ source: 'derived', value: grams(3) })
+    expect(flags).toEqual([])
+  })
+})
+
+// Tooling run before a KB artifact is built has no KB: a pinned ingredient is
+// then mass with no conversions or packs.
+describe('canonical measure without a knowledge base', () => {
+  const pinned = (line: string): Pin => ({
+    scope: 'line',
+    lineIndex: 0,
+    partIndex: 0,
+    lineHash: lineHash(line),
+    field: 'ingredient',
+    value: id(13),
+  })
+
+  it('converts a mass of a pinned ingredient to grams', async () => {
+    const line = '300g red onion'
+    const { output, part, flags } = await runOn(line, 'red onion', {
+      knowledge: null,
+      pins: [pinned(line)],
+    })
+    expect(output.kbVersion).toBe('none')
+    expect(part.canonical).toEqual({ source: 'derived', value: grams(300) })
+    expect(flags).toEqual([])
+  })
+
+  it('keeps a count of a pinned ingredient as written and raises an info flag', async () => {
+    const line = '2 red onions'
+    const { part, flags } = await runOn(line, 'red onions', {
+      knowledge: null,
+      pins: [pinned(line)],
+    })
+    expect(part.canonical).toEqual({ source: null, value: null })
+    expect(flags.map((f) => f.code)).toEqual(['no_conversion'])
+  })
+
+  it('gives an unpinned line no canonical measure and no flag', async () => {
+    const { part, flags } = await runOn('300g red onion', 'red onion', { knowledge: null })
+    expect(part.resolution).toEqual({ source: null, value: null })
+    expect(part.canonical).toEqual({ source: null, value: null })
+    expect(flags).toEqual([])
   })
 })
 
