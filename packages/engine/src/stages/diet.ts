@@ -38,14 +38,18 @@ const VEGETARIAN_READS_OTHER_ANIMAL = new Set(['gelatin', 'rennet', 'cheese'])
  * resolves to an ingredient whose facts read "no" for each property the
  * value needs. Unknown blocks the tag: a line whose role, kind or resolution
  * is not decided, an unresolved line or an unknown fact stops every value it
- * touches. A recipe with nothing counted makes no claim.
+ * touches. A recipe with nothing counted makes no claim, and nor does a run
+ * with no knowledge base (null): no dietary fact is known.
  */
-export function deriveDiet(lines: Line[], kb: DietKb): Diet[] {
+export function deriveDiet(lines: Line[], kb: DietKb | null): Diet[] {
+  if (kb === null) return []
   const counted: (string | null)[] = []
   for (const line of lines) {
     if (line.role.value === 'header' || line.role.value === 'note') continue
-    // An ingredient line with no parts has not been read yet.
+    // An ingredient line with no parts has not been read yet; an alternatives
+    // line read as one part has its other alternatives uncounted.
     if (line.parts.length === 0) counted.push(null)
+    if (line.split?.value === 'alternatives' && line.parts.length === 1) counted.push(null)
     for (const part of line.parts) {
       if (part.kind.value === 'not_ingredient') continue
       const resolution = part.kind.value === null ? null : part.resolution.value

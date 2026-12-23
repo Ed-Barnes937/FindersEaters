@@ -125,8 +125,17 @@ const ALL = [
   'nut_free',
 ] as const
 
-/** A line and what the fake Clef says of it: its kind, ingredient words and (if not single) its structure. */
-type Labelled = [line: string, kind: LineKind, ingredient: string | null, compound?: Split]
+/**
+ * A line and what the fake Clef says of it: its kind, ingredient words, (if
+ * not single) its structure and (where offered candidates) its pick.
+ */
+type Labelled = [
+  line: string,
+  kind: LineKind,
+  ingredient: string | null,
+  compound?: Split,
+  pick?: string,
+]
 
 const LINES: Record<string, Labelled> = {
   onion: ['1 onion', 'quantified', 'onion'],
@@ -145,11 +154,11 @@ const LINES: Record<string, Labelled> = {
   almonds: ['50g almonds', 'quantified', 'almonds'],
   mystery: ['50ml mystery sauce', 'quantified', 'mystery sauce'],
   dragonfruit: ['1 dragonfruit', 'quantified', 'dragonfruit'],
-  coriander: ['5g coriander', 'quantified', 'coriander'],
+  coriander: ['5g coriander', 'quantified', 'coriander', undefined, 'none'],
   rennet: ['1 tsp rennet', 'quantified', 'rennet'],
   animalRennet: ['1 tsp animal rennet', 'quantified', 'animal rennet'],
-  butterOrOil: ['50g butter or olive oil', 'quantified', 'butter', 'alternatives'],
-  saltedButter: ['50g salted butter', 'quantified', 'salted butter'],
+  butterOrOil: ['50g butter or olive oil', 'quantified', 'butter', 'alternatives', 'olive-oil'],
+  saltedButter: ['50g salted butter', 'quantified', 'salted butter', undefined, 'butter'],
 }
 
 /** A fake Clef labelling each line as `LINES` says. */
@@ -158,11 +167,14 @@ const clef: ClefClient = {
     const line = request.state['line'] as string
     const labelled = Object.values(LINES).find(([text]) => text === line)
     if (!labelled) return Promise.reject(new Error(`no labels for "${line}"`))
+    const offered = request.questions['resolve'] as { criteria: object } | undefined
+    const pick = labelled[4]
     return Promise.resolve({
       role: choiceAnswer('ingredient', ['header', 'ingredient', 'note']),
       compound: choiceAnswer(labelled[3] ?? 'single', ['single', 'compound', 'alternatives']),
       kind: choiceAnswer(labelled[1], ['quantified', 'unquantified', 'not_ingredient']),
       ...extractAnswers(line, { ingredient: labelled[2] }),
+      ...(offered && pick ? { resolve: choiceAnswer(pick, Object.keys(offered.criteria)) } : {}),
     })
   },
 }
@@ -242,8 +254,9 @@ describe('derived diet', () => {
     expect(await dietOf(['onion', 'animalRennet'])).toEqual(noVegetarian)
   })
 
-  it('applies no value with an alternatives line: "butter or olive oil" is one span the rule cannot resolve', async () => {
-    // Extract reads the whole choice as the ingredient span; until Clef picks over candidates (#132) it is unknown.
+  it('applies no value with an alternatives line read as one part: "butter or olive oil"', async () => {
+    // Stage 3 does not split lines into parts yet: Clef's one pick (olive oil
+    // here) leaves butter uncounted, so the line blocks every value.
     expect(await dietOf(['onion', 'butterOrOil'])).toEqual(derived([]))
   })
 
@@ -271,38 +284,19 @@ describe('derived diet', () => {
     ])
   })
 
-  it('counts a parent resolution with the parent\'s facts: "salted butter" as butter', async () => {
-    // Only the Clef rung (#132) resolves to a parent: set the pick it would make.
-    const { lines } = await run(
+  it('counts a line Clef resolved to a parent with the parent\'s facts: "salted butter" as butter', async () => {
+    const output = await run(
       sourceOf([LINES.onion![0], LINES.saltedButter![0]]),
       [],
       testDeps({ kb, clef }),
     )
-    const [onion, saltedButter] = lines
-    const part = saltedButter!.parts[0]!
-    const picked: Line = {
-      ...saltedButter!,
-      parts: [
-        {
-          ...part,
-          resolution: {
-            source: 'model',
-            value: { kind: 'parent', ingredientId: BUTTER },
-            answer: { kind: 'parent', ingredientId: BUTTER },
-            confidence: 0.95,
-            alternatives: [],
-          },
-        },
-      ],
-    }
-    expect(Line.parse(picked)).toEqual(picked)
-    expect(deriveDiet([onion!, picked], kb)).toEqual([
-      'vegetarian',
-      'pescatarian',
-      'gluten_free',
-      'egg_free',
-      'nut_free',
-    ])
+    expect(output.lines[1]!.parts[0]!.resolution).toMatchObject({
+      source: 'model',
+      value: { kind: 'parent', ingredientId: BUTTER },
+    })
+    expect(output.recipe.tags.diet).toEqual(
+      derived(['vegetarian', 'pescatarian', 'gluten_free', 'egg_free', 'nut_free']),
+    )
   })
 
   it('applies gluten free and nut free from their own facts', async () => {
@@ -336,7 +330,7 @@ describe('derived diet', () => {
   it.each([
     ['an ingredient with no dietary facts', 'mystery'],
     ['an unresolved line', 'dragonfruit'],
-    ['a line the rule cannot resolve and Clef has not (#132)', 'coriander'],
+    ['a line Clef finds no ingredient for', 'coriander'],
   ] as const)('applies no value at all with %s: unknown blocks the tag', async (_, line) => {
     expect(await dietOf(['onion', line])).toEqual(derived([]))
   })
@@ -362,5 +356,25 @@ describe('derived diet', () => {
       value: OLIVE_OIL,
     }
     expect(await dietOf(['onion', 'dragonfruit'], [pin])).toEqual(derived(ALL))
+  })
+
+  it('claims no value without a knowledge base, even for pinned ingredients', async () => {
+    // Tooling run before a KB artifact is built: no dietary fact is known.
+    const texts = [LINES.onion![0], LINES.oil![0]]
+    const pins: Pin[] = [ONION, OLIVE_OIL].map((value, lineIndex) => ({
+      scope: 'line',
+      lineIndex,
+      partIndex: 0,
+      lineHash: lineHash(texts[lineIndex]!),
+      field: 'ingredient',
+      value,
+    }))
+    const output = await run(sourceOf(texts), pins, testDeps({ kb: null, clef }))
+    expect(output.runStatus).toBe('complete')
+    expect(output.lines.map((l) => l.parts[0]!.resolution.value)).toEqual([
+      { kind: 'exact', ingredientId: ONION },
+      { kind: 'exact', ingredientId: OLIVE_OIL },
+    ])
+    expect(output.recipe.tags.diet).toEqual(derived([]))
   })
 })
