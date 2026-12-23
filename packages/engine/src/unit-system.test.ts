@@ -7,7 +7,7 @@ import {
   type ClefRequest,
   type EngineConfig,
 } from './index.ts'
-import { extractAnswers, sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, testDeps, testKb } from './testing.ts'
 
 // Stage 6, the recipe's unit system (docs/spec/engine-pipeline.md section 3,
 // docs/spec/v0.1.md section 17.4): the source-domain table, else Clef for an
@@ -203,6 +203,22 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
   })
 
   // D16: a metric cup is a 250 ml cup with a 15 ml tablespoon, unless the source is Australian.
+  // Both ingredients are volume, so the canonical millilitres are the unit system's cup and tablespoon.
+  const milkAndHoney = testKb([
+    {
+      id: '00000000-0000-4000-8000-000000000001',
+      slug: 'milk',
+      names: ['milk'],
+      measures: { dimension: 'volume' },
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000002',
+      slug: 'honey',
+      names: ['honey'],
+      measures: { dimension: 'volume' },
+    },
+  ])
+
   it('reads a metric cup from a New Zealand site as a 250 ml cup and a 15 ml tablespoon', async () => {
     const clef = clefAnswering({
       us_customary: 0,
@@ -213,7 +229,7 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
     const output = await run(
       sourceOf(['1 cup milk', '1 tbsp honey'], { sourceDomain: 'nzherald.co.nz' }),
       [],
-      testDeps({ clef: clef.client }),
+      testDeps({ kb: milkAndHoney, clef: clef.client }),
     )
 
     expect(output.recipe.unitSystem).toMatchObject({ source: 'model', value: 'uk' })
@@ -231,7 +247,7 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
     const output = await run(
       sourceOf(['1 cup milk', '1 tbsp honey'], { sourceDomain: 'taste.com.au' }),
       [],
-      testDeps({ clef: clef.client }),
+      testDeps({ kb: milkAndHoney, clef: clef.client }),
     )
 
     expect(output.recipe.unitSystem).toEqual({ source: 'rule', value: 'au' })
