@@ -11,6 +11,9 @@ export const unavailableClef: ClefClient = {
   ask: () => Promise.reject(new Error('Clef unavailable')),
 }
 
+/** No KB artifact: an empty name index, so no ingredient span is in it. */
+export const noKb: KbSnapshot = { kbVersion: 'none', lookupName: () => [] }
+
 export function testDeps(overrides: Partial<EngineDeps> = {}): EngineDeps {
   return { kb: testKb([]), clef: unavailableClef, config: defaultConfig, ...overrides }
 }
@@ -38,8 +41,20 @@ export function testKb(
     format: 1,
     kbVersion,
     sources: {
-      off: { repo: 'test/off', commit: 'a'.repeat(40), path: 'off.txt', url: 'https://example.invalid/off', sha256: 'b'.repeat(64) },
-      intake24: { repo: 'test/intake24', commit: 'c'.repeat(40), path: 'foods.xml', url: 'https://example.invalid/intake24', sha256: 'd'.repeat(64) },
+      off: {
+        repo: 'test/off',
+        commit: 'a'.repeat(40),
+        path: 'off.txt',
+        url: 'https://example.invalid/off',
+        sha256: 'b'.repeat(64),
+      },
+      intake24: {
+        repo: 'test/intake24',
+        commit: 'c'.repeat(40),
+        path: 'foods.xml',
+        url: 'https://example.invalid/intake24',
+        sha256: 'd'.repeat(64),
+      },
       usda: { release: 'test', url: 'https://example.invalid/usda', sha256: 'e'.repeat(64) },
     },
     ingredients: ingredients.map(({ id, slug, names }) => ({
@@ -59,7 +74,13 @@ export function testKb(
       names.map((n) => {
         const rank = typeof n === 'string' ? 0 : n.rank
         const name = nameOf(n)
-        return { ingredient: id, name, normalised: nameForms(name)[0]!, rank, ...NAME_SOURCES[rank] }
+        return {
+          ingredient: id,
+          name,
+          normalised: nameForms(name)[0]!,
+          rank,
+          ...NAME_SOURCES[rank],
+        }
       }),
     ),
     edges: [],

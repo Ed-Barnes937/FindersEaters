@@ -178,7 +178,11 @@ describe('a pinned ingredient', () => {
 
   it('wins over the name index', async () => {
     const clef = labelledClef({ [line]: { kind: 'quantified', ingredient: 'basmati rice' } })
-    const output = await run(sourceOf([line]), [pin(RED_ONION)], testDeps({ kb, clef: clef.client }))
+    const output = await run(
+      sourceOf([line]),
+      [pin(RED_ONION)],
+      testDeps({ kb, clef: clef.client }),
+    )
 
     expect(output.lines[0]!.parts[0]!.resolution).toMatchObject({
       source: 'correction',

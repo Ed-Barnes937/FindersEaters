@@ -85,7 +85,7 @@ export function indexPins(input: SourceDocument, pins: Pin[]): PinIndex {
     const pinned = lines[pin.lineIndex]!
     if (field === 'role') pinned.role = value.data as Role
     else if (field === 'split') pinned.split = value.data as Split
-    else if (field === 'ingredient') pinned.ingredient = value.data as string
+    else if (field === 'ingredient') pinned.ingredient = value.data
     else pinned.kind.set(partIndex, value.data as LineKind)
   }
   return { lines, orphaned }
