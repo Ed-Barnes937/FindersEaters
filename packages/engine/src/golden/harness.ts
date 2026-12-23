@@ -5,9 +5,14 @@ import {
   type ResolutionKind,
 } from '../output.ts'
 import { run, type EngineDeps, type KbSnapshot } from '../run.ts'
-import { UnusableAnswer, unknownDecision } from '../ladder.ts'
-import { readTagAnswers, recipeLevelRequest } from '../stages/recipe-request.ts'
-import { decideChoiceTags, type ChoiceDimension } from '../stages/tags.ts'
+import { UnusableAnswer, noulDecision, unknownDecision } from '../ladder.ts'
+import { noulId, readTagAnswers, recipeLevelRequest } from '../stages/recipe-request.ts'
+import {
+  NOUL_DIMENSIONS,
+  decideChoiceTags,
+  type ChoiceDimension,
+  type NoulDimension,
+} from '../stages/tags.ts'
 import type { SourceDocument } from '../source.ts'
 import { systemOfDomain } from '../stages/unit-system.ts'
 import { normalise, originalSpan } from '../stages/normalise.ts'
@@ -94,7 +99,9 @@ const FIELDS = [
   'tag.method',
   'tag.effort',
 ] as const
-type Field = (typeof FIELDS)[number]
+/** One value of a multi-valued tag dimension, scored on its own Noul: `tag.<dimension>.<value>`. */
+type TagValueField = `tag.${NoulDimension}.${string}`
+type Field = (typeof FIELDS)[number] | TagValueField
 /** Fields with no golden label to grade against. */
 const COVERAGE_ONLY: readonly Field[] = ['canonicalise.measure']
 
@@ -120,10 +127,32 @@ const TAG_FIELDS: Record<ChoiceDimension, Field> = {
   effort: 'tag.effort',
 }
 
-/** The gate a field's model answers are counted at: its question's, or its tag dimension's. */
-function gateOf(field: Field, config: EngineConfig): number | null {
+interface TagValue {
+  dim: NoulDimension
+  slug: string
+  field: TagValueField
+}
+
+/** The per-value tag fields, one for each value the taxonomy gives a multi-valued dimension. */
+function tagValuesOf(config: EngineConfig): TagValue[] {
+  return NOUL_DIMENSIONS.flatMap((dim) =>
+    Object.keys(config.taxonomy.dimensions[dim]?.values ?? {}).map((slug) => ({
+      dim,
+      slug,
+      field: `tag.${dim}.${slug}` as const,
+    })),
+  )
+}
+
+/**
+ * The gate a field's model answers are counted at: its question's, its tag
+ * dimension's, or its tag value's.
+ */
+function gateOf(field: Field, config: EngineConfig, values: readonly TagValue[]): number | null {
   const question = FIELD_QUESTION[field]
   if (question) return config.questions[question].gate
+  const value = values.find((v) => v.field === field)
+  if (value) return config.tagValueGates[value.dim]?.[value.slug] ?? null
   const dim = (Object.keys(TAG_FIELDS) as ChoiceDimension[]).find((d) => TAG_FIELDS[d] === field)
   return dim ? (config.tagModes[dim]?.gate ?? null) : null
 }
@@ -147,8 +176,9 @@ export async function runGolden(
   deps: EngineDeps,
 ): Promise<GoldenReport> {
   const lines = linesOf(golden, set)
+  const tagValues = tagValuesOf(deps.config)
   const scores = new Map<Field, FieldScore>(
-    FIELDS.map((field) => [
+    [...FIELDS, ...tagValues.map((v) => v.field)].map((field) => [
       field,
       {
         field,
@@ -174,7 +204,7 @@ export async function runGolden(
     }
     score.bySource[got.source] = (score.bySource[got.source] ?? 0) + 1
     if (!score.graded) return
-    const gate = gateOf(field, deps.config)
+    const gate = gateOf(field, deps.config, tagValues)
     if (
       got.source === 'model' &&
       gate !== null &&
@@ -274,9 +304,10 @@ export async function runGolden(
   // are not asked again, since the golden lines cover them. A tag is graded on
   // Clef's answer, applied or only suggested, as the spike graded it.
   const recipes = recipesOf(golden, set)
-  const tagged = await Promise.all(recipes.map((recipe) => recipeTags(recipe, deps)))
+  const answered = await Promise.all(recipes.map((recipe) => recipeAnswers(recipe, deps)))
   recipes.forEach((recipe, i) => {
-    const tags = tagged[i]
+    const raw = answered[i] ?? null
+    const tags = raw && choiceTags(raw, deps.config)
     runs[tags ? 'complete' : 'partial'] += 1
     for (const [dim, field] of Object.entries(TAG_FIELDS) as [ChoiceDimension, Field][]) {
       const decided = tags?.[dim] ?? unknownDecision
@@ -287,6 +318,21 @@ export async function runGolden(
       }
       const got = { source: decided.source, value: decided.answer, confidence: decided.confidence }
       record(recipe, field, got, expected, [expected].flat().includes(decided.answer))
+    }
+    // Each value of a multi-valued dimension is graded on Clef's raw Noul answer,
+    // before its gate or the protein check; an optional value is right either way.
+    for (const { dim, slug, field } of tagValues) {
+      const labelled = recipe.expected_v01[dim]
+      if (!Array.isArray(labelled)) continue // no label to grade against
+      const expected = labelled.includes(slug)
+      const decided = raw && noulOf(raw, dim, slug, deps.config)
+      if (!decided) {
+        record(recipe, field, unknownDecision, expected, false)
+        continue
+      }
+      const optional = recipe.expected_v01.optional?.[dim]?.includes(slug) ?? false
+      const got = { source: decided.source, value: decided.answer, confidence: decided.confidence }
+      record(recipe, field, got, expected, optional || decided.answer === expected)
     }
   })
 
@@ -338,11 +384,11 @@ const GOLDEN_SYSTEMS: Record<string, string> = {
   metric_cup: 'uk',
 }
 
-/**
- * A golden recipe's Choice tags from its one recipe-level request, or null
- * when Clef is unavailable or its answer unusable (the run would be partial).
- */
-async function recipeTags(recipe: GoldenRecipe, deps: EngineDeps) {
+/** Clef's raw answers to a golden recipe's one recipe-level request, or null when Clef is unavailable. */
+async function recipeAnswers(
+  recipe: GoldenRecipe,
+  deps: EngineDeps,
+): Promise<Record<string, unknown> | null> {
   const input: SourceDocument = {
     title: recipe.title,
     ingredientLines: recipe.ingredients.map((text) => ({ text })),
@@ -353,14 +399,31 @@ async function recipeTags(recipe: GoldenRecipe, deps: EngineDeps) {
   }
   const request = recipeLevelRequest(input, null, deps.config)
   if (!request) return null
-  let raw: Record<string, unknown>
   try {
-    raw = await deps.clef.ask(request)
+    return await deps.clef.ask(request)
   } catch {
     return null // Clef unavailable
   }
+}
+
+/** The Choice tags from Clef's answers, or null when they are unusable (the run would be partial). */
+function choiceTags(raw: Record<string, unknown>, config: EngineConfig) {
+  return usable(() => decideChoiceTags(readTagAnswers(raw, config), new Map(), config).tags)
+}
+
+/** Clef's answer to one value's Noul, or null when it is missing or malformed. */
+function noulOf(
+  raw: Record<string, unknown>,
+  dim: NoulDimension,
+  slug: string,
+  config: EngineConfig,
+) {
+  return usable(() => noulDecision(raw[noulId(dim, slug)], config.confidenceFormula))
+}
+
+function usable<T>(read: () => T): T | null {
   try {
-    return decideChoiceTags(readTagAnswers(raw, deps.config), new Map(), deps.config).tags
+    return read()
   } catch (error) {
     // An answer the engine cannot use; anything else is a bug.
     if (error instanceof UnusableAnswer) return null

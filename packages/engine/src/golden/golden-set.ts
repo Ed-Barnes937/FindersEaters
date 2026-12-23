@@ -42,7 +42,8 @@ export type GoldenLine = z.infer<typeof GoldenLine>
  * A golden recipe, as the spike's `build_recipe_request_v01` reads it: title,
  * ingredient lines and a method summary, with the V0.1 tags expected
  * (`expected_v01`). A single-valued dimension expects one value; `near` lists
- * near misses, which are scored wrong.
+ * near misses, which are scored wrong. A multi-valued dimension expects a list
+ * of values; `optional` lists values either answer is right for.
  */
 export const GoldenRecipe = z.looseObject({
   id: z.string(),
@@ -51,6 +52,7 @@ export const GoldenRecipe = z.looseObject({
   method_summary: z.string(),
   expected_v01: z.looseObject({
     near: z.record(z.string(), z.array(z.string())).optional(),
+    optional: z.record(z.string(), z.array(z.string())).optional(),
   }),
   set: z.enum(['dev', 'heldout']).optional(),
 })

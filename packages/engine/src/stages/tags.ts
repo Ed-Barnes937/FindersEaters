@@ -19,7 +19,7 @@ const CHOICE_DIMENSIONS: readonly ChoiceDimension[] = ['cuisine', 'method', 'eff
 
 /** The multi-valued tag dimensions the output carries, one Clef Noul per value. */
 export type NoulDimension = 'meal' | 'protein' | 'carb' | 'equipment'
-const NOUL_DIMENSIONS: readonly NoulDimension[] = ['meal', 'protein', 'carb', 'equipment']
+export const NOUL_DIMENSIONS: readonly NoulDimension[] = ['meal', 'protein', 'carb', 'equipment']
 
 /** Clef's answer that no value of the dimension fits. */
 const NONE = 'none'
