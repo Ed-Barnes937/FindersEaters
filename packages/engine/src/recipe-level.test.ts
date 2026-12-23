@@ -73,6 +73,11 @@ describe('total time', () => {
     [{ totalTime: 'PT1H30M' }, 90],
     [{ totalTime: 'P1DT2H' }, 1560],
     [{ totalTime: 'PT90S' }, 1.5],
+    // ISO 8601 allows a comma as the decimal sign, and weeks.
+    [{ totalTime: 'PT1,5H' }, 90],
+    [{ totalTime: 'PT0.5H' }, 30],
+    [{ totalTime: 'P1W' }, 10080],
+    [{ totalTime: 'P1WT2H' }, 10200],
     [{ totalTime: 'PT1H', prepTime: 'PT10M', cookTime: 'PT20M' }, 60],
     [{ prepTime: 'PT15M', cookTime: 'PT1H' }, 75],
     [{ totalTime: 'soon', prepTime: 'PT15M', cookTime: 'PT0M' }, 15],
@@ -82,14 +87,21 @@ describe('total time', () => {
     expect(recipe.totalTime).toEqual({ source: 'rule', value: minutes })
   })
 
-  it.each([{}, { prepTime: 'PT15M' }, { cookTime: 'PT1H' }, { totalTime: 'about an hour' }])(
-    'is unknown for %j, with no flag',
-    async (times) => {
-      const { recipe, flags } = await recipeOf({ times })
-      expect(recipe.totalTime).toEqual({ source: null, value: null })
-      expect(flags).toEqual([])
-    },
-  )
+  it.each([
+    {},
+    { prepTime: 'PT15M' },
+    { cookTime: 'PT1H' },
+    { totalTime: 'about an hour' },
+    // Years and months have no fixed length in minutes; a bare "P" or "PT" names no time.
+    { totalTime: 'P1M' },
+    { totalTime: 'P1Y' },
+    { totalTime: 'PT' },
+    { totalTime: 'PT1,H' },
+  ])('is unknown for %j, with no flag', async (times) => {
+    const { recipe, flags } = await recipeOf({ times })
+    expect(recipe.totalTime).toEqual({ source: null, value: null })
+    expect(flags).toEqual([])
+  })
 
   it('is never read from the method text', async () => {
     const { recipe } = await recipeOf({
@@ -150,22 +162,19 @@ describe('servings', () => {
     '4 portions',
     '.',
     'Serves.',
-  ])(
-    'is unknown for %j, and flagged for review',
-    async (text) => {
-      const { recipe, flags } = await recipeOf({ yield: text })
-      expect(recipe.servings).toEqual({ source: null, value: null })
-      expect(flags).toEqual([
-        {
-          target: { scope: 'recipe', field: 'servings' },
-          code: 'servings_unknown',
-          severity: 'check',
-          answer: null,
-          alternatives: [],
-        },
-      ])
-    },
-  )
+  ])('is unknown for %j, and flagged for review', async (text) => {
+    const { recipe, flags } = await recipeOf({ yield: text })
+    expect(recipe.servings).toEqual({ source: null, value: null })
+    expect(flags).toEqual([
+      {
+        target: { scope: 'recipe', field: 'servings' },
+        code: 'servings_unknown',
+        severity: 'check',
+        answer: null,
+        alternatives: [],
+      },
+    ])
+  })
 
   it('is flagged unknown on a partial run too: the rule does not need Clef', async () => {
     const output = await run(sourceOf(['2 onions'], { yield: null }), [], testDeps())

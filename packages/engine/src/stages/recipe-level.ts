@@ -66,15 +66,28 @@ export function totalMinutesByRule(times: SourceDocument['times']): number | nul
   return prep + cook > 0 ? prep + cook : null
 }
 
-/** An ISO 8601 duration with days, hours, minutes and seconds ("PT1H30M"), in minutes; null if it is not one. */
-const DURATION =
-  /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+/** An ISO 8601 number: a point or a comma as the decimal sign. */
+const N = String.raw`(\d+(?:[.,]\d+)?)`
+/**
+ * An ISO 8601 duration with weeks, days, hours, minutes and seconds
+ * ("PT1H30M", "PT1,5H", "P1W"). Years and months have no fixed length, so a
+ * duration with them is not read.
+ */
+const DURATION = new RegExp(
+  String.raw`^P(?:${N}W)?(?:${N}D)?(?:T(?:${N}H)?(?:${N}M)?(?:${N}S)?)?$`,
+  'i',
+)
+/** Seconds in each of the duration's units, in its order. */
+const UNIT_SECONDS = [604800, 86400, 3600, 60, 1]
 
+/** The duration in minutes; null if it is not one. */
 function minutesOf(duration: string | undefined): number | null {
   const match = duration === undefined ? null : DURATION.exec(duration.trim())
   if (!match || !match.slice(1).some((part) => part !== undefined)) return null
-  const [days, hours, minutes, seconds] = match.slice(1).map((part) => Number(part ?? 0))
-  return days! * 1440 + hours! * 60 + minutes! + seconds! / 60
+  const seconds = match
+    .slice(1)
+    .reduce((sum, part, i) => sum + Number((part ?? '0').replace(',', '.')) * UNIT_SECONDS[i]!, 0)
+  return seconds / 60
 }
 
 /** A hyphen, an en dash or an em dash, by code point so the source holds no long dashes. */
