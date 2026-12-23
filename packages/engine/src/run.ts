@@ -499,10 +499,11 @@ function draftLine(
     splitPoints(normalised.text, rules.segment).length === 0 ? 'single' : null,
   )
   const kind = settle(pins.kind.get(0), () => kindByRule(normalised.text, rules.classify))
-  const ingredient = settle<Resolution>(
-    pins.ingredient === undefined ? undefined : { kind: 'exact', ingredientId: pins.ingredient },
-    () => null,
-  )
+  // Stage 5 has no rule that needs only the line; its rule reads the decided span (decideLine).
+  const ingredient: Settled<Resolution> | null =
+    pins.ingredient === undefined
+      ? null
+      : { source: 'correction', value: { kind: 'exact', ingredientId: pins.ingredient } }
   const measure = measureByRule(line.text, normalised, rules.extract)
   const words = measure && wordsByRule(line.text, normalised, measure, rules.extract)
 
