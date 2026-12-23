@@ -97,7 +97,7 @@ describe('golden report CLI', () => {
     expect(h.out.join('')).toContain('KB: kb-2026-12-23.')
   })
 
-  it('says so when there is no KB artifact, and then no span is in the name index', async () => {
+  it('says so when there is no KB artifact, and then runs with no KB', async () => {
     const h = harness()
     let used: Parameters<typeof runGolden>[2]['kb'] | undefined
     const run = (golden: GoldenSet, set: GoldenSetName, deps: Parameters<typeof runGolden>[2]) => {
@@ -105,7 +105,7 @@ describe('golden report CLI', () => {
       return h.overrides.run(golden, set)
     }
     expect(await goldenReport([], h.io, { ...h.overrides, run })).toBe(0)
-    expect(used?.lookupName('salt')).toEqual([])
+    expect(used).toBeNull()
     expect(h.out.join('')).toContain(
       'KB: none (no artifact; build one with `pnpm --filter @finders-eaters/kb kb build`).',
     )

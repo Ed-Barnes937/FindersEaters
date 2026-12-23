@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 import { snapshotFromBytes } from '@finders-eaters/kb/snapshot'
 import { defaultConfig } from '../config.ts'
 import type { KbSnapshot } from '../run.ts'
-import { noKb, unavailableClef } from '../testing.ts'
+import { unavailableClef } from '../testing.ts'
 import { loadGolden, type GoldenSet, type GoldenSetName } from './golden-set.ts'
 import { formatReport, runGolden, type GoldenReport } from './harness.ts'
 
@@ -87,7 +87,7 @@ export async function goldenReport(
 
   const golden = (overrides.load ?? loadGolden)(values.golden)
   const kb = (overrides.loadKb ?? loadKb)(values.kb ?? defaultKbPath)
-  const deps = { kb: kb ?? noKb, clef: unavailableClef, config: defaultConfig }
+  const deps = { kb, clef: unavailableClef, config: defaultConfig }
   if (heldout) io.stderr(HELDOUT_WARNING)
   const reports: GoldenReport[] = []
   for (const set of sets) reports.push(await (overrides.run ?? runGolden)(golden, set, deps))

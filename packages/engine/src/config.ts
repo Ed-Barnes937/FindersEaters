@@ -59,6 +59,12 @@ export interface EngineConfig {
        */
       ingredientSpan: ChoiceTemplate
       /**
+       * Stage 5's pick among the resolution candidates. Code puts each
+       * candidate first as an option (its slug, described by its name), then
+       * these criteria (the `none` option).
+       */
+      resolve: ChoiceTemplate
+      /**
        * Stage 6's unit system question, asked for an unknown domain whose
        * recipe uses a unit the systems disagree on. State: `line` (the first
        * such line) and `source_site`.
@@ -218,6 +224,11 @@ export const defaultConfig: EngineConfig = {
         instructions:
           "Which span of `line` is the shopping name of the ingredient, without amount, unit, pack size, preparation or notes? Keep words that pick out the product, as in 'smoked paprika', 'frozen spinach' or 'caster sugar'.",
         criteria: { none: 'The line names no ingredient.' },
+      },
+      // The resolve question and NONE in run_spike.py, unchanged.
+      resolve: {
+        instructions: 'Which knowledge-base entry is the ingredient named in `line`?',
+        criteria: { none: 'None of these entries is the ingredient in the line.' },
       },
       unitSystem: {
         instructions:

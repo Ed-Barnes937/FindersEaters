@@ -11,9 +11,6 @@ export const unavailableClef: ClefClient = {
   ask: () => Promise.reject(new Error('Clef unavailable')),
 }
 
-/** No KB artifact: an empty name index, so no ingredient span is in it. */
-export const noKb: KbSnapshot = { kbVersion: 'none', lookupName: () => [] }
-
 export function testDeps(overrides: Partial<EngineDeps> = {}): EngineDeps {
   return { kb: testKb([]), clef: unavailableClef, config: defaultConfig, ...overrides }
 }
@@ -31,12 +28,17 @@ const NAME_SOURCES = [
 
 /**
  * A real KB snapshot over a hand-made artifact holding only the given
- * ingredients and their names: no hierarchy, measures or properties.
+ * ingredients, their names and their "is a" parents: no measures or properties.
  */
 export function testKb(
-  ingredients: { id: string; slug: string; names: TestName[] }[],
+  ingredients: { id: string; slug: string; names: TestName[]; parents?: string[] }[],
   kbVersion = 'kb-test',
 ): KbSnapshot {
+  const parentsOf = new Map(ingredients.map((i) => [i.id, i.parents ?? []]))
+  const ancestorsOf = (id: string, seen = new Set<string>()): string[] =>
+    (parentsOf.get(id) ?? []).flatMap((p) =>
+      seen.has(p) ? [] : (seen.add(p), [p, ...ancestorsOf(p, seen)]),
+    )
   const artifact: Parameters<typeof snapshotFromArtifact>[0] = {
     format: 1,
     kbVersion,
@@ -83,8 +85,17 @@ export function testKb(
         }
       }),
     ),
-    edges: [],
-    ancestors: [],
+    edges: ingredients.flatMap(({ id, parents = [] }) =>
+      parents.map((parent) => ({
+        child: id,
+        parent,
+        kind: 'is_a' as const,
+        source: 'own' as const,
+      })),
+    ),
+    ancestors: ingredients.flatMap(({ id }) =>
+      ancestorsOf(id).map((ancestor) => ({ node: id, ancestor })),
+    ),
     properties: [],
     itemWeights: [],
     densities: [],
