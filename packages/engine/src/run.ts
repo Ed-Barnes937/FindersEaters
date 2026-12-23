@@ -65,6 +65,7 @@ import {
   type ResolveKb,
 } from './stages/resolve.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
+import { decideChoiceTags } from './stages/tags.ts'
 
 /**
  * The engine's read-only port onto the food knowledge base snapshot
@@ -148,7 +149,7 @@ export async function run(
   deps: EngineDeps,
 ): Promise<EngineOutput> {
   const { config } = deps
-  const pinned = indexPins(input, pins)
+  const pinned = indexPins(input, pins, config.taxonomy)
   const drafts = input.ingredientLines.map((line, index) =>
     draftLine(line, index, pinned.lines[index]!, config, deps.kb),
   )
@@ -180,6 +181,9 @@ export async function run(
   if (answers) flags.push(...pinned.orphaned)
   const level = recipeLevel(input, pinned.recipe)
   flags.push(...level.flags)
+  // Clef unavailable leaves every unpinned tag unknown (and raises no suggestion).
+  const choiceTags = decideChoiceTags(answers?.tags, pinned.recipe.tags, config)
+  flags.push(...choiceTags.flags)
   return {
     engineVersion: engineVersion(config),
     kbVersion: deps.kb?.kbVersion ?? 'none',
@@ -190,10 +194,11 @@ export async function run(
       servings: level.servings,
       totalTime: level.totalTime,
       unitSystem,
-      // Seam for the Choice tags (cuisine, method, effort): decide them from
-      // `answers?.tags` (unknown when the run is partial). The Noul dimensions
-      // come with #44.
-      tags: { diet: { source: 'derived', value: deriveDiet(lines, deps.kb) } },
+      // The Noul dimensions (meal, protein, carb, equipment) come with #44.
+      tags: {
+        diet: { source: 'derived', value: deriveDiet(lines, deps.kb) },
+        ...choiceTags.tags,
+      },
     },
     flags,
   }

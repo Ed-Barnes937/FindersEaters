@@ -288,8 +288,28 @@ export type Diet = z.infer<typeof Diet>
  */
 export const DietDecision = decision(z.array(Diet))
 
-/** The recipe's tags by dimension. The Clef-tagged dimensions join with #135 and #44. */
-export const Tags = z.object({ diet: DietDecision })
+/**
+ * A tag value's slug in its dimension (docs/spec/tag-taxonomy.md). The
+ * taxonomy itself is engine configuration, versioned with the engine.
+ */
+export const TagSlug = z.string().min(1)
+
+/**
+ * Stage 8. A single-valued dimension (`cuisine`, `method`, `effort`), one Clef
+ * Choice with `none`. A decided null is no value: Clef answered `none`, the
+ * answer is below its gate and only offered as a `tag_suggestion`, or a
+ * correction removed the value. A Clef decision keeps its answer (a slug or
+ * `none`), confidence and top three alternatives either way.
+ */
+export const TagChoiceDecision = decision(TagSlug.nullable())
+
+/** The recipe's tags by dimension. The Noul dimensions (meal, protein, carb, equipment) join with #44. */
+export const Tags = z.object({
+  diet: DietDecision,
+  cuisine: TagChoiceDecision,
+  method: TagChoiceDecision,
+  effort: TagChoiceDecision,
+})
 export type Tags = z.infer<typeof Tags>
 
 export const RecipeFacts = z.object({

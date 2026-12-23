@@ -109,7 +109,11 @@ describe('the recipe-level Clef request', () => {
     const output = await run(spikeRecipe, [], testDeps({ kb: null }))
 
     expect(output.runStatus).toBe('partial')
-    expect(Object.keys(output.recipe.tags)).toEqual(['diet'])
+    expect(output.recipe.tags).toMatchObject({
+      cuisine: { source: null },
+      method: { source: null },
+      effort: { source: null },
+    })
   })
 
   it('makes the run partial when a tag answer is unusable', async () => {

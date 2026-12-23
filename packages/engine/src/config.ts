@@ -87,6 +87,14 @@ export interface EngineConfig {
     unitSystem: QuestionMode
   }
   /**
+   * Stage 8's single-valued tag dimensions' modes, by dimension slug (tags go
+   * per dimension, docs/spec/engine-pipeline.md section 4). `auto` applies an
+   * answer at or above the gate and offers it as a `tag_suggestion` below;
+   * `review-first` only ever offers it (tags stay unknown until confirmed).
+   * A dimension missing here is treated as `review-first`.
+   */
+  tagModes: Record<string, QuestionMode>
+  /**
    * Stage 9's implausible-amount limits for one line's canonical amount
    * (docs/spec/v0.1.md section 17.7): first guesses, kept here so a change is
    * an engine version bump with a re-parse diff.
@@ -253,6 +261,13 @@ export const defaultConfig: EngineConfig = {
     extract: { mode: 'auto', gate: 0.6 },
     resolveIngredient: { mode: 'auto', gate: 0.8 },
     unitSystem: { mode: 'auto', gate: 0.8 },
+  },
+  // Cuisine and method passed (acc@0.8 1.00); effort did not (0.59, one
+  // answer cleared 0.8), so it is a suggestion only.
+  tagModes: {
+    cuisine: { mode: 'auto', gate: 0.8 },
+    method: { mode: 'auto', gate: 0.8 },
+    effort: { mode: 'review-first', gate: 0.8 },
   },
   plausibility: { maxGrams: 5000, maxMillilitres: 5000, flagZero: true },
   rules: {

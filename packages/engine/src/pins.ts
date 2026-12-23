@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { IngredientId, LineKind, Role, Split, type Flag } from './output.ts'
 import type { SourceDocument } from './source.ts'
+import type { Taxonomy } from './taxonomy.ts'
 
 /**
  * A pin: a correction as the engine reads it (docs/spec/engine-pipeline.md
@@ -47,8 +48,8 @@ export interface LinePins {
 /**
  * The recipe fields read from pins so far, by their correction field names
  * (docs/spec/data-model.md section 4.4). Servings is a count in the recipe's
- * yield kind, total time a number of minutes. The unit system and tags take
- * pins with the tickets that decide them.
+ * yield kind, total time a number of minutes. The unit system takes pins with
+ * the ticket that decides it. Tags are read by `tagPin`.
  */
 const RECIPE_FIELDS = {
   title: z.string().min(1),
@@ -60,6 +61,35 @@ export interface RecipePins {
   title?: string
   servings?: number
   totalTime?: number
+  /**
+   * A single-valued tag dimension's pinned value, by dimension slug: the last
+   * value added, else null when a value was only removed.
+   */
+  tags: Map<string, string | null>
+}
+
+/** A tag correction's value (docs/spec/data-model.md section 4.4). */
+const TagChange = z.enum(['add', 'remove'])
+type TagChange = z.infer<typeof TagChange>
+
+/**
+ * A `tag:<dimension>:<value>` pin on a single-valued dimension of the
+ * taxonomy: its dimension, value and change, or null when the value is not
+ * the dimension's or the change is neither `add` nor `remove`. `undefined`
+ * when the field is not such a pin (the Noul dimensions take pins with #44).
+ */
+function tagPin(
+  field: string,
+  value: unknown,
+  taxonomy: Taxonomy,
+): { dim: string; slug: string; change: TagChange } | null | undefined {
+  const [prefix, dim, slug, ...rest] = field.split(':')
+  const spec = dim === undefined ? undefined : taxonomy.dimensions[dim]
+  if (prefix !== 'tag' || spec?.cardinality !== 'single') return undefined
+  const change = TagChange.safeParse(value)
+  // `none` is no value: the way to leave a dimension unset is to remove the value.
+  const known = slug !== undefined && slug !== 'none' && slug in spec.values && rest.length === 0
+  return known && change.success ? { dim: dim!, slug, change: change.data } : null
 }
 
 export interface PinIndex {
@@ -75,12 +105,28 @@ export interface PinIndex {
  * orphaned: kept, not applied, flagged with its old value. Pins for fields not
  * read from pins yet are left alone.
  */
-export function indexPins(input: SourceDocument, pins: Pin[]): PinIndex {
+export function indexPins(input: SourceDocument, pins: Pin[], taxonomy: Taxonomy): PinIndex {
   const lines: LinePins[] = input.ingredientLines.map(() => ({ kind: new Map() }))
   const orphaned: Flag[] = []
-  const recipe: RecipePins = {}
+  const recipe: RecipePins = { tags: new Map() }
   for (const pin of pins) {
     if (pin.scope === 'recipe') {
+      const tag = tagPin(pin.field, pin.value, taxonomy)
+      if (tag) {
+        if (tag.change === 'add') recipe.tags.set(tag.dim, tag.slug)
+        else if (!recipe.tags.get(tag.dim)) recipe.tags.set(tag.dim, null)
+        continue
+      }
+      if (tag === null) {
+        orphaned.push({
+          target: { scope: 'recipe', field: pin.field },
+          code: 'orphaned_correction',
+          severity: 'check',
+          answer: pin.value,
+          alternatives: [],
+        })
+        continue
+      }
       if (!(pin.field in RECIPE_FIELDS)) continue
       const field = pin.field as keyof typeof RECIPE_FIELDS
       const value = RECIPE_FIELDS[field].safeParse(pin.value)
