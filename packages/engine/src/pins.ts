@@ -77,7 +77,7 @@ export function indexPins(
       // Every line is one part until the split into parts is performed.
       partIndex === 0 &&
       value.success &&
-      (field !== 'ingredient' || knows(value.data as string))
+      (field !== 'ingredient' || knows(value.data))
     if (!applies) {
       orphaned.push({
         target: { scope: 'line', lineIndex: pin.lineIndex, partIndex: pin.partIndex, field },
