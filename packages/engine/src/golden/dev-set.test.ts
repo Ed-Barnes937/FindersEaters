@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { run } from '../run.ts'
-import { sourceOf, testDeps } from '../testing.ts'
+import { sourceOf, testDeps, testKb } from '../testing.ts'
 import { goldenClef } from './golden-clef.ts'
 import { linesOf, loadGolden, runGolden } from './index.ts'
 
@@ -55,6 +55,7 @@ describe('the rule stages on the dev golden set', () => {
   })
 
   // Expected amounts worked by hand from the unit facts (a US cup is 8 US fl oz, 236.59 ml).
+  // Each line's labelled ingredient is the one KB ingredient, measured in the line's dimension.
   it.each([
     ['L01', 'mass', 200, 200],
     ['L02', 'mass', 400, 400],
@@ -62,23 +63,35 @@ describe('the rule stages on the dev golden set', () => {
     ['L17', 'volume', 250, 250],
     ['L29', 'mass', 800, 800],
     ['L42', 'mass', 1000, 1500],
-  ])('canonicalises dev line %s from its golden source', async (id, dimension, min, max) => {
-    const item = linesOf(loadGolden(), 'dev').find((line) => line.id === id)!
-    const clef = goldenClef([item])
-    const output = await run(
-      sourceOf([item.line], { sourceDomain: item.source }),
-      [],
-      testDeps({ clef }),
-    )
+  ] as const)(
+    'canonicalises dev line %s from its golden source',
+    async (id, dimension, min, max) => {
+      const item = linesOf(loadGolden(), 'dev').find((line) => line.id === id)!
+      const span = item.fields?.ingredient
+      const name = Array.isArray(span) ? span.find((s) => s !== null) : span
+      const kb = testKb([
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          slug: 'labelled',
+          names: [name!],
+          measures: { dimension },
+        },
+      ])
+      const output = await run(
+        sourceOf([item.line], { sourceDomain: item.source }),
+        [],
+        testDeps({ kb, clef: goldenClef([item]) }),
+      )
 
-    expect(output.lines[0]!.parts[0]!.canonical).toEqual({
-      source: 'derived',
-      value: {
-        dimension,
-        unit: dimension === 'mass' ? 'g' : 'ml',
-        min: expect.closeTo(min, 2) as unknown,
-        max: expect.closeTo(max, 2) as unknown,
-      },
-    })
-  })
+      expect(output.lines[0]!.parts[0]!.canonical).toEqual({
+        source: 'derived',
+        value: {
+          dimension,
+          unit: dimension === 'mass' ? 'g' : 'ml',
+          min: expect.closeTo(min, 2) as unknown,
+          max: expect.closeTo(max, 2) as unknown,
+        },
+      })
+    },
+  )
 })

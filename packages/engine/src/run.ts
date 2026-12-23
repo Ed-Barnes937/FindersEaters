@@ -29,7 +29,7 @@ import {
 import { indexPins, type LinePins, type Pin } from './pins.ts'
 import type { SourceDocument } from './source.ts'
 import { kindByRule } from './stages/classify.ts'
-import { canonicalOf } from './stages/canonical.ts'
+import { canonicalOf, type CanonicalKb } from './stages/canonical.ts'
 import { measureByRule, type Reading } from './stages/extract.ts'
 import {
   quantityFromLabels,
@@ -59,7 +59,7 @@ import { roleByRule, splitPoints } from './stages/segment.ts'
  * The engine's read-only port onto the food knowledge base snapshot
  * (`@finders-eaters/kb/snapshot`): what the stages read from it so far.
  */
-export type KbSnapshot = Pick<Kb, 'kbVersion'> & ResolveKb
+export type KbSnapshot = Pick<Kb, 'kbVersion'> & ResolveKb & CanonicalKb
 
 /** The engine's three ports (docs/spec/engine-pipeline.md section 1). */
 export interface EngineDeps {
@@ -194,6 +194,7 @@ export async function run(
       ? (draft.kind ?? fromClef(clef.kind, 'classifyKind', 'kind'))
       : null
     const measure = kind ? extractMeasure(draft, clef.extract) : null
+    const resolution = kind && measure ? resolve(kind, measure.ingredient) : null
     // Unquantified and not-an-ingredient lines skip stage 7, and so its plausibility check.
     const skipsCanonical = kind?.value === 'unquantified' || kind?.value === 'not_ingredient'
     return {
@@ -204,14 +205,14 @@ export async function run(
         role,
         split,
         parts:
-          kind && measure
+          kind && measure && resolution
             ? [
                 partOf(
                   0,
                   kind,
                   measure,
-                  resolve(kind, measure.ingredient),
-                  skipsCanonical ? unknownDecision : canonicalFor(measure),
+                  resolution,
+                  skipsCanonical ? unknownDecision : canonicalFor(measure, resolution),
                 ),
               ]
             : [],
@@ -236,14 +237,38 @@ export async function run(
     }
 
     /**
-     * Stage 7 and its plausibility check (stage 9): the canonical amount when
-     * unit facts give one, flagged when it is over the limits or zero.
+     * Stage 7 and its plausibility check (stage 9). A line with a resolved
+     * ingredient gets its canonical amount, or an info flag when there is no
+     * conversion path; an unresolved line, or one whose resolution is still
+     * open, skips the stage. The amount is flagged when over the limits or zero.
      */
-    function canonicalFor(measure: PartMeasure): Part['canonical'] {
+    function canonicalFor(measure: PartMeasure, resolution: Part['resolution']): Part['canonical'] {
       const quantity = measure.quantity.value
-      const value = canonicalOf(quantity, measure.unit.value, measure.size.value, system)
+      const ingredient = resolution.value?.ingredientId ?? null
+      const found =
+        ingredient === null || measure.quantity.source === null
+          ? null
+          : canonicalOf(
+              quantity,
+              measure.unit.value,
+              measure.size.value,
+              system,
+              ingredient,
+              deps.kb,
+            )
+      if (found?.kind === 'no_conversion') {
+        lineFlags.push({
+          target: target('quantity'),
+          code: 'no_conversion',
+          severity: 'info',
+          answer: quantity,
+          alternatives: [],
+        })
+      }
+      const value = found?.kind === 'converted' ? found.value : null
       const { maxGrams, maxMillilitres, flagZero } = config.plausibility
-      const tooMuch = value && value.max > (value.unit === 'g' ? maxGrams : maxMillilitres)
+      const limit = { g: maxGrams, ml: maxMillilitres, count: Infinity }
+      const tooMuch = value && value.max > limit[value.unit]
       const zero = flagZero && quantity !== null && quantity.max === 0
       if (tooMuch || zero) {
         lineFlags.push({
