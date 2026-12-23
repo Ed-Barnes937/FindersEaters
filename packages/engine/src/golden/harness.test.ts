@@ -364,3 +364,109 @@ describe('golden harness', () => {
     expect(text).toContain('| segment.role | 4 | 2 | 1 | 1 |')
   })
 })
+
+describe('golden harness: recipe tags', () => {
+  const recipe = (id: string, labels: Record<string, unknown>, set?: 'heldout') => ({
+    id,
+    title: `Recipe ${id}`,
+    ingredients: ['400g chopped tomatoes', '2 eggs'],
+    method_summary: 'Simmer the tomatoes, then poach the eggs in them.',
+    expected_v01: labels,
+    ...(set && { set }),
+  })
+  const withRecipes = GoldenSet.parse({
+    lines: [],
+    recipes: [
+      recipe('R1', { cuisine: 'north_african', method: 'simmer', effort: 'easy' }),
+      recipe('R2', {
+        cuisine: 'british',
+        method: 'slow_cook',
+        effort: 'easy',
+        near: { effort: ['medium'] },
+      }),
+      recipe('R9', { cuisine: 'italian', method: 'bake', effort: 'hard' }, 'heldout'),
+    ],
+  })
+  const options = (request: ClefRequest, id: string) =>
+    Object.keys((request.questions[id] as { criteria: Record<string, string> }).criteria)
+
+  /** Clef's answers by recipe title: cuisine, method and effort at the given p. */
+  function recipeClef(by: Record<string, Record<string, [string, number]>>) {
+    const asked: ClefRequest[] = []
+    const clef: ClefClient = {
+      ask: (request) => {
+        asked.push(request)
+        const answers = by[request.state['title'] as string]
+        if (!answers) return Promise.reject(new Error('not a dev recipe'))
+        return Promise.resolve(
+          Object.fromEntries(
+            Object.entries(answers).map(([id, [choice, p]]) => [
+              id,
+              choiceAnswer(choice, options(request, id), p),
+            ]),
+          ),
+        )
+      },
+    }
+    return { clef, asked }
+  }
+
+  it("scores cuisine, method and effort on Clef's answer to each dev recipe's one request, with the answers at each dimension's gate", async () => {
+    const { clef, asked } = recipeClef({
+      'Recipe R1': {
+        cuisine: ['middle_eastern', 0.95],
+        method: ['simmer', 1],
+        effort: ['easy', 1],
+      },
+      'Recipe R2': { cuisine: ['british', 0.5], method: ['slow_cook', 1], effort: ['medium', 1] },
+    })
+    const report = await runGolden(withRecipes, 'dev', testDeps({ clef }))
+
+    expect(asked.map((r) => r.state['title'])).toEqual(['Recipe R1', 'Recipe R2'])
+    // The spike's state, tag questions only.
+    expect(asked[0]!.state).toEqual({
+      title: 'Recipe R1',
+      ingredients: ['400g chopped tomatoes', '2 eggs'],
+      method: 'Simmer the tomatoes, then poach the eggs in them.',
+    })
+    expect(Object.keys(asked[0]!.questions)).toEqual(['cuisine', 'method', 'effort'])
+    expect(report.recipes).toBe(2)
+    expect(report.runs).toEqual({ complete: 2, partial: 0 })
+    const score = (field: string) => report.fields.find((f) => f.field === field)
+    // R1's near miss (middle_eastern for north_african) is wrong; R2's british is right but below 0.8.
+    expect(score('tag.cuisine')).toMatchObject({
+      n: 2,
+      correct: 1,
+      wrong: 1,
+      unknown: 0,
+      bySource: { model: 2 },
+      atGate: { n: 1, correct: 0 },
+    })
+    expect(score('tag.method')).toMatchObject({ n: 2, correct: 2, atGate: { n: 2, correct: 2 } })
+    // Effort is never applied, but Clef's answer is still scored, at the 0.8 gate it was measured on.
+    expect(score('tag.effort')).toMatchObject({ n: 2, correct: 1, atGate: { n: 2, correct: 1 } })
+    expect(report.misses).toEqual([
+      {
+        id: 'R1',
+        field: 'tag.cuisine',
+        expected: 'north_african',
+        got: 'middle_eastern',
+        source: 'model',
+      },
+      { id: 'R2', field: 'tag.effort', expected: 'easy', got: 'medium', source: 'model' },
+    ])
+    expect(formatReport(report)).toContain('| tag.cuisine | 2 | 1 | 1 | 0 | 0.50 |')
+  })
+
+  it('leaves the tags unknown and the recipe run partial when Clef is down', async () => {
+    const report = await runGolden(withRecipes, 'dev', testDeps())
+
+    expect(report.runs).toEqual({ complete: 0, partial: 2 })
+    for (const field of ['tag.cuisine', 'tag.method', 'tag.effort']) {
+      expect(
+        report.fields.find((f) => f.field === field),
+        field,
+      ).toMatchObject({ n: 2, unknown: 2 })
+    }
+  })
+})

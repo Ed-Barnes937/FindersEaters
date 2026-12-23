@@ -5,10 +5,21 @@ import {
   type ResolutionKind,
 } from '../output.ts'
 import { run, type EngineDeps, type KbSnapshot } from '../run.ts'
+import { UnusableAnswer, unknownDecision } from '../ladder.ts'
+import { readTagAnswers, recipeLevelRequest } from '../stages/recipe-request.ts'
+import { decideChoiceTags, type ChoiceDimension } from '../stages/tags.ts'
+import type { SourceDocument } from '../source.ts'
 import { systemOfDomain } from '../stages/unit-system.ts'
 import { normalise, originalSpan } from '../stages/normalise.ts'
 import { engineVersion, type EngineConfig } from '../config.ts'
-import { linesOf, type GoldenLine, type GoldenSet, type GoldenSetName } from './golden-set.ts'
+import {
+  linesOf,
+  recipesOf,
+  type GoldenLine,
+  type GoldenRecipe,
+  type GoldenSet,
+  type GoldenSetName,
+} from './golden-set.ts'
 
 /**
  * The golden-set harness: runs the engine over one set's lines and scores each
@@ -49,6 +60,8 @@ export interface Miss {
 export interface GoldenReport {
   set: GoldenSetName
   lines: number
+  /** Recipes run for their tags, one recipe-level request each. */
+  recipes: number
   engine: {
     version: string
     modelId: string
@@ -77,6 +90,9 @@ const FIELDS = [
   'resolve.ingredient',
   'resolve.unit_system',
   'canonicalise.measure',
+  'tag.cuisine',
+  'tag.method',
+  'tag.effort',
 ] as const
 type Field = (typeof FIELDS)[number]
 /** Fields with no golden label to grade against. */
@@ -95,6 +111,21 @@ const FIELD_QUESTION: Partial<Record<Field, keyof EngineConfig['questions']>> = 
   'extract.note': 'extract',
   'resolve.ingredient': 'resolveIngredient',
   'resolve.unit_system': 'unitSystem',
+}
+
+/** The tag fields, by the single-valued dimension they score. */
+const TAG_FIELDS: Record<ChoiceDimension, Field> = {
+  cuisine: 'tag.cuisine',
+  method: 'tag.method',
+  effort: 'tag.effort',
+}
+
+/** The gate a field's model answers are counted at: its question's, or its tag dimension's. */
+function gateOf(field: Field, config: EngineConfig): number | null {
+  const question = FIELD_QUESTION[field]
+  if (question) return config.questions[question].gate
+  const dim = (Object.keys(TAG_FIELDS) as ChoiceDimension[]).find((d) => TAG_FIELDS[d] === field)
+  return dim ? (config.tagModes[dim]?.gate ?? null) : null
 }
 
 type Got = { source: DecisionSource | null; value: unknown; confidence?: number }
@@ -134,7 +165,7 @@ export async function runGolden(
   const misses: Miss[] = []
   const runs = { complete: 0, partial: 0 }
 
-  const record = (item: GoldenLine, field: Field, got: Got, expected: unknown, ok: boolean) => {
+  const record = (item: { id: string }, field: Field, got: Got, expected: unknown, ok: boolean) => {
     const score = scores.get(field)!
     score.n += 1
     if (got.source === null) {
@@ -143,12 +174,12 @@ export async function runGolden(
     }
     score.bySource[got.source] = (score.bySource[got.source] ?? 0) + 1
     if (!score.graded) return
-    const question = FIELD_QUESTION[field]
+    const gate = gateOf(field, deps.config)
     if (
       got.source === 'model' &&
-      question &&
+      gate !== null &&
       got.confidence !== undefined &&
-      got.confidence >= deps.config.questions[question].gate
+      got.confidence >= gate
     ) {
       score.atGate.n += 1
       if (ok) score.atGate.correct += 1
@@ -237,10 +268,33 @@ export async function runGolden(
     }
   })
 
+  // Each recipe is scored on one recipe-level request with the tag questions
+  // only, in the spike's state (the golden recipes carry no source site, so
+  // `run` would add a unit system question the spike never sent); its lines
+  // are not asked again, since the golden lines cover them. A tag is graded on
+  // Clef's answer, applied or only suggested, as the spike graded it.
+  const recipes = recipesOf(golden, set)
+  const tagged = await Promise.all(recipes.map((recipe) => recipeTags(recipe, deps)))
+  recipes.forEach((recipe, i) => {
+    const tags = tagged[i]
+    runs[tags ? 'complete' : 'partial'] += 1
+    for (const [dim, field] of Object.entries(TAG_FIELDS) as [ChoiceDimension, Field][]) {
+      const decided = tags?.[dim] ?? unknownDecision
+      const expected = recipe.expected_v01[dim]
+      if (decided.source !== 'model') {
+        record(recipe, field, decided, expected, false)
+        continue
+      }
+      const got = { source: decided.source, value: decided.answer, confidence: decided.confidence }
+      record(recipe, field, got, expected, [expected].flat().includes(decided.answer))
+    }
+  })
+
   const { config } = deps
   return {
     set,
     lines: lines.length,
+    recipes: recipes.length,
     engine: {
       version: engineVersion(config),
       modelId: config.model.id,
@@ -282,6 +336,36 @@ const GOLDEN_SYSTEMS: Record<string, string> = {
   uk_imperial: 'uk',
   us_customary: 'us',
   metric_cup: 'uk',
+}
+
+/**
+ * A golden recipe's Choice tags from its one recipe-level request, or null
+ * when Clef is unavailable or its answer unusable (the run would be partial).
+ */
+async function recipeTags(recipe: GoldenRecipe, deps: EngineDeps) {
+  const input: SourceDocument = {
+    title: recipe.title,
+    ingredientLines: recipe.ingredients.map((text) => ({ text })),
+    method: [{ text: recipe.method_summary }],
+    yield: null,
+    times: {},
+    sourceDomain: null,
+  }
+  const request = recipeLevelRequest(input, null, deps.config)
+  if (!request) return null
+  let raw: Record<string, unknown>
+  try {
+    raw = await deps.clef.ask(request)
+  } catch {
+    return null // Clef unavailable
+  }
+  try {
+    return decideChoiceTags(readTagAnswers(raw, deps.config), new Map(), deps.config).tags
+  } catch (error) {
+    // An answer the engine cannot use; anything else is a bug.
+    if (error instanceof UnusableAnswer) return null
+    throw error
+  }
 }
 
 /** Each golden line runs as a one-line source document, as the spike measured lines. */
@@ -338,7 +422,7 @@ function spanMatches(got: unknown, expected: string | (string | null)[] | null):
 export function formatReport(report: GoldenReport): string {
   const { engine } = report
   const out = [
-    `## Golden set: ${report.set} (${report.lines} lines)`,
+    `## Golden set: ${report.set} (${report.lines} lines, ${report.recipes} recipes)`,
     '',
     `Engine \`${engine.version}\`, model \`${engine.modelId}\`, answer fingerprint ${
       engine.answerFingerprint ? `\`${engine.answerFingerprint}\`` : 'not baselined'

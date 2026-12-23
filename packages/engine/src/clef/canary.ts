@@ -119,6 +119,7 @@ export interface CanaryOptions {
 const emptyReport = (config: EngineConfig, lines: number): GoldenReport => ({
   set: 'dev',
   lines,
+  recipes: 0,
   engine: {
     version: '',
     modelId: config.model.id,

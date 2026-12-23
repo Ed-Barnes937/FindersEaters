@@ -19,6 +19,7 @@ function report(set: 'dev' | 'heldout', fields: FieldScore[]): GoldenReport {
   return {
     set,
     lines: 100,
+    recipes: 3,
     engine: {
       version: 'v',
       modelId: 'm',

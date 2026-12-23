@@ -3,7 +3,7 @@ import { run } from '../run.ts'
 import { defaultConfig } from '../config.ts'
 import { sourceOf, testDeps, testKb } from '../testing.ts'
 import { goldenClef } from './golden-clef.ts'
-import { goldenLineConfig, linesOf, loadGolden, runGolden } from './index.ts'
+import { goldenLineConfig, linesOf, loadGolden, recipesOf, runGolden } from './index.ts'
 
 // Golden lines run as one-line recipes, untagged, as the harness runs them.
 const config = goldenLineConfig(defaultConfig)
@@ -46,11 +46,18 @@ describe('the rule stages on the dev golden set', () => {
   // wrong rule reading would show here as a wrong field (flagged, not silent).
   it('gets every Extract field right on every dev line when Clef answers as the labels say', async () => {
     const golden = loadGolden()
-    const deps = testDeps({ clef: goldenClef(linesOf(golden, 'dev')) })
+    const deps = testDeps({ clef: goldenClef(linesOf(golden, 'dev'), recipesOf(golden, 'dev')) })
     const report = await runGolden(golden, 'dev', deps)
 
     expect(report.runs.partial).toBe(0)
     expect(report.misses).toEqual([])
+    // The dev recipes' one recipe-level request each, answered as the tag labels say.
+    for (const field of ['tag.cuisine', 'tag.method', 'tag.effort']) {
+      expect(
+        report.fields.find((f) => f.field === field),
+        field,
+      ).toMatchObject({ n: 3, correct: 3 })
+    }
     for (const field of EXTRACT_FIELDS) {
       const score = report.fields.find((f) => f.field === field)
       expect(score?.n, field).toBeGreaterThan(0)

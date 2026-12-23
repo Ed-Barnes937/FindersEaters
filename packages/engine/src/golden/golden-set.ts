@@ -38,9 +38,27 @@ export const GoldenLine = z.looseObject({
 })
 export type GoldenLine = z.infer<typeof GoldenLine>
 
+/**
+ * A golden recipe, as the spike's `build_recipe_request_v01` reads it: title,
+ * ingredient lines and a method summary, with the V0.1 tags expected
+ * (`expected_v01`). A single-valued dimension expects one value; `near` lists
+ * near misses, which are scored wrong.
+ */
+export const GoldenRecipe = z.looseObject({
+  id: z.string(),
+  title: z.string(),
+  ingredients: z.array(z.string()),
+  method_summary: z.string(),
+  expected_v01: z.looseObject({
+    near: z.record(z.string(), z.array(z.string())).optional(),
+  }),
+  set: z.enum(['dev', 'heldout']).optional(),
+})
+export type GoldenRecipe = z.infer<typeof GoldenRecipe>
+
 export const GoldenSet = z.looseObject({
   lines: z.array(GoldenLine),
-  recipes: z.array(z.looseObject({ id: z.string(), set: z.enum(['dev', 'heldout']).optional() })),
+  recipes: z.array(GoldenRecipe),
 })
 export type GoldenSet = z.infer<typeof GoldenSet>
 
@@ -52,6 +70,11 @@ export const defaultGoldenPath = fileURLToPath(
 
 export function loadGolden(path: string = defaultGoldenPath): GoldenSet {
   return GoldenSet.parse(JSON.parse(readFileSync(path, 'utf8')))
+}
+
+/** The recipes of one set. Held-out recipes never leave this function in dev mode. */
+export function recipesOf(golden: GoldenSet, set: GoldenSetName): GoldenRecipe[] {
+  return golden.recipes.filter((recipe) => (recipe.set ?? 'dev') === set)
 }
 
 /** The lines of one set. Held-out lines never leave this function in dev mode. */
