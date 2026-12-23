@@ -13,7 +13,7 @@ import { choiceAnswer, extractAnswers, sourceOf, testDeps, testKb } from './test
 
 // The review contract (docs/spec/engine-pipeline.md section 5, recipe-review.md
 // sections 2 and 3): every flag carries what review needs to ask its question
-// in words. Recipes below raise every code the engine owns; each flag they
+// in words. Recipes below raise every code the engine raises so far; each flag they
 // raise is checked against the contract.
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -149,8 +149,8 @@ const recipes: { name: string; source: SourceDocument; clef: ClefClient; pins: P
     ],
   },
   {
-    name: 'no ingredient lines',
-    source: sourceOf(['For the sauce:']),
+    name: 'no ingredient lines and no servings',
+    source: sourceOf(['For the sauce:'], { yield: null }),
     clef: clefFor({}),
     pins: [],
   },
@@ -166,14 +166,16 @@ async function flagsOf(recipe: (typeof recipes)[number]) {
 const lineFlags = (flags: Flag[]) => flags.filter((f) => f.target.scope === 'line')
 
 describe('every flag carries the question review asks', () => {
-  // Stage 8 owns the recipe-fact and tag codes, so its own tests cover them.
-  const stage8 = ['servings_unknown', 'meal_type_fallback', 'tag_suggestion']
+  // Clef's tag questions raise these, and are not built yet.
+  const notYetRaised = ['meal_type_fallback', 'tag_suggestion']
 
-  it('the recipes raise every code the engine owns outside stage 8', async () => {
+  it('the recipes raise every code the engine raises so far', async () => {
     const codes = new Set<string>()
     for (const recipe of recipes)
       for (const flag of (await flagsOf(recipe)).flags) codes.add(flag.code)
-    expect([...codes].sort()).toEqual(FlagCode.options.filter((c) => !stage8.includes(c)).sort())
+    expect([...codes].sort()).toEqual(
+      FlagCode.options.filter((c) => !notYetRaised.includes(c)).sort(),
+    )
   })
 
   it.each(recipes)('$name: a target, a code, a severity and an answer', async (recipe) => {

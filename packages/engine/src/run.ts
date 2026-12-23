@@ -30,6 +30,7 @@ import { indexPins, type LinePins, type Pin } from './pins.ts'
 import type { SourceDocument } from './source.ts'
 import { kindByRule } from './stages/classify.ts'
 import { canonicalOf, type CanonicalKb } from './stages/canonical.ts'
+import { deriveDiet, type DietKb } from './stages/diet.ts'
 import { measureByRule, type Reading } from './stages/extract.ts'
 import {
   quantityFromLabels,
@@ -52,6 +53,7 @@ import {
   type UnitSystemOption,
 } from './stages/unit-system.ts'
 import { normalise, type Normalised } from './stages/normalise.ts'
+import { recipeLevel } from './stages/recipe-level.ts'
 import {
   candidatesFor,
   NONE,
@@ -68,7 +70,7 @@ import { unitCannotMeasure, validate } from './stages/validate.ts'
  * The engine's read-only port onto the food knowledge base snapshot
  * (`@finders-eaters/kb/snapshot`): what the stages read from it so far.
  */
-export type KbSnapshot = Pick<Kb, 'kbVersion' | 'has'> & ResolveKb & CanonicalKb
+export type KbSnapshot = Pick<Kb, 'kbVersion' | 'has'> & ResolveKb & CanonicalKb & DietKb
 
 /** The engine's three ports (docs/spec/engine-pipeline.md section 1). */
 export interface EngineDeps {
@@ -169,17 +171,19 @@ export async function run(
   })
   // A partial run raises no line flags: the recipe shows "still being read" instead.
   if (answers) flags.push(...validate(lines), ...pinned.orphaned)
+  const level = recipeLevel(input, pinned.recipe)
+  flags.push(...level.flags)
   return {
     engineVersion: engineVersion(config),
     kbVersion: deps.kb?.kbVersion ?? 'none',
     runStatus: answers ? 'complete' : 'partial',
     lines,
     recipe: {
-      title: unknownDecision,
-      yield: unknownDecision,
-      totalTime: unknownDecision,
+      title: level.title,
+      servings: level.servings,
+      totalTime: level.totalTime,
       unitSystem,
-      tags: unknownDecision,
+      tags: { diet: { source: 'derived', value: deriveDiet(lines, deps.kb) } },
     },
     flags: flags.map((question) => asked(question, lines, input)),
   }

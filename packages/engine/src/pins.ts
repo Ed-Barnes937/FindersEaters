@@ -45,8 +45,27 @@ export interface LinePins {
   ingredient?: string
 }
 
+/**
+ * The recipe fields read from pins so far, by their correction field names
+ * (docs/spec/data-model.md section 4.4). Servings is a count in the recipe's
+ * yield kind, total time a number of minutes. The unit system and tags take
+ * pins with the tickets that decide them.
+ */
+const RECIPE_FIELDS = {
+  title: z.string().min(1),
+  servings: z.number().positive(),
+  total_time: z.number().positive(),
+} as const
+
+export interface RecipePins {
+  title?: string
+  servings?: number
+  totalTime?: number
+}
+
 export interface PinIndex {
   lines: LinePins[]
+  recipe: RecipePins
   /** Pins kept but not applied, as `orphaned_correction` flags. */
   orphaned: Question[]
 }
@@ -65,8 +84,26 @@ export function indexPins(
 ): PinIndex {
   const lines: LinePins[] = input.ingredientLines.map(() => ({ kind: new Map() }))
   const orphaned: Question[] = []
+  const recipe: RecipePins = {}
   for (const pin of pins) {
-    if (pin.scope !== 'line' || !(pin.field in LINE_FIELDS)) continue
+    if (pin.scope === 'recipe') {
+      if (!(pin.field in RECIPE_FIELDS)) continue
+      const field = pin.field as keyof typeof RECIPE_FIELDS
+      const value = RECIPE_FIELDS[field].safeParse(pin.value)
+      if (!value.success) {
+        orphaned.push({
+          target: { scope: 'recipe', field },
+          code: 'orphaned_correction',
+          severity: 'check',
+          answer: pin.value,
+          alternatives: [],
+        })
+      } else if (field === 'title') recipe.title = value.data as string
+      else if (field === 'servings') recipe.servings = value.data as number
+      else recipe.totalTime = value.data as number
+      continue
+    }
+    if (!(pin.field in LINE_FIELDS)) continue
     const field = pin.field as PinnedLineField
     const line = input.ingredientLines[pin.lineIndex]
     const value = LINE_FIELDS[field].safeParse(pin.value)
@@ -95,5 +132,5 @@ export function indexPins(
     else if (field === 'ingredient') pinned.ingredient = value.data
     else pinned.kind.set(partIndex, value.data as LineKind)
   }
-  return { lines, orphaned }
+  return { lines, recipe, orphaned }
 }

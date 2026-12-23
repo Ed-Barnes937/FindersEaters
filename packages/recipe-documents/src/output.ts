@@ -39,12 +39,6 @@ export function decision<T extends z.ZodType>(value: T) {
   ])
 }
 
-/**
- * A field whose stage is still a stub: always unknown. The ticket that builds
- * the stage replaces it with `decision(<its value type>)`.
- */
-export const NotYetDecided = z.object({ source: z.literal(null), value: z.literal(null) })
-
 export const Role = z.enum(['header', 'ingredient', 'note'])
 export type Role = z.infer<typeof Role>
 
@@ -278,12 +272,56 @@ export const Flag = z.object({
 })
 export type Flag = z.infer<typeof Flag>
 
+/** Stage 8. The title is the source document's, unless a correction pins another. */
+export const TitleDecision = decision(z.string())
+
+/** How the recipe's yield counts: people served, or things made ("Makes 12"). */
+export const YieldKind = z.enum(['serves', 'makes'])
+export type YieldKind = z.infer<typeof YieldKind>
+
+/**
+ * Servings in the recipe's yield kind (docs/spec/data-model.md section 6):
+ * people for `serves`, things made for `makes`. A range is reduced to its
+ * lower bound (docs/spec/scaling.md section 2).
+ */
+export const Servings = z.object({ kind: YieldKind, count: z.number().positive() })
+export type Servings = z.infer<typeof Servings>
+
+/** Stage 8. Unknown servings is flagged `servings_unknown`: scaling needs them. */
+export const ServingsDecision = decision(Servings)
+
+/** Stage 8. Total time in minutes (decimals allowed). Unknown is a valid fact, so it is not flagged. */
+export const TotalTimeDecision = decision(z.number().positive())
+
+/** The `diet` dimension's values (docs/spec/tag-taxonomy.md), in the taxonomy's order. */
+export const Diet = z.enum([
+  'vegan',
+  'vegetarian',
+  'pescatarian',
+  'gluten_free',
+  'dairy_free',
+  'egg_free',
+  'nut_free',
+])
+export type Diet = z.infer<typeof Diet>
+
+/**
+ * Stage 8. Always `derived` from the resolved lines and the knowledge base,
+ * never classified or corrected directly; implied values are stored (a vegan
+ * recipe also carries vegetarian, pescatarian, dairy free and egg free).
+ */
+export const DietDecision = decision(z.array(Diet))
+
+/** The recipe's tags by dimension. The Clef-tagged dimensions join with #135 and #44. */
+export const Tags = z.object({ diet: DietDecision })
+export type Tags = z.infer<typeof Tags>
+
 export const RecipeFacts = z.object({
-  title: NotYetDecided,
-  yield: NotYetDecided,
-  totalTime: NotYetDecided,
+  title: TitleDecision,
+  servings: ServingsDecision,
+  totalTime: TotalTimeDecision,
   unitSystem: UnitSystemDecision,
-  tags: NotYetDecided,
+  tags: Tags,
 })
 export type RecipeFacts = z.infer<typeof RecipeFacts>
 
