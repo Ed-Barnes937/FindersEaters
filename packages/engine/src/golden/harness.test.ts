@@ -87,14 +87,24 @@ describe('golden harness', () => {
     // The words need Clef's labels, and Clef is down here.
     expect(score(report, 'extract.ingredient')).toMatchObject({ n: 1, correct: 0, unknown: 1 })
     expect(score(report, 'extract.optional')).toMatchObject({ n: 1, correct: 1, unknown: 0 })
-    // Resolution looks up the ingredient span, which needs Clef's labels.
-    expect(score(report, 'resolve.ingredient')).toMatchObject({ n: 1, unknown: 1 })
+    // Resolution looks up the ingredient span, which needs Clef's labels: no kind is decided.
+    expect(score(report, 'resolve.ingredient').byKind).toBeUndefined()
   })
 
   it('reports canonical measure as coverage only, since the golden set has no canonical labels', async () => {
-    const report = await runGolden(golden, 'dev', testDeps())
+    const cumin = '00000000-0000-4000-8000-000000000001'
+    const kb = testKb([
+      {
+        id: cumin,
+        slug: 'ground-cumin',
+        names: ['Ground cumin'],
+        measures: { dimension: 'mass', gramsPerMl: 0.5 },
+      },
+    ])
+    const deps = testDeps({ kb, clef: goldenClef(linesOf(golden, 'dev')) })
+    const report = await runGolden(golden, 'dev', deps)
 
-    // D3, "1½ tsp ground cumin", converts from unit facts alone.
+    // D3, "1½ tsp ground cumin", resolves by rule and converts by the unit facts and its density.
     expect(score(report, 'canonicalise.measure')).toMatchObject({
       n: 1,
       correct: 0,
@@ -108,28 +118,127 @@ describe('golden harness', () => {
     )
   })
 
-  // The golden resolve labels are the spike's candidate keys, not KB ids, so nothing is graded.
-  it('reports resolution as coverage, by source and by kind, on every single ingredient line', async () => {
-    const cumin = '00000000-0000-4000-8000-000000000001'
-    const deps = testDeps({
-      kb: testKb([{ id: cumin, slug: 'ground-cumin', names: ['Ground cumin'] }]),
-      clef: goldenClef(linesOf(golden, 'dev')),
+  describe('resolution', () => {
+    const CUMIN = '00000000-0000-4000-8000-000000000001'
+    const GROUND_CUMIN = '00000000-0000-4000-8000-000000000002'
+    const kb = testKb([
+      { id: CUMIN, slug: 'cumin', names: ['Cumin'] },
+      { id: GROUND_CUMIN, slug: 'ground-cumin', names: ['Ground cumin'], parents: [CUMIN] },
+    ])
+    // The labels are the spike's candidate keys: each is graded through its description's KB entry.
+    const resolveLabel = (expected: string) => ({
+      candidates: { cumin_ground: 'ground cumin', cumin_seed: 'cumin seeds' },
+      expected,
     })
-    const report = await runGolden(golden, 'dev', deps)
+    const labelled = (line: string, ingredient: string, expected: string) =>
+      GoldenSet.parse({
+        lines: [
+          {
+            id: 'D1',
+            line,
+            source: 'example.com',
+            role: 'ingredient',
+            compound: 'single',
+            kind: 'quantified',
+            fields: fields({ quantity: '1', unit: 'tsp', ingredient }),
+            resolve: resolveLabel(expected),
+          },
+          // No resolve label: counted by kind, not graded.
+          {
+            id: 'D2',
+            line: '2 tsp cumin',
+            source: 'example.com',
+            role: 'ingredient',
+            compound: 'single',
+            kind: 'quantified',
+            fields: fields({ quantity: '2', unit: 'tsp', ingredient: 'cumin' }),
+          },
+        ],
+        recipes: [],
+      })
 
-    expect(score(report, 'resolve.ingredient')).toMatchObject({
-      n: 1,
-      correct: 0,
-      wrong: 0,
-      unknown: 0,
-      graded: false,
-      bySource: { rule: 1 },
-      byKind: { exact: 1 },
+    it('grades lines with a resolve label and counts kinds on every single ingredient line', async () => {
+      const set = labelled('1 tsp ground cumin', 'ground cumin', 'cumin_ground')
+      const deps = testDeps({ kb, clef: goldenClef(linesOf(set, 'dev')) })
+      const report = await runGolden(set, 'dev', deps)
+
+      expect(score(report, 'resolve.ingredient')).toMatchObject({
+        n: 1,
+        correct: 1,
+        wrong: 0,
+        unknown: 0,
+        graded: true,
+        bySource: { rule: 1 },
+        byKind: { exact: 2 },
+      })
+      const text = formatReport(report)
+      expect(text).toContain('| resolve.ingredient | 1 | 1 | 0 | 0 | 1.00 | 1 | 0 | 0 | 0 |')
+      expect(text).toContain('Resolution kinds: 2 exact, 0 parent, 0 unresolved.')
     })
-    expect(report.misses?.filter((m) => m.field === 'resolve.ingredient')).toEqual([])
-    const text = formatReport(report)
-    expect(text).toContain('| resolve.ingredient | 1 | - | - | 0 | - | 1 | 0 | 0 | 0 |')
-    expect(text).toContain('Resolution kinds: 1 exact, 0 parent, 0 unresolved.')
+
+    it('grades a Clef pick right when it is the labelled entry, counting it at the gate', async () => {
+      const set = labelled('1 tsp smoked ground cumin', 'smoked ground cumin', 'cumin_ground')
+      const deps = testDeps({ kb, clef: goldenClef(linesOf(set, 'dev')) })
+      const report = await runGolden(set, 'dev', deps)
+
+      expect(score(report, 'resolve.ingredient')).toMatchObject({
+        n: 1,
+        correct: 1,
+        bySource: { model: 1 },
+        atGate: { n: 1, correct: 1 },
+        byKind: { parent: 1, exact: 1 },
+      })
+    })
+
+    it('grades a Clef pick of another entry wrong, as a miss with its confidence at the gate', async () => {
+      const set = labelled('1 tsp smoked ground cumin', 'smoked ground cumin', 'cumin_ground')
+      const labels = goldenClef(linesOf(set, 'dev'))
+      const picksCumin: ClefClient = {
+        ask: async (request) => {
+          const answers = await labels.ask(request)
+          const offered = request.questions['resolve'] as { criteria: object } | undefined
+          return offered
+            ? { ...answers, resolve: choiceAnswer('cumin', Object.keys(offered.criteria)) }
+            : answers
+        },
+      }
+      const report = await runGolden(set, 'dev', testDeps({ kb, clef: picksCumin }))
+
+      expect(score(report, 'resolve.ingredient')).toMatchObject({
+        n: 1,
+        correct: 0,
+        wrong: 1,
+        atGate: { n: 1, correct: 0 },
+      })
+      expect(report.misses).toContainEqual({
+        id: 'D1',
+        field: 'resolve.ingredient',
+        expected: 'cumin_ground',
+        got: { kind: 'parent', ingredientId: CUMIN },
+        source: 'model',
+      })
+    })
+
+    it('leaves a label ungraded when the KB has no entry under its description', async () => {
+      const set = labelled('1 tsp smoked ground cumin', 'smoked ground cumin', 'cumin_seed')
+      const report = await runGolden(
+        set,
+        'dev',
+        testDeps({ kb, clef: goldenClef(linesOf(set, 'dev')) }),
+      )
+
+      expect(score(report, 'resolve.ingredient')).toMatchObject({ n: 0 })
+      expect(score(report, 'resolve.ingredient').byKind).toMatchObject({ unresolved: 1 })
+    })
+
+    it('grades an unresolved line right when the label is none', async () => {
+      const set = labelled('1 tsp smoked ground cumin', 'smoked ground cumin', 'none')
+      const labels = goldenClef(linesOf(set, 'dev'))
+      const report = await runGolden(set, 'dev', testDeps({ kb, clef: labels }))
+
+      expect(score(report, 'resolve.ingredient')).toMatchObject({ n: 1, correct: 1 })
+      expect(score(report, 'resolve.ingredient').byKind).toMatchObject({ unresolved: 1 })
+    })
   })
 
   it('scores normalise on every golden span surviving it and mapping back to the original', async () => {

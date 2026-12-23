@@ -60,9 +60,9 @@ const kb = testKb([
     // As the KB's own layer has it: dairy and egg carry "other animal product" as yes.
     dietary: { ...none, contains_milk: 'yes', contains_other_animal_product: 'yes' },
   },
-  { id: BUTTER, slug: 'butter', names: ['Butter'], isA: [DAIRY] },
-  { id: CHEESE, slug: 'cheese', names: ['Cheese'], isA: [DAIRY] },
-  { id: PARMESAN, slug: 'parmesan', names: ['Parmesan'], isA: [CHEESE] },
+  { id: BUTTER, slug: 'butter', names: ['Butter'], parents: [DAIRY] },
+  { id: CHEESE, slug: 'cheese', names: ['Cheese'], parents: [DAIRY] },
+  { id: PARMESAN, slug: 'parmesan', names: ['Parmesan'], parents: [CHEESE] },
   {
     id: EGG,
     slug: 'egg',
@@ -108,7 +108,7 @@ const kb = testKb([
     names: ['Rennet'],
     dietary: { ...none, contains_other_animal_product: 'yes' },
   },
-  { id: ANIMAL_RENNET, slug: 'animal-rennet', names: ['Animal rennet'], isA: [RENNET] },
+  { id: ANIMAL_RENNET, slug: 'animal-rennet', names: ['Animal rennet'], parents: [RENNET] },
   { id: MYSTERY, slug: 'mystery-sauce', names: ['Mystery sauce'] },
   // Two ingredients behind one name: the rule cannot settle it, so it waits for Clef (#132).
   { id: CORIANDER_LEAF, slug: 'coriander-leaf', names: ['Coriander'], dietary: none },

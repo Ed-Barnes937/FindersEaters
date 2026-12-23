@@ -7,7 +7,7 @@ import {
   type ClefRequest,
   type EngineConfig,
 } from './index.ts'
-import { extractAnswers, sourceOf, testDeps } from './testing.ts'
+import { extractAnswers, sourceOf, testDeps, testKb } from './testing.ts'
 
 // Stage 6, the recipe's unit system (docs/spec/engine-pipeline.md section 3,
 // docs/spec/v0.1.md section 17.4): the source-domain table, else Clef for an
@@ -150,11 +150,24 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
         answer: 'uk',
         alternatives: [
           { value: 'us', probability: 0.6 },
-          { value: 'uk', probability: 0.2 },
-          { value: 'au', probability: 0.1 },
+          { value: 'uk', probability: expect.closeTo(0.3, 5) as unknown },
         ],
       },
     ])
+  })
+
+  it('does not offer the applied system as its own alternative', async () => {
+    const clef = clefAnswering({
+      us_customary: 0.1,
+      uk_imperial: 0.3,
+      metric_cup: 0.5,
+      not_applicable: 0.1,
+    })
+    const output = await runOn(['2 cups flour'], null, clef.client)
+
+    expect(output.recipe.unitSystem).toMatchObject({ value: 'uk', answer: 'uk' })
+    const flag = output.flags.find((f) => f.code === 'unit_system_assumed')!
+    expect(flag.alternatives.map((a) => a.value)).toEqual(['us'])
   })
 
   it('applies UK and flags it when Clef says no system applies', async () => {
@@ -183,10 +196,64 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
     })
     const output = await runOn(['1 cup frozen peas'], 'example.com', clef.client, config)
 
-    expect(output.recipe.unitSystem).toMatchObject({ source: 'model', value: 'au' })
+    expect(output.recipe.unitSystem).toMatchObject({ source: 'model', value: 'uk' })
     expect(output.flags.map((f) => [f.target, f.code])).toEqual([
       [{ scope: 'recipe', field: 'unitSystem' }, 'review_first'],
     ])
+  })
+
+  // D16: a metric cup is a 250 ml cup with a 15 ml tablespoon, unless the source is Australian.
+  // Both ingredients are volume, so the canonical millilitres are the unit system's cup and tablespoon.
+  const milkAndHoney = testKb([
+    {
+      id: '00000000-0000-4000-8000-000000000001',
+      slug: 'milk',
+      names: ['milk'],
+      measures: { dimension: 'volume' },
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000002',
+      slug: 'honey',
+      names: ['honey'],
+      measures: { dimension: 'volume' },
+    },
+  ])
+
+  it('reads a metric cup from a New Zealand site as a 250 ml cup and a 15 ml tablespoon', async () => {
+    const clef = clefAnswering({
+      us_customary: 0,
+      uk_imperial: 0,
+      metric_cup: 1,
+      not_applicable: 0,
+    })
+    const output = await run(
+      sourceOf(['1 cup milk', '1 tbsp honey'], { sourceDomain: 'nzherald.co.nz' }),
+      [],
+      testDeps({ kb: milkAndHoney, clef: clef.client }),
+    )
+
+    expect(output.recipe.unitSystem).toMatchObject({ source: 'model', value: 'uk' })
+    const ml = output.lines.map((l) => l.parts[0]!.canonical)
+    expect(ml.map((c) => (c as { value: { min: number } }).value.min)).toEqual([250, 15])
+  })
+
+  it('reads an Australian source with a 20 ml tablespoon without asking Clef', async () => {
+    const clef = clefAnswering({
+      us_customary: 0,
+      uk_imperial: 0,
+      metric_cup: 1,
+      not_applicable: 0,
+    })
+    const output = await run(
+      sourceOf(['1 cup milk', '1 tbsp honey'], { sourceDomain: 'taste.com.au' }),
+      [],
+      testDeps({ kb: milkAndHoney, clef: clef.client }),
+    )
+
+    expect(output.recipe.unitSystem).toEqual({ source: 'rule', value: 'au' })
+    expect(clef.requests.some((r) => 'unit_system' in r.questions)).toBe(false)
+    const ml = output.lines.map((l) => l.parts[0]!.canonical)
+    expect(ml.map((c) => (c as { value: { min: number } }).value.min)).toEqual([250, 20])
   })
 
   it('leaves the system unknown and the run partial when Clef is down', async () => {

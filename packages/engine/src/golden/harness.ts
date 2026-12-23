@@ -1,5 +1,11 @@
-import { EngineOutput, type DecisionSource, type ResolutionKind } from '../output.ts'
-import { run, type EngineDeps } from '../run.ts'
+import {
+  EngineOutput,
+  type DecisionSource,
+  type Resolution,
+  type ResolutionKind,
+} from '../output.ts'
+import { run, type EngineDeps, type KbSnapshot } from '../run.ts'
+import { systemOfDomain } from '../stages/unit-system.ts'
 import { normalise, originalSpan } from '../stages/normalise.ts'
 import { engineVersion, type EngineConfig } from '../config.ts'
 import { linesOf, type GoldenLine, type GoldenSet, type GoldenSetName } from './golden-set.ts'
@@ -73,8 +79,8 @@ const FIELDS = [
   'canonicalise.measure',
 ] as const
 type Field = (typeof FIELDS)[number]
-/** Fields with no golden label to grade against. The resolve labels are the spike's candidate keys, not KB ids. */
-const COVERAGE_ONLY: readonly Field[] = ['canonicalise.measure', 'resolve.ingredient']
+/** Fields with no golden label to grade against. */
+const COVERAGE_ONLY: readonly Field[] = ['canonicalise.measure']
 
 /** Which configured Clef question decides each field, for its gate. */
 const FIELD_QUESTION: Partial<Record<Field, keyof EngineConfig['questions']>> = {
@@ -195,10 +201,14 @@ export async function runGolden(
       const got: Got = part?.canonical ?? { source: null, value: null }
       record(item, 'canonicalise.measure', got, null, true)
     }
-    // Stage 5 runs on every line with an ingredient (not-an-ingredient lines have none).
+    // Stage 5 runs on every line with an ingredient (not-an-ingredient lines have none);
+    // it is graded where the line has a resolve label, and its kinds counted on all of them.
     if (item.compound === 'single' && item.kind !== 'not_ingredient') {
       const resolution = part?.resolution ?? { source: null, value: null }
-      record(item, 'resolve.ingredient', resolution, null, true)
+      if (item.resolve) {
+        const ok = resolvedAsLabelled(resolution.value, item.resolve, deps.kb)
+        if (ok !== null) record(item, 'resolve.ingredient', resolution, item.resolve.expected, ok)
+      }
       if (resolution.value) {
         const byKind = (scores.get('resolve.ingredient')!.byKind ??= {})
         byKind[resolution.value.kind] = (byKind[resolution.value.kind] ?? 0) + 1
@@ -206,7 +216,11 @@ export async function runGolden(
     }
     if (item.unit_system) {
       const got: Got = output.recipe.unitSystem
-      const expected = GOLDEN_SYSTEMS[item.unit_system] ?? item.unit_system
+      // A metric cup is Australian only when the source is (D16).
+      const australian =
+        item.unit_system === 'metric_cup' &&
+        systemOfDomain(sourceFor(item).sourceDomain, deps.config.rules.unitSystem) === 'au'
+      const expected = australian ? 'au' : (GOLDEN_SYSTEMS[item.unit_system] ?? item.unit_system)
       record(item, 'resolve.unit_system', got, item.unit_system, got.value === expected)
     }
   })
@@ -228,11 +242,34 @@ export async function runGolden(
   }
 }
 
+/**
+ * A resolution against a golden resolve label. The label names the spike's
+ * candidate keys, so each expected key is read through its description's
+ * best-ranked entries in the KB name index. Right: one of those entries
+ * (exact or parent), or unresolved for a `none` label. Null when the label
+ * cannot be graded: no KB, or no KB entry under the labelled description.
+ */
+function resolvedAsLabelled(
+  got: Resolution | null,
+  label: NonNullable<GoldenLine['resolve']>,
+  kb: KbSnapshot | null,
+): boolean | null {
+  if (!kb) return null
+  const expected = [label.expected].flat()
+  if (expected.includes('none')) return got?.kind === 'unresolved'
+  const entries = expected.flatMap((key) => {
+    const hits = kb.lookupName(label.candidates[key] ?? key)
+    return hits.filter((hit) => hit.rank === hits[0]!.rank).map((hit) => hit.ingredient)
+  })
+  if (entries.length === 0) return null
+  return got?.ingredientId != null && entries.includes(got.ingredientId)
+}
+
 /** The golden set's unit system labels (the spike's options) as the engine's unit systems. */
 const GOLDEN_SYSTEMS: Record<string, string> = {
   uk_imperial: 'uk',
   us_customary: 'us',
-  metric_cup: 'au',
+  metric_cup: 'uk',
 }
 
 /** Each golden line runs as a one-line source document, as the spike measured lines. */

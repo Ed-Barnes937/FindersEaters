@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { run } from '../run.ts'
-import { sourceOf, testDeps } from '../testing.ts'
+import { sourceOf, testDeps, testKb } from '../testing.ts'
 import { goldenClef } from './golden-clef.ts'
 import { linesOf, loadGolden, runGolden } from './index.ts'
 
@@ -54,7 +54,39 @@ describe('the rule stages on the dev golden set', () => {
     }
   })
 
+  // #131's acceptance, kept by the Clef rung: the rule leaves partial-span hits
+  // and ambiguous names open, and Clef's pick (or none) settles every one.
+  it('leaves no span-bearing ingredient line of a complete run with an unknown resolution', async () => {
+    const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+    const kb = testKb([
+      { id: id(1), slug: 'flour', names: ['Flour'] },
+      { id: id(2), slug: 'plain-flour', names: ['Plain flour'], parents: [id(1)] },
+      { id: id(3), slug: 'onion', names: ['Onion'] },
+      { id: id(4), slug: 'brown-onion', names: ['Onion'], parents: [id(3)] },
+      { id: id(5), slug: 'cream', names: ['Cream'] },
+      { id: id(6), slug: 'tomato', names: ['Tomatoes'] },
+      { id: id(7), slug: 'butter', names: ['Butter'] },
+      { id: id(8), slug: 'sugar', names: ['Sugar'] },
+    ])
+    const golden = loadGolden()
+    const lines = linesOf(golden, 'dev').filter((l) => l.role === 'ingredient')
+    const clef = goldenClef(lines)
+    let byClef = 0
+    for (const item of lines) {
+      const output = await run(sourceOf([item.line]), [], testDeps({ kb, clef }))
+      expect(output.runStatus, item.id).toBe('complete')
+      for (const part of output.lines[0]!.parts) {
+        if (part.ingredient.source === null || part.kind.value === 'not_ingredient') continue
+        expect(part.resolution.source, item.id).not.toBeNull()
+        if (part.resolution.source === 'model') byClef += 1
+      }
+    }
+    // The Clef rung did run: partial hits such as "all-purpose flour" and "heavy cream".
+    expect(byClef).toBeGreaterThan(0)
+  })
+
   // Expected amounts worked by hand from the unit facts (a US cup is 8 US fl oz, 236.59 ml).
+  // Each line's labelled ingredient is the one KB ingredient, measured in the line's dimension.
   it.each([
     ['L01', 'mass', 200, 200],
     ['L02', 'mass', 400, 400],
@@ -62,23 +94,35 @@ describe('the rule stages on the dev golden set', () => {
     ['L17', 'volume', 250, 250],
     ['L29', 'mass', 800, 800],
     ['L42', 'mass', 1000, 1500],
-  ])('canonicalises dev line %s from its golden source', async (id, dimension, min, max) => {
-    const item = linesOf(loadGolden(), 'dev').find((line) => line.id === id)!
-    const clef = goldenClef([item])
-    const output = await run(
-      sourceOf([item.line], { sourceDomain: item.source }),
-      [],
-      testDeps({ clef }),
-    )
+  ] as const)(
+    'canonicalises dev line %s from its golden source',
+    async (id, dimension, min, max) => {
+      const item = linesOf(loadGolden(), 'dev').find((line) => line.id === id)!
+      const span = item.fields?.ingredient
+      const name = Array.isArray(span) ? span.find((s) => s !== null) : span
+      const kb = testKb([
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          slug: 'labelled',
+          names: [name!],
+          measures: { dimension },
+        },
+      ])
+      const output = await run(
+        sourceOf([item.line], { sourceDomain: item.source }),
+        [],
+        testDeps({ kb, clef: goldenClef([item]) }),
+      )
 
-    expect(output.lines[0]!.parts[0]!.canonical).toEqual({
-      source: 'derived',
-      value: {
-        dimension,
-        unit: dimension === 'mass' ? 'g' : 'ml',
-        min: expect.closeTo(min, 2) as unknown,
-        max: expect.closeTo(max, 2) as unknown,
-      },
-    })
-  })
+      expect(output.lines[0]!.parts[0]!.canonical).toEqual({
+        source: 'derived',
+        value: {
+          dimension,
+          unit: dimension === 'mass' ? 'g' : 'ml',
+          min: expect.closeTo(min, 2) as unknown,
+          max: expect.closeTo(max, 2) as unknown,
+        },
+      })
+    },
+  )
 })

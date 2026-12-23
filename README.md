@@ -44,7 +44,7 @@ The database tests need a local Postgres (`pgvector/pgvector:pg17`, the same ima
 docker compose up -d --wait   # Postgres on localhost:5432, user and password postgres
 ```
 
-Each test run creates its own throwaway database in it, applies the migrations once and drops it at the end; each test runs in a transaction that is rolled back. Set `DATABASE_URL` to point the tests at another server. Migrations and their rules: `packages/db/migrations/README.md`.
+Each test run creates its own throwaway database in it and applies the migrations once; each test runs in a transaction that is rolled back. Tests that need an empty database of their own make one with `createEmptyDatabase`; at the end the run drops every database it made and fails if any is left. Set `DATABASE_URL` to point the tests at another server. Migrations and their rules: `packages/db/migrations/README.md`.
 
 ```sh
 pnpm lint            # ESLint, every workspace, and shellcheck over scripts/

@@ -12,7 +12,7 @@ import { connect, eq, KB_VERSION_KEY, meta } from '@finders-eaters/db'
 import { buildArtifact, decodeArtifact, encodeArtifact } from '@finders-eaters/kb'
 import { fixtureInputs, ownFiles } from '@finders-eaters/kb/testing'
 import { createEmptyDatabase, migrationCount, type EmptyDatabase } from '@finders-eaters/db/testing'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 const cli = fileURLToPath(new URL('./cli.ts', import.meta.url))
 
@@ -45,10 +45,6 @@ let database: EmptyDatabase
 
 beforeEach(async () => {
   database = await createEmptyDatabase('fe_release')
-})
-
-afterEach(async () => {
-  await database.drop()
 })
 
 describe('cli.ts release', { timeout: childProcessTimeout }, () => {

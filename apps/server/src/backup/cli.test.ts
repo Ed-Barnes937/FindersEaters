@@ -83,11 +83,6 @@ describe('cli.ts backup verify', subprocess, () => {
     }
   })
 
-  afterEach(async () => {
-    await source.drop()
-    await restored.drop()
-  })
-
   const args = (out: string) => [
     'backup',
     'verify',

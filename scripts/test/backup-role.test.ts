@@ -46,11 +46,14 @@ describe('backup-role.sql', () => {
     })
   })
 
+  // The run's teardown drops the database. The role belongs to the server, so
+  // it goes here, once nothing in the database refers to it.
   afterAll(async () => {
-    await database.drop()
-    await as(database.url.replace(/\/[^/?]+(\?|$)/, '/postgres$1'), (owner) =>
-      owner.query('drop role if exists backup'),
-    )
+    await as(database.url, async (owner) => {
+      const role = await owner.query("select 1 from pg_roles where rolname = 'backup'")
+      if (role.rowCount) await owner.query('drop owned by backup')
+      await owner.query('drop role if exists backup')
+    })
   })
 
   it('makes a role that reads every schema, writes nothing, and passes the wizard check; rerunning is safe', async () => {

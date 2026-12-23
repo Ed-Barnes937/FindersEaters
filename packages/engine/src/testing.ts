@@ -11,19 +11,6 @@ export const unavailableClef: ClefClient = {
   ask: () => Promise.reject(new Error('Clef unavailable')),
 }
 
-/** No KB artifact: an empty name index, so no ingredient span is in it and nothing resolves. */
-export const noKb: KbSnapshot = {
-  kbVersion: 'none',
-  lookupName: () => [],
-  dietary: (id) => {
-    throw new Error(`no KB: unknown ingredient ${id}`)
-  },
-  ancestors: (id) => [id],
-  ingredient: (id) => {
-    throw new Error(`no KB: unknown ingredient ${id}`)
-  },
-}
-
 export function testDeps(overrides: Partial<EngineDeps> = {}): EngineDeps {
   return { kb: testKb([]), clef: unavailableClef, config: defaultConfig, ...overrides }
 }
@@ -40,23 +27,39 @@ const NAME_SOURCES = [
 ] as const
 
 /**
- * An ingredient as `testKb` takes it: its names, and optionally its own
- * dietary facts and its "is a" and "made from" parents (by id).
+ * An ingredient as `testKb` takes it. `parents` are its "is a" parents and
+ * `madeFrom` its "made from" parents (by id); `dietary` its own dietary facts.
+ * `measures` gives its canonical measure and conversions (item weights in
+ * grams, the default first; a density in g/ml); `packs` its typical packs.
+ * Without measures it is mass with none.
  */
 export interface TestIngredient {
   id: string
   slug: string
   names: TestName[]
-  dietary?: Partial<Dietary>
-  isA?: string[]
+  parents?: string[]
   madeFrom?: string[]
+  dietary?: Partial<Dietary>
+  measures?: {
+    dimension: 'count' | 'volume' | 'mass'
+    itemName?: string
+    itemWeights?: { name: string; grams: number }[]
+    gramsPerMl?: number
+  }
+  packs?: { noun: string; amount: number; unit: 'g' | 'ml' | 'count' }[]
 }
 
 /**
  * A real KB snapshot over a hand-made artifact holding only the given
- * ingredients, their names, dietary facts and parent edges: no measures.
+ * ingredients, their names, "is a" and "made from" parents, dietary facts,
+ * measures and packs.
  */
 export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): KbSnapshot {
+  const parentsOf = new Map(ingredients.map((i) => [i.id, i.parents ?? []]))
+  const ancestorsOf = (id: string, seen = new Set<string>()): string[] =>
+    (parentsOf.get(id) ?? []).flatMap((p) =>
+      seen.has(p) ? [] : (seen.add(p), [p, ...ancestorsOf(p, seen)]),
+    )
   const artifact: Parameters<typeof snapshotFromArtifact>[0] = {
     format: 1,
     kbVersion,
@@ -77,7 +80,7 @@ export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): Kb
       },
       usda: { release: 'test', url: 'https://example.invalid/usda', sha256: 'e'.repeat(64) },
     },
-    ingredients: ingredients.map(({ id, slug, names }) => ({
+    ingredients: ingredients.map(({ id, slug, names, measures }) => ({
       id,
       slug,
       slugAliases: [],
@@ -88,7 +91,14 @@ export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): Kb
       source: 'own',
       retired: false,
       replacedBy: null,
-      canonical: null,
+      canonical: measures
+        ? {
+            dimension: measures.dimension,
+            itemName: measures.itemName ?? null,
+            defaultSize: null,
+            setBy: 'owner' as const,
+          }
+        : null,
     })),
     names: ingredients.flatMap(({ id, names }) =>
       names.map((n) => {
@@ -103,8 +113,8 @@ export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): Kb
         }
       }),
     ),
-    edges: ingredients.flatMap(({ id, isA = [], madeFrom = [] }) => [
-      ...isA.map((parent) => ({
+    edges: ingredients.flatMap(({ id, parents = [], madeFrom = [] }) => [
+      ...parents.map((parent) => ({
         child: id,
         parent,
         kind: 'is_a' as const,
@@ -117,7 +127,9 @@ export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): Kb
         source: 'own' as const,
       })),
     ]),
-    ancestors: [],
+    ancestors: ingredients.flatMap(({ id }) =>
+      ancestorsOf(id).map((ancestor) => ({ node: id, ancestor })),
+    ),
     properties: ingredients.flatMap(({ id, dietary = {} }) =>
       Object.entries(dietary).map(([property, value]) => ({
         ingredient: id,
@@ -126,9 +138,35 @@ export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): Kb
         source: 'own' as const,
       })),
     ),
-    itemWeights: [],
-    densities: [],
-    packs: [],
+    itemWeights: ingredients.flatMap(({ id, measures }) =>
+      (measures?.itemWeights ?? []).map((w, i) => ({
+        ingredient: id,
+        ...w,
+        isDefault: i === 0,
+        source: 'own' as const,
+        quality: 'source' as const,
+      })),
+    ),
+    densities: ingredients.flatMap(({ id, measures }) =>
+      measures?.gramsPerMl === undefined
+        ? []
+        : [
+            {
+              ingredient: id,
+              gramsPerMl: measures.gramsPerMl,
+              source: 'own' as const,
+              quality: 'source' as const,
+            },
+          ],
+    ),
+    packs: ingredients.flatMap(({ id, packs }) =>
+      (packs ?? []).map((p) => ({
+        ingredient: id,
+        ...p,
+        source: 'own' as const,
+        quality: 'estimate' as const,
+      })),
+    ),
     aisles: [],
     scalingFlags: [],
     proteinBranches: [],

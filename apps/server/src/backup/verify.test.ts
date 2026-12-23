@@ -11,7 +11,7 @@ import {
   migrationCount,
   type EmptyDatabase,
 } from '@finders-eaters/db/testing'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { BackupVerificationError, verifyRestore, type BackupManifest } from './verify.ts'
 
@@ -23,11 +23,6 @@ beforeEach(async () => {
   restored = await createEmptyDatabase('fe_backup_dst')
   await migrateDatabase(source.url)
   await migrateDatabase(restored.url)
-})
-
-afterEach(async () => {
-  await source.drop()
-  await restored.drop()
 })
 
 async function on<T>(url: string, work: (db: Db) => Promise<T>): Promise<T> {

@@ -341,7 +341,8 @@ function hintFor(
   system: UnitSystem,
 ): string | null {
   const canonical = part.canonical.value
-  if (!canonical || unitId === null) return null
+  // The hint is metric: a canonical count ("1 onion") is not one.
+  if (!canonical || canonical.unit === 'count' || unitId === null) return null
   if (!HINT_UNITS.has(unitId) && !(unitId === 'tbsp' && system === 'au')) return null
   const ends = canonical.min === canonical.max ? [canonical.min] : [canonical.min, canonical.max]
   const shown = displayMeasure(

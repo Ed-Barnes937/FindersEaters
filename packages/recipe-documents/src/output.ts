@@ -76,8 +76,17 @@ const amount = {
   max: z.number().min(0),
 }
 
-/** A second measure on a line: a slashed conversion, a pack size or an arithmetic term. */
-export const Measure = z.object({ ...amount, unit: UnitId.nullable() })
+/**
+ * A second measure on a line: a slashed conversion, a pack size or an
+ * arithmetic term. Its span covers the amount and the unit ("9oz");
+ * `unitSpan` is the unit's own span, null when it has no unit, so the scale
+ * module can replace the amount and the unit apart.
+ */
+export const Measure = z.object({
+  ...amount,
+  unit: UnitId.nullable(),
+  unitSpan: TextSpan.nullable(),
+})
 export type Measure = z.infer<typeof Measure>
 
 /**
@@ -115,13 +124,14 @@ export const Size = z.object({ ...TextField.shape, pack: Measure.nullable() })
 export type Size = z.infer<typeof Size>
 
 /**
- * The line's amount in grams or millilitres. Found from unit facts and a
- * stated pack size; conversions that need the ingredient (density, item
- * weights, typical packs) arrive with ingredient resolution.
+ * The line's amount in its resolved ingredient's canonical measure: grams,
+ * millilitres or a count of items (docs/spec/food-knowledge-base.md section
+ * 6). Found from unit facts, a stated pack size and the ingredient's density,
+ * item weights and typical packs.
  */
 export const Canonical = z.object({
-  dimension: z.enum(['mass', 'volume']),
-  unit: z.enum(['g', 'ml']),
+  dimension: z.enum(['mass', 'volume', 'count']),
+  unit: z.enum(['g', 'ml', 'count']),
   min: z.number().min(0),
   max: z.number().min(0),
 })

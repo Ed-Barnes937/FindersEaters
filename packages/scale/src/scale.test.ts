@@ -323,6 +323,21 @@ describe('lines at a factor other than 1 (scaling.md section 4)', () => {
     expect(scale(recipe(4, [rice]), 8, kb).lines[0]!.parts[0]!.hint).toBe('(370 g)')
   })
 
+  it('gives no metric hint when the canonical measure is a count', () => {
+    const onion = {
+      text: '1 cup chopped red onion',
+      specs: [
+        {
+          qty: '1',
+          min: 1,
+          unit: { text: 'cup', id: 'cup' },
+          canonical: { dimension: 'count' as const, unit: 'count' as const, min: 1 },
+        },
+      ],
+    }
+    expect(scale(recipe(4, [onion]), 4, kb).lines[0]!.parts[0]!.hint).toBeNull()
+  })
+
   it('gives no hint for metric lines or UK spoons, but one for an Australian tablespoon', () => {
     const g = {
       text: '100g flour',
