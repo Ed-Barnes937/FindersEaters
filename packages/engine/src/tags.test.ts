@@ -182,6 +182,29 @@ describe('tag pins', () => {
     expect(output.flags).toEqual([])
   })
 
+  it('a removed value suppresses only that value: a different answer is decided as normal', async () => {
+    const removed = [pin('tag:cuisine:italian', 'remove'), pin('tag:method:bake', 'remove')]
+    const clef = tagClef({ ...at('cuisine', 'french', 1), ...at('method', 'simmer', 0.5) })
+    const output = await run(recipe, removed, testDeps({ clef }))
+
+    expect(output.recipe.tags.cuisine).toMatchObject({ source: 'model', value: 'french' })
+    expect(output.recipe.tags.method).toMatchObject({
+      source: 'model',
+      value: null,
+      answer: 'simmer',
+    })
+    expect(output.flags).toMatchObject([
+      { target: { field: 'tag:method:simmer' }, code: 'tag_suggestion' },
+    ])
+  })
+
+  it('an added value wins over a removed one', async () => {
+    const pins = [pin('tag:cuisine:italian', 'remove'), pin('tag:cuisine:french', 'add')]
+    const output = await run(recipe, pins, testDeps({ clef: tagClef(at('cuisine', 'italian', 1)) }))
+
+    expect(output.recipe.tags.cuisine).toEqual({ source: 'correction', value: 'french' })
+  })
+
   it('applies even when Clef is down', async () => {
     const output = await run(recipe, [pin('tag:method:bake', 'add')], testDeps())
 

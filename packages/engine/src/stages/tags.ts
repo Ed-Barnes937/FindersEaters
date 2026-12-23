@@ -1,6 +1,7 @@
 import type { EngineConfig } from '../config.ts'
 import { unknownDecision, type Decided } from '../ladder.ts'
 import type { Flag, Tags } from '../output.ts'
+import type { TagPins } from '../pins.ts'
 import type { TagAnswers } from './recipe-request.ts'
 
 /** The single-valued tag dimensions the output carries, one Clef Choice each. */
@@ -12,23 +13,26 @@ const NONE = 'none'
 
 /**
  * Stage 8's single-valued tags (docs/spec/tag-taxonomy.md, "How tags are
- * assigned"): a pin skips the ladder; else Clef's answer is applied when its
- * dimension is `auto` and the answer clears the gate, and otherwise only
- * offered as a `tag_suggestion` on the field accepting it would correct
- * (`tag:<dimension>:<value>`). A `none` answer applies nothing and suggests
- * nothing. With no answers (Clef unavailable) an unpinned dimension is unknown.
+ * assigned"): an added pin skips the ladder, and a removed pin suppresses
+ * Clef's answer only when the answer is that value. Else Clef's answer is
+ * applied when its dimension is `auto` and the answer clears the gate, and
+ * otherwise only offered as a `tag_suggestion` on the field accepting it would
+ * correct (`tag:<dimension>:<value>`). A `none` answer applies nothing and
+ * suggests nothing. With no answers (Clef unavailable) a dimension with no
+ * added pin is unknown.
  */
 export function decideChoiceTags(
   answers: TagAnswers | undefined,
-  pins: Map<string, string | null>,
+  pins: Map<string, TagPins>,
   config: EngineConfig,
 ): { tags: Pick<Tags, ChoiceDimension>; flags: Flag[] } {
   const flags: Flag[] = []
   const decide = (dim: ChoiceDimension): Decided<string | null> => {
     const pinned = pins.get(dim)
-    if (pinned !== undefined) return { source: 'correction', value: pinned }
+    if (pinned?.added !== undefined) return { source: 'correction', value: pinned.added }
     const answer = answers?.[dim]
     if (!answer) return unknownDecision
+    if (pinned?.removed.has(answer.answer)) return { source: 'correction', value: null }
     const { mode, gate } = config.tagModes[dim] ?? { mode: 'review-first', gate: 1 }
     const applied = answer.answer !== NONE && mode === 'auto' && answer.confidence >= gate
     if (answer.answer !== NONE && !applied) {

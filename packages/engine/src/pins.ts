@@ -61,11 +61,18 @@ export interface RecipePins {
   title?: string
   servings?: number
   totalTime?: number
-  /**
-   * A single-valued tag dimension's pinned value, by dimension slug: the last
-   * value added, else null when a value was only removed.
-   */
-  tags: Map<string, string | null>
+  /** A single-valued tag dimension's pins, by dimension slug. */
+  tags: Map<string, TagPins>
+}
+
+/**
+ * The pins on one single-valued tag dimension: the last value added, which
+ * decides the dimension, and the values removed, which suppress only
+ * themselves.
+ */
+export interface TagPins {
+  added?: string
+  removed: Set<string>
 }
 
 /** A tag correction's value (docs/spec/data-model.md section 4.4). */
@@ -113,8 +120,10 @@ export function indexPins(input: SourceDocument, pins: Pin[], taxonomy: Taxonomy
     if (pin.scope === 'recipe') {
       const tag = tagPin(pin.field, pin.value, taxonomy)
       if (tag) {
-        if (tag.change === 'add') recipe.tags.set(tag.dim, tag.slug)
-        else if (!recipe.tags.get(tag.dim)) recipe.tags.set(tag.dim, null)
+        const dimPins = recipe.tags.get(tag.dim) ?? { removed: new Set<string>() }
+        if (tag.change === 'add') dimPins.added = tag.slug
+        else dimPins.removed.add(tag.slug)
+        recipe.tags.set(tag.dim, dimPins)
         continue
       }
       if (tag === null) {
