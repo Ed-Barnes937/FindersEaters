@@ -1,5 +1,5 @@
 // Test helpers for the engine's own tests and the golden harness.
-import { nameForms, snapshotFromArtifact } from '@finders-eaters/kb/snapshot'
+import { nameForms, snapshotFromArtifact, type Dietary } from '@finders-eaters/kb/snapshot'
 import { defaultConfig } from './config.ts'
 import type { ClefClient } from './clef.ts'
 import type { EngineDeps, KbSnapshot } from './run.ts'
@@ -27,7 +27,8 @@ const NAME_SOURCES = [
 ] as const
 
 /**
- * An ingredient as `testKb` takes it. `parents` are its "is a" parents.
+ * An ingredient as `testKb` takes it. `parents` are its "is a" parents and
+ * `madeFrom` its "made from" parents (by id); `dietary` its own dietary facts.
  * `measures` gives its canonical measure and conversions (item weights in
  * grams, the default first; a density in g/ml); `packs` its typical packs.
  * Without measures it is mass with none.
@@ -37,6 +38,8 @@ export interface TestIngredient {
   slug: string
   names: TestName[]
   parents?: string[]
+  madeFrom?: string[]
+  dietary?: Partial<Dietary>
   measures?: {
     dimension: 'count' | 'volume' | 'mass'
     itemName?: string
@@ -48,7 +51,8 @@ export interface TestIngredient {
 
 /**
  * A real KB snapshot over a hand-made artifact holding only the given
- * ingredients, their names, "is a" parents, measures and packs: no properties.
+ * ingredients, their names, "is a" and "made from" parents, dietary facts,
+ * measures and packs.
  */
 export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): KbSnapshot {
   const parentsOf = new Map(ingredients.map((i) => [i.id, i.parents ?? []]))
@@ -109,18 +113,31 @@ export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): Kb
         }
       }),
     ),
-    edges: ingredients.flatMap(({ id, parents = [] }) =>
-      parents.map((parent) => ({
+    edges: ingredients.flatMap(({ id, parents = [], madeFrom = [] }) => [
+      ...parents.map((parent) => ({
         child: id,
         parent,
         kind: 'is_a' as const,
         source: 'own' as const,
       })),
-    ),
+      ...madeFrom.map((parent) => ({
+        child: id,
+        parent,
+        kind: 'made_from' as const,
+        source: 'own' as const,
+      })),
+    ]),
     ancestors: ingredients.flatMap(({ id }) =>
       ancestorsOf(id).map((ancestor) => ({ node: id, ancestor })),
     ),
-    properties: [],
+    properties: ingredients.flatMap(({ id, dietary = {} }) =>
+      Object.entries(dietary).map(([property, value]) => ({
+        ingredient: id,
+        property,
+        value,
+        source: 'own' as const,
+      })),
+    ),
     itemWeights: ingredients.flatMap(({ id, measures }) =>
       (measures?.itemWeights ?? []).map((w, i) => ({
         ingredient: id,
@@ -168,7 +185,8 @@ export function sourceOf(
     title: 'Test recipe',
     ingredientLines: lines.map((l) => (typeof l === 'string' ? { text: l } : l)),
     method: [],
-    yield: null,
+    // Known servings, so a test about the lines sees no `servings_unknown` flag.
+    yield: 'Serves 4',
     times: {},
     sourceDomain: null,
     ...overrides,
