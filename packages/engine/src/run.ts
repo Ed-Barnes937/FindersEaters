@@ -254,7 +254,7 @@ export async function run(
       // Clef's span had hits the line's candidates did not cover: unknown beats wrong.
       if (!clef.resolve) return { source: 'rule', value: UNRESOLVED }
       const of = (key: string) => resolutionOf(key, draft.candidates, span, kb)
-      const picked: ModelDecision<Part['resolution']['value'] & object> = {
+      const picked: ModelDecision<Resolution> = {
         source: 'model',
         value: of(clef.resolve.answer),
         answer: of(clef.resolve.answer),
