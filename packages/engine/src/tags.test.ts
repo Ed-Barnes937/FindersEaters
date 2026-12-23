@@ -22,6 +22,13 @@ function tagClef(answers: Record<string, Record<string, unknown>>): ClefClient {
   }
 }
 
+/**
+ * The flags on tag fields. The recipe has no ingredient lines, so stage 9 also
+ * flags it `no_ingredient_lines`; that flag is not what these tests are about.
+ */
+const tagFlags = (output: EngineOutput) =>
+  output.flags.filter((f) => f.target.scope === 'recipe' && f.target.field.startsWith('tag:'))
+
 const at = (dim: string, choice: string, p: number) => ({
   [dim]: choiceAnswer(choice, optionsOf(dim), p),
 })
@@ -49,7 +56,7 @@ describe('the Choice tag dimensions', () => {
         { value: 'british', probability: 0.01 },
       ],
     })
-    expect(output.flags).toEqual([])
+    expect(tagFlags(output)).toEqual([])
     expect(EngineOutput.parse(output)).toEqual(output)
   })
 
@@ -70,7 +77,7 @@ describe('the Choice tag dimensions', () => {
     })
     // The target is the correction that accepting it stores (`tag:cuisine:italian`
     // with `add`); `none` is no chip, so it is left out of the alternatives.
-    expect(output.flags).toEqual([
+    expect(tagFlags(output)).toEqual([
       {
         target: { scope: 'recipe', field: 'tag:cuisine:italian' },
         code: 'tag_suggestion',
@@ -80,6 +87,9 @@ describe('the Choice tag dimensions', () => {
           { value: 'french', probability: 0.07 },
           { value: 'british', probability: 0.03 },
         ],
+        // A recipe-level flag highlights nothing and names no other line.
+        span: null,
+        related: null,
       },
     ])
     expect(EngineOutput.parse(output)).toEqual(output)
@@ -88,11 +98,11 @@ describe('the Choice tag dimensions', () => {
   it('applies a method at its gate the same way', async () => {
     const above = await run(recipe, [], testDeps({ clef: tagClef(at('method', 'simmer', 1)) }))
     expect(above.recipe.tags.method).toMatchObject({ source: 'model', value: 'simmer' })
-    expect(above.flags).toEqual([])
+    expect(tagFlags(above)).toEqual([])
 
     const below = await run(recipe, [], testDeps({ clef: tagClef(at('method', 'simmer', 0.5)) }))
     expect(below.recipe.tags.method).toMatchObject({ value: null, answer: 'simmer' })
-    expect(below.flags).toMatchObject([
+    expect(tagFlags(below)).toMatchObject([
       { target: { field: 'tag:method:simmer' }, code: 'tag_suggestion' },
     ])
   })
@@ -106,7 +116,7 @@ describe('the Choice tag dimensions', () => {
       answer: 'easy',
       confidence: 1,
     })
-    expect(output.flags).toMatchObject([
+    expect(tagFlags(output)).toMatchObject([
       {
         target: { scope: 'recipe', field: 'tag:effort:easy' },
         code: 'tag_suggestion',
@@ -131,7 +141,7 @@ describe('the Choice tag dimensions', () => {
         answer: 'none',
       })
     }
-    expect(output.flags).toEqual([])
+    expect(tagFlags(output)).toEqual([])
   })
 
   it('follows the gate in engine configuration', async () => {
@@ -143,7 +153,7 @@ describe('the Choice tag dimensions', () => {
     const output = await run(recipe, [], testDeps({ clef, config }))
 
     expect(output.recipe.tags.cuisine).toMatchObject({ value: null, answer: 'italian' })
-    expect(output.flags).toMatchObject([{ code: 'tag_suggestion' }])
+    expect(tagFlags(output)).toMatchObject([{ code: 'tag_suggestion' }])
   })
 
   it('leaves every Choice tag unknown when Clef is down, and the run partial, with no knowledge base', async () => {
@@ -171,7 +181,7 @@ describe('tag pins', () => {
 
     expect(output.recipe.tags.cuisine).toEqual({ source: 'correction', value: 'french' })
     expect(output.recipe.tags.effort).toEqual({ source: 'correction', value: 'medium' })
-    expect(output.flags).toEqual([])
+    expect(tagFlags(output)).toEqual([])
   })
 
   it('a removed value leaves the dimension unset, as a correction', async () => {
@@ -179,7 +189,7 @@ describe('tag pins', () => {
     const output = await run(recipe, [pin('tag:cuisine:italian', 'remove')], testDeps({ clef }))
 
     expect(output.recipe.tags.cuisine).toEqual({ source: 'correction', value: null })
-    expect(output.flags).toEqual([])
+    expect(tagFlags(output)).toEqual([])
   })
 
   it('a removed value suppresses only that value: a different answer is decided as normal', async () => {
@@ -193,7 +203,7 @@ describe('tag pins', () => {
       value: null,
       answer: 'simmer',
     })
-    expect(output.flags).toMatchObject([
+    expect(tagFlags(output)).toMatchObject([
       { target: { field: 'tag:method:simmer' }, code: 'tag_suggestion' },
     ])
   })
@@ -221,13 +231,15 @@ describe('tag pins', () => {
 
     expect(output.recipe.tags.cuisine).toMatchObject({ source: 'model' })
     expect(output.recipe.tags.method).toMatchObject({ source: 'model', value: 'simmer' })
-    expect(output.flags).toEqual([
+    expect(tagFlags(output)).toEqual([
       {
         target: { scope: 'recipe', field: 'tag:cuisine:martian' },
         code: 'orphaned_correction',
         severity: 'check',
         answer: 'add',
         alternatives: [],
+        span: null,
+        related: null,
       },
       {
         target: { scope: 'recipe', field: 'tag:method:bake' },
@@ -235,6 +247,8 @@ describe('tag pins', () => {
         severity: 'check',
         answer: 'yes',
         alternatives: [],
+        span: null,
+        related: null,
       },
     ])
   })

@@ -1,6 +1,7 @@
 import { ClefAnswer, confidence, type ClefQuestion, type ConfidenceFormula } from './clef.ts'
 import type { ChoiceTemplate, QuestionMode } from './config.ts'
-import type { Flag, FlagCode, FlagTarget } from './output.ts'
+import type { Question } from './flags.ts'
+import type { FlagCode, FlagTarget } from './output.ts'
 
 /**
  * The decision ladder (docs/spec/engine-pipeline.md section 1): pin, then rule,
@@ -64,7 +65,7 @@ export function reviewFlag<T>(
   decided: ModelDecision<T>,
   mode: QuestionMode,
   target: FlagTarget,
-): Flag | null {
+): Question | null {
   let code: FlagCode | null = null
   if (mode.mode === 'review-first') code = 'review_first'
   else if (decided.confidence < mode.gate) code = 'low_confidence'

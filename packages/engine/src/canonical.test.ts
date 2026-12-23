@@ -379,30 +379,37 @@ describe('canonical measure without a knowledge base', () => {
 })
 
 describe('no conversion path', () => {
-  const noConversion = (answer: unknown) => ({
+  // The span highlights the amount as written, with its unit and any second measure.
+  const noConversion = (answer: unknown, span: [number, number]) => ({
     target: { scope: 'line', lineIndex: 0, partIndex: 0, field: 'quantity' },
     code: 'no_conversion',
     severity: 'info',
     answer,
     alternatives: [],
+    span,
+    related: null,
   })
 
   it.each([
-    ['a count-like unit with no item weight or pack', 'a pinch of saffron', 'saffron'],
-    ['a count with no item weights', '2 lemongrass', 'lemongrass'],
-    ['a volume of a mass ingredient with no density', '1 cup caster sugar', 'caster sugar'],
+    ['a count-like unit with no item weight or pack', 'a pinch of saffron', 'saffron', [0, 7]],
+    ['a count with no item weights', '2 lemongrass', 'lemongrass', [0, 1]],
+    ['a volume of a mass ingredient with no density', '1 cup caster sugar', 'caster sugar', [0, 5]],
     [
       'two measures across dimensions with no density',
       '1 cup plus 50g caster sugar',
       'caster sugar',
+      [0, 14],
     ],
-    ['a pack unit with no stated or typical pack', '1 tin basmati rice', 'basmati rice'],
-  ])('keeps %s as written and raises an info flag', async (_name, line, ingredient) => {
-    const { part, flags } = await runOn(line, ingredient)
-    expect(part.resolution.value?.kind).toBe('exact')
-    expect(part.canonical).toEqual({ source: null, value: null })
-    expect(flags).toEqual([noConversion(part.quantity.value)])
-  })
+    ['a pack unit with no stated or typical pack', '1 tin basmati rice', 'basmati rice', [0, 5]],
+  ] as const)(
+    'keeps %s as written and raises an info flag',
+    async (_name, line, ingredient, span) => {
+      const { part, flags } = await runOn(line, ingredient)
+      expect(part.resolution.value?.kind).toBe('exact')
+      expect(part.canonical).toEqual({ source: null, value: null })
+      expect(flags).toEqual([noConversion(part.quantity.value, [...span])])
+    },
+  )
 
   it.each([
     [
@@ -432,20 +439,22 @@ describe('no conversion path', () => {
 })
 
 describe('implausible amounts', () => {
-  const implausible = (answer: unknown) => ({
+  const implausible = (answer: unknown, span: [number, number]) => ({
     target: { scope: 'line', lineIndex: 0, partIndex: 0, field: 'quantity' },
     code: 'implausible_amount',
     severity: 'check',
     answer,
     alternatives: [],
+    span,
+    related: null,
   })
 
   it.each([
-    ['over 5 kg', '6kg floury potatoes', 'floury potatoes', grams(6000)],
-    ['over 5 l', '3 x 2l bottles lemonade', 'lemonade', millilitres(6000)],
-  ])('flags a canonical amount %s', async (_name, line, ingredient, canonical) => {
+    ['over 5 kg', '6kg floury potatoes', 'floury potatoes', grams(6000), [0, 3]],
+    ['over 5 l', '3 x 2l bottles lemonade', 'lemonade', millilitres(6000), [0, 14]],
+  ] as const)('flags a canonical amount %s', async (_name, line, ingredient, canonical, span) => {
     const { flags } = await runOn(line, ingredient)
-    expect(flags).toEqual([implausible(canonical)])
+    expect(flags).toEqual([implausible(canonical, [...span])])
   })
 
   it('does not flag the limits themselves', async () => {
@@ -458,9 +467,11 @@ describe('implausible amounts', () => {
   })
 
   it('flags a zero amount, with or without a canonical amount', async () => {
-    expect((await runOn('0g caster sugar', 'caster sugar')).flags).toEqual([implausible(grams(0))])
+    expect((await runOn('0g caster sugar', 'caster sugar')).flags).toEqual([
+      implausible(grams(0), [0, 2]),
+    ])
     const { flags, part } = await runOn('0 dragon fruit', 'dragon fruit')
-    expect(flags).toEqual([implausible(part.quantity.value)])
+    expect(flags).toEqual([implausible(part.quantity.value, [0, 1])])
   })
 
   it('reads its limits from configuration', async () => {

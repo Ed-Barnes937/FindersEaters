@@ -287,6 +287,9 @@ describe('resolution by Clef', () => {
       severity: 'check',
       answer: { kind: 'parent', ingredientId: PAPRIKA },
       alternatives,
+      // "smoked paprika" in "1 tsp smoked paprika".
+      span: [6, 20],
+      related: null,
     })
   })
 
@@ -320,6 +323,8 @@ describe('resolution by Clef', () => {
         { value: { kind: 'parent', ingredientId: SPICE }, probability: 0 },
         { value: { kind: 'unresolved', ingredientId: null }, probability: 0 },
       ],
+      span: [6, 20],
+      related: null,
     })
   })
 
@@ -452,6 +457,9 @@ describe('a pinned ingredient', () => {
         severity: 'check',
         answer: 'rice',
         alternatives: [],
+        // "basmati rice" in "200g basmati rice".
+        span: [5, 17],
+        related: null,
       },
     ])
   })

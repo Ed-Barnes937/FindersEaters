@@ -157,10 +157,10 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
         code: 'unit_system_assumed',
         severity: 'check',
         answer: 'uk',
-        alternatives: [
-          { value: 'us', probability: 0.6 },
-          { value: 'uk', probability: expect.closeTo(0.3, 5) as unknown },
-        ],
+        // UK is the answer, so it is not offered again as an alternative.
+        alternatives: [{ value: 'us', probability: 0.6 }],
+        span: null,
+        related: null,
       },
     ])
   })

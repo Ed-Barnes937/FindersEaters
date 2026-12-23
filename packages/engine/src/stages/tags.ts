@@ -1,6 +1,7 @@
 import type { EngineConfig } from '../config.ts'
+import type { Question } from '../flags.ts'
 import { unknownDecision, type Decided } from '../ladder.ts'
-import type { Flag, Tags } from '../output.ts'
+import type { Tags } from '../output.ts'
 import type { TagPins } from '../pins.ts'
 import type { TagAnswers } from './recipe-request.ts'
 
@@ -25,8 +26,8 @@ export function decideChoiceTags(
   answers: TagAnswers | undefined,
   pins: Map<string, TagPins>,
   config: EngineConfig,
-): { tags: Pick<Tags, ChoiceDimension>; flags: Flag[] } {
-  const flags: Flag[] = []
+): { tags: Pick<Tags, ChoiceDimension>; flags: Question[] } {
+  const flags: Question[] = []
   const decide = (dim: ChoiceDimension): Decided<string | null> => {
     const pinned = pins.get(dim)
     if (pinned?.added !== undefined) return { source: 'correction', value: pinned.added }

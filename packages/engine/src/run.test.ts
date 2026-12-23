@@ -110,7 +110,8 @@ describe('run', () => {
     })
     // A header has no parts, so the kind Clef was asked alongside is dropped, unflagged.
     expect(output.lines[0]?.parts).toEqual([])
-    expect(output.flags).toEqual([])
+    // A recipe of one header has no ingredient lines: stage 9's flag is the only one.
+    expect(output.flags.map((f) => f.code)).toEqual(['no_ingredient_lines'])
     expect(output.runStatus).toBe('complete')
   })
 
@@ -141,6 +142,9 @@ describe('run', () => {
         code: 'low_confidence',
         severity: 'check',
         answer: 'unquantified',
+        // A kind has no words of its own: the whole line.
+        span: [0, 27],
+        related: null,
         alternatives: [
           { value: 'quantified', probability: 0.35 },
           { value: 'not_ingredient', probability: 0.05 },
@@ -174,6 +178,8 @@ describe('run', () => {
         code: 'review_first',
         severity: 'check',
         answer: 'single',
+        span: [0, 28],
+        related: null,
         alternatives: [
           { value: 'compound', probability: 0 },
           { value: 'alternatives', probability: 0 },

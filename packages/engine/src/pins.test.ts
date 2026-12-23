@@ -84,6 +84,9 @@ describe('pins', () => {
       severity: 'check',
       answer: pin.value,
       alternatives: [],
+      // A kind has no words of its own: the whole line as it reads now.
+      span: [0, 15],
+      related: null,
     })
   })
 

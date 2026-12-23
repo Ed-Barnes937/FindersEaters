@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { IngredientId, LineKind, Role, Split, type Flag } from './output.ts'
+import type { Question } from './flags.ts'
+import { IngredientId, LineKind, Role, Split } from './output.ts'
 import type { SourceDocument } from './source.ts'
 import type { Taxonomy } from './taxonomy.ts'
 
@@ -103,18 +104,24 @@ export interface PinIndex {
   lines: LinePins[]
   recipe: RecipePins
   /** Pins kept but not applied, as `orphaned_correction` flags. */
-  orphaned: Flag[]
+  orphaned: Question[]
 }
 
 /**
  * Sorts pins onto the lines they anchor to. A pin whose line text changed,
  * whose part no longer exists or whose value the field does not take is
- * orphaned: kept, not applied, flagged with its old value. Pins for fields not
- * read from pins yet are left alone.
+ * orphaned: kept, not applied, flagged with its old value. An ingredient id
+ * `knows` rejects (one the knowledge base does not hold) is a value the field
+ * does not take. Pins for fields not read from pins yet are left alone.
  */
-export function indexPins(input: SourceDocument, pins: Pin[], taxonomy: Taxonomy): PinIndex {
+export function indexPins(
+  input: SourceDocument,
+  pins: Pin[],
+  taxonomy: Taxonomy,
+  knows: (ingredientId: string) => boolean,
+): PinIndex {
   const lines: LinePins[] = input.ingredientLines.map(() => ({ kind: new Map() }))
-  const orphaned: Flag[] = []
+  const orphaned: Question[] = []
   const recipe: RecipePins = { tags: new Map() }
   for (const pin of pins) {
     if (pin.scope === 'recipe') {
@@ -163,7 +170,8 @@ export function indexPins(input: SourceDocument, pins: Pin[], taxonomy: Taxonomy
       pin.partIndex === partIndex &&
       // Every line is one part until the split into parts is performed.
       partIndex === 0 &&
-      value.success
+      value.success &&
+      (field !== 'ingredient' || knows(value.data))
     if (!applies) {
       orphaned.push({
         target: { scope: 'line', lineIndex: pin.lineIndex, partIndex: pin.partIndex, field },

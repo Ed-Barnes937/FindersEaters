@@ -219,6 +219,8 @@ export const FlagCode = z.enum([
   'tag_suggestion',
   'orphaned_correction',
   'arithmetic_quantity',
+  /** Stage 9: no line of the recipe is an ingredient line (recipe-level, field `lines`). */
+  'no_ingredient_lines',
 ])
 export type FlagCode = z.infer<typeof FlagCode>
 
@@ -238,6 +240,13 @@ export const FlagTarget = z.discriminatedUnion('scope', [
 ])
 export type FlagTarget = z.infer<typeof FlagTarget>
 
+/**
+ * A review question (docs/spec/engine-pipeline.md section 5): what it points
+ * at, why, how much it matters, the engine's answer and up to three other
+ * answers offered as one-tap alternatives. The fields after `alternatives`
+ * were added later and default to null, so a document stored without them
+ * still parses.
+ */
 export const Flag = z.object({
   target: FlagTarget,
   code: FlagCode,
@@ -245,6 +254,21 @@ export const Flag = z.object({
   /** The engine's answer (or, for an orphaned correction, the old value). */
   answer: z.unknown(),
   alternatives: z.array(z.object({ value: z.unknown(), probability: z.number().min(0).max(1) })),
+  /**
+   * The part of the original line to highlight: the target field's words, or
+   * the whole line for a field with none of its own (role, split, kind). Null
+   * for a recipe-level flag and for a line the recipe no longer has.
+   */
+  span: TextSpan.nullable().default(null),
+  /**
+   * Another line the question refers to: for `duplicate_ingredient`, the
+   * first line in the section naming the same ingredient ("Butter is also on
+   * line 2"). Null for every other flag.
+   */
+  related: z
+    .object({ lineIndex: z.int().min(0), partIndex: z.int().min(0) })
+    .nullable()
+    .default(null),
 })
 export type Flag = z.infer<typeof Flag>
 

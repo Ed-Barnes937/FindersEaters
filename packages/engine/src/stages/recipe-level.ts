@@ -1,5 +1,6 @@
 import { unknownDecision, type Decided } from '../ladder.ts'
-import type { Flag, Servings } from '../output.ts'
+import type { Question } from '../flags.ts'
+import type { Servings } from '../output.ts'
 import type { RecipePins } from '../pins.ts'
 import type { SourceDocument } from '../source.ts'
 
@@ -8,10 +9,10 @@ export interface RecipeLevel {
   title: Decided<string>
   servings: Decided<Servings>
   totalTime: Decided<number>
-  flags: Flag[]
+  flags: Question[]
 }
 
-const servingsUnknown: Flag = {
+const servingsUnknown: Question = {
   target: { scope: 'recipe', field: 'servings' },
   code: 'servings_unknown',
   severity: 'check',
