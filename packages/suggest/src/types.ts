@@ -29,6 +29,8 @@ export type SuggestRequest = {
   pending: string[]
   skipped: string[]
   replace?: string
+  /** Which group the replaced recipe came from. Needed only when several pools hold it. */
+  replaceGroup?: number
 }
 
 export type SuggestContext = {

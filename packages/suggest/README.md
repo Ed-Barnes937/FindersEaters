@@ -2,7 +2,7 @@
 
 Pure suggestion scoring and selection (`docs/spec/suggestion-scoring.md`). No I/O, no clock, no
 randomness: `suggest(request, context, weights?)` returns picks with reasons. Card and detail
-reasons are `cardReasons` and `detailReasons`. `fixtures.ts` builds deterministic synthetic
+reasons are `cardReasons` and `detailReasons`. `fixtures.ts` (not in the barrel; import it by path) builds deterministic synthetic
 libraries of any size (the tests use 30 and 60 recipes).
 
 ## suggest-report

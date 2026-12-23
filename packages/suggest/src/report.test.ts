@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { syntheticContext } from './fixtures.ts'
-import { demoInput, describeReason, parseArgs, renderReport, runReport } from './report.ts'
+import { describeReason } from './describe.ts'
+import { demoInput, parseArgs, renderReport, runReport } from './report.ts'
 import { suggest } from './suggest.ts'
 import { DEFAULT_WEIGHTS } from './weights.ts'
 
-const labels = { names: { r1: 'Fennel and sausage pasta', fennel: 'fennel', cream: 'cream' }, referenceDate: '2026-10-13' }
+const labels = {
+  names: { r1: 'Fennel and sausage pasta', fennel: 'fennel', cream: 'cream' },
+  referenceDate: '2026-10-13',
+}
 
 describe('describeReason', () => {
   it('uses the spec phrasings', () => {
@@ -14,6 +18,9 @@ describe('describeReason', () => {
     expect(d({ kind: 'effort', contribution: -0.3, value: 'hard' })).toBe('Hard: more hands-on')
     expect(d({ kind: 'recently_cooked', contribution: -0.3, date: '2026-10-03' })).toBe(
       'Had it 10 days ago',
+    )
+    expect(d({ kind: 'recently_cooked', contribution: -0.3, date: '2026-10-13' })).toBe(
+      'Had it today',
     )
     expect(d({ kind: 'recently_cooked', contribution: -0.3, date: '2026-10-21' })).toBe(
       'Already planned for 21 Oct',

@@ -12,6 +12,26 @@ import { resolveWeights, type WeightOverrides } from './weights.ts'
 
 const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
+/** The group a skip re-picks into: the explicit one, else the only pool holding the id. */
+function replacedGroup(replacing: string, explicit: number | undefined, pool: string[][]): number {
+  if (explicit !== undefined) {
+    if (!pool[explicit]?.includes(replacing)) {
+      throw new Error(`replaceGroup ${explicit} does not hold the replaced recipe "${replacing}"`)
+    }
+    return explicit
+  }
+  const holding = pool.flatMap((ids, index) => (ids.includes(replacing) ? [index] : []))
+  if (holding.length === 0) {
+    throw new Error(`No group holds the replaced recipe "${replacing}"`)
+  }
+  if (holding.length > 1) {
+    throw new Error(
+      `The replaced recipe "${replacing}" is in more than one group (${holding.join(', ')}); pass replaceGroup`,
+    )
+  }
+  return holding[0]!
+}
+
 /**
  * suggest(request, context, weights?) -> suggestions (docs/spec/suggestion-scoring.md).
  * Pure: no I/O, no clock, no randomness. The output does not depend on input ordering.
@@ -41,15 +61,7 @@ export function suggest(
   const slots: { groupIndex: number; count: number }[] =
     replacing === undefined
       ? request.groups.map((g, groupIndex) => ({ groupIndex, count: g.count }))
-      : [
-          {
-            groupIndex: Math.max(
-              0,
-              context.pool.findIndex((p) => p.includes(replacing)),
-            ),
-            count: 1,
-          },
-        ]
+      : [{ groupIndex: replacedGroup(replacing, request.replaceGroup, context.pool), count: 1 }]
 
   for (const { groupIndex, count } of slots) {
     const candidates = [...new Set(context.pool[groupIndex] ?? [])]

@@ -34,7 +34,7 @@ export function createScorer(ctx: SuggestContext, weights: Weights): Scorer {
           if (alwaysHave.has(a) || alwaysHave.has(b)) continue
           const general =
             a === b || ancestorsOf(b).includes(a) ? a : ancestorsOf(a).includes(b) ? b : null
-          if (general === null || alwaysHave.has(general)) continue
+          if (general === null) continue
           const seen = shared.get(general)
           if (seen === undefined || p.id < seen.withRecipeId) {
             shared.set(general, { weight: distinctiveness(general), withRecipeId: p.id })

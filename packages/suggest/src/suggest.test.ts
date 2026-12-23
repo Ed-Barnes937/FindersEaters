@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { context, recipe, request } from './testing.ts'
 import { suggest } from './suggest.ts'
+import { tieHash } from './hash.ts'
 import { DEFAULT_WEIGHTS } from './weights.ts'
 import type { LibraryRecipe } from './types.ts'
 
@@ -289,6 +290,89 @@ describe('selection', () => {
     const replacement = again.suggestions[0]!.recipeId
     expect(ids).not.toContain(replacement)
     expect(replacement).not.toBe(skipMe)
+  })
+
+  it('skip scores against the plan plus every other pending suggestion', () => {
+    const fillers = Array.from({ length: 10 }, (_, i) => recipe(`f${i}`, [`fi${i}`]))
+    const lib = [
+      recipe('pend', ['x']),
+      recipe('gone', ['y']),
+      recipe('cand-overlap', ['x']),
+      ...Array.from({ length: 8 }, (_, i) => recipe(`cand-${i}`, [`c${i}`])),
+      ...fillers,
+    ]
+    // Only the other pending recipe can make cand-overlap win; the plan is empty. Several plan
+    // ids, so a missing pending-into-set line cannot pass on a lucky tie-break.
+    for (const planId of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']) {
+      const res = suggest(
+        request({ planId, pending: ['pend', 'gone'], replace: 'gone' }),
+        context(lib),
+      )
+      expect(res.suggestions).toHaveLength(1)
+      expect(res.suggestions[0]!.recipeId).toBe('cand-overlap')
+      expect(['pend', 'gone']).not.toContain(res.suggestions[0]!.recipeId)
+    }
+  })
+
+  it('breaks equal scores by ascending hash of plan id and recipe id', () => {
+    const lib = [recipe('a', ['a']), recipe('b', ['b'])]
+    const winners = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      const planId = `plan-${i}`
+      const expected = tieHash(planId, 'a') < tieHash(planId, 'b') ? 'a' : 'b'
+      const res = suggest(request({ planId, groups: [{ count: 2 }] }), context(lib))
+      expect(res.suggestions.map((s) => s.recipeId)).toEqual(
+        expected === 'a' ? ['a', 'b'] : ['b', 'a'],
+      )
+      winners.add(res.suggestions[0]!.recipeId)
+    }
+    // The plan id can change the order (guards against a test that never exercises the hash).
+    expect(winners.size).toBe(2)
+  })
+
+  describe('skip in a multi-group request', () => {
+    const lib = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => recipe(id, [id]))
+    const pool = [
+      ['a', 'b', 'c'],
+      ['d', 'e', 'f'],
+    ]
+
+    it('re-picks from the group whose pool holds the replaced recipe', () => {
+      const res = suggest(
+        request({ groups: [{ count: 1 }, { count: 1 }], pending: ['a', 'd'], replace: 'd' }),
+        context(lib, { pool }),
+      )
+      expect(res.suggestions).toHaveLength(1)
+      expect(res.suggestions[0]!.groupIndex).toBe(1)
+      expect(['e', 'f']).toContain(res.suggestions[0]!.recipeId)
+    })
+
+    it('throws when no group holds the replaced recipe', () => {
+      expect(() => suggest(request({ replace: 'zzz' }), context(lib, { pool }))).toThrow(
+        /no group/i,
+      )
+    })
+
+    it('throws when several groups hold it, unless replaceGroup names one', () => {
+      const both = [
+        ['a', 'b', 'c'],
+        ['a', 'e', 'f'],
+      ]
+      expect(() => suggest(request({ replace: 'a' }), context(lib, { pool: both }))).toThrow(
+        /more than one|ambiguous/i,
+      )
+      const res = suggest(
+        request({ replace: 'a', replaceGroup: 1, pending: ['a'] }),
+        context(lib, { pool: both }),
+      )
+      expect(res.suggestions[0]!.groupIndex).toBe(1)
+    })
+
+    it('throws when replaceGroup does not hold the replaced recipe', () => {
+      expect(() =>
+        suggest(request({ replace: 'a', replaceGroup: 1 }), context(lib, { pool })),
+      ).toThrow(/replaceGroup/)
+    })
   })
 
   it('reports how many a group asked for and how many it had', () => {
