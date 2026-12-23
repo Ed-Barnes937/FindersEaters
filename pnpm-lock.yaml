@@ -225,6 +225,9 @@ importers:
       '@finders-eaters/config':
         specifier: workspace:*
         version: link:../config
+      '@finders-eaters/query':
+        specifier: workspace:*
+        version: link:../query
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2

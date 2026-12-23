@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import packageJson from '../package.json' with { type: 'json' }
 import type { ConfidenceFormula } from './clef.ts'
+import { taxonomyV01, type Taxonomy } from './taxonomy.ts'
 
 export type StageMode = 'auto' | 'review-first'
 
@@ -40,7 +41,11 @@ export interface EngineConfig {
     answerFingerprint: string | null
   }
   confidenceFormula: ConfidenceFormula
-  taxonomyVersion: string
+  /**
+   * The tag taxonomy, content and version: the tag questions are built from
+   * it, so a change to any value or definition is a new engine version.
+   */
+  taxonomy: Taxonomy
   framing: {
     version: string
     questions: {
@@ -200,7 +205,7 @@ const KIND_CRITERIA = {
 export const defaultConfig: EngineConfig = {
   model: { id: '@cf/cloudflare/clef', answerFingerprint: null },
   confidenceFormula: 'jev-normalised',
-  taxonomyVersion: 'v01',
+  taxonomy: taxonomyV01,
   framing: {
     version: 'v2',
     questions: {
