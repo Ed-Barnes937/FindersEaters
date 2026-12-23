@@ -5,6 +5,7 @@ import {
   type ResolutionKind,
 } from '../output.ts'
 import { run, type EngineDeps, type KbSnapshot } from '../run.ts'
+import { systemOfDomain } from '../stages/unit-system.ts'
 import { normalise, originalSpan } from '../stages/normalise.ts'
 import { engineVersion, type EngineConfig } from '../config.ts'
 import { linesOf, type GoldenLine, type GoldenSet, type GoldenSetName } from './golden-set.ts'
@@ -215,7 +216,11 @@ export async function runGolden(
     }
     if (item.unit_system) {
       const got: Got = output.recipe.unitSystem
-      const expected = GOLDEN_SYSTEMS[item.unit_system] ?? item.unit_system
+      // A metric cup is Australian only when the source is (D16).
+      const australian =
+        item.unit_system === 'metric_cup' &&
+        systemOfDomain(sourceFor(item).sourceDomain, deps.config.rules.unitSystem) === 'au'
+      const expected = australian ? 'au' : (GOLDEN_SYSTEMS[item.unit_system] ?? item.unit_system)
       record(item, 'resolve.unit_system', got, item.unit_system, got.value === expected)
     }
   })
@@ -264,7 +269,7 @@ function resolvedAsLabelled(
 const GOLDEN_SYSTEMS: Record<string, string> = {
   uk_imperial: 'uk',
   us_customary: 'us',
-  metric_cup: 'au',
+  metric_cup: 'uk',
 }
 
 /** Each golden line runs as a one-line source document, as the spike measured lines. */

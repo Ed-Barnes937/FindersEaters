@@ -97,9 +97,14 @@ export const unitSystemOptions = [
   'not_applicable',
 ] as const
 export type UnitSystemOption = (typeof unitSystemOptions)[number]
+/**
+ * A metric cup is a 250 ml cup with a 15 ml tablespoon, which is the UK
+ * system's unit facts. Only an Australian source (the source-domain table,
+ * never Clef's answer) gets the 20 ml tablespoon, so no Clef answer maps to `au`.
+ */
 export const systemOfOption: Record<UnitSystemOption, UnitSystem | null> = {
   us_customary: 'us',
   uk_imperial: 'uk',
-  metric_cup: 'au',
+  metric_cup: 'uk',
   not_applicable: null,
 }

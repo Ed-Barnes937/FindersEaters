@@ -141,7 +141,8 @@ export interface EngineConfig {
     }
     /**
      * Stage 6's source-domain table (docs/spec/v0.1.md section 17.4). Country
-     * suffixes decide first, then the registrable domain.
+     * suffixes decide first, then the registrable domain. `au` is the only
+     * system with the 20 ml tablespoon; a metric cup answered by Clef is `uk`.
      */
     unitSystem: {
       countrySuffixes: Record<string, 'uk' | 'us' | 'au'>

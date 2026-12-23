@@ -490,10 +490,13 @@ function decideUnitSystem(
   const { decided, probability } = answer
   const { mode, gate } = config.questions.unitSystem
   const top = systemOfOption[decided.answer]
-  const alternatives = decided.alternatives.flatMap((a) => {
+  // Options that share a system (UK imperial and a metric cup) add up.
+  const byValue = new Map<UnitSystem, number>()
+  for (const a of decided.alternatives) {
     const value = systemOfOption[a.value]
-    return value ? [{ value, probability: a.probability }] : []
-  })
+    if (value && value !== top) byValue.set(value, (byValue.get(value) ?? 0) + a.probability)
+  }
+  const alternatives = [...byValue].map(([value, probability]) => ({ value, probability }))
   const target = { scope: 'recipe', field: 'unitSystem' } as const
   const model = (value: UnitSystem) => ({
     source: 'model' as const,
