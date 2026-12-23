@@ -251,7 +251,9 @@ export async function run(
       const span = ingredient.value?.text ?? null
       const byRule = resolveByRule(span, kb)
       if (byRule) return byRule
-      // Clef's span had hits the line's candidates did not cover: unknown beats wrong.
+      // Clef was offered no candidates, yet its span has hits: the candidates come
+      // from the line's word tokens and the span is the line's text, punctuation
+      // and all ("half & half cream"). Unresolved: unknown beats wrong.
       if (!clef.resolve) return { source: 'rule', value: UNRESOLVED }
       const of = (key: string) => resolutionOf(key, draft.candidates, span, kb)
       const picked: ModelDecision<Resolution> = {
@@ -266,9 +268,12 @@ export async function run(
       }
       const mode = config.questions.resolveIngredient
       const flag = reviewFlag(picked, mode, target('ingredient'))
-      if (flag) lineFlags.push(flag)
-      // Below the gate the line stays unresolved; the flag offers the top candidate.
-      return flag ? { ...picked, value: UNRESOLVED } : picked
+      if (!flag) return picked
+      lineFlags.push(flag)
+      // Review-first applies no pick: resolution is left unknown, the flag offers
+      // it (docs/spec/engine-pipeline.md section 4). Below the gate the line
+      // stays unresolved; the flag offers the top candidate.
+      return mode.mode === 'review-first' ? unknownDecision : { ...picked, value: UNRESOLVED }
     }
 
     /**

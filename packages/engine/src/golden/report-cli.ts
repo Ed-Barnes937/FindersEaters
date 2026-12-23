@@ -38,7 +38,7 @@ function loadKb(path: string): KbSnapshot | null {
 
 const USAGE = `Usage: pnpm --filter @finders-eaters/engine golden [--set dev|heldout|all] [--allow-heldout]
   [--golden <file>] [--kb <file>] [--json <file>]
---kb defaults to the KB artifact \`kb build\` writes; without one no span is in the name index.
+--kb defaults to the KB artifact \`kb build\` writes; without one resolution is left unknown.
 --set defaults to dev. --set heldout and --set all are refused unless --allow-heldout is also given.
 `
 

@@ -15,7 +15,12 @@ const unresolved: Settled<Resolution> = { source: 'rule', value: UNRESOLVED }
 /** The option for "none of these", as the spike framed the resolution question. */
 export const NONE = 'none'
 
-/** At most this many options in the resolution question, `none` included (docs/spec/engine-pipeline.md section 3). */
+/**
+ * At most this many options in the resolution question, `none` included: seven
+ * candidates plus `none`. A recorded reading of "up to 8 candidates ... plus
+ * `none`" in docs/spec/engine-pipeline.md section 3 (#132), which could also
+ * be read as eight candidates plus `none`.
+ */
 const MAX_OPTIONS = 8
 
 /** An ingredient offered to Clef for a line: its option key is the slug, its description the display name. */

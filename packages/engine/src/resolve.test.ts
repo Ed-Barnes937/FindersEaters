@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  defaultConfig,
   EngineOutput,
   lineHash,
   run,
   type ClefClient,
   type ClefRequest,
+  type EngineConfig,
   type LineKind,
 } from './index.ts'
 import { choiceAnswer, extractAnswers, sourceOf, testDeps, testKb } from './testing.ts'
@@ -284,6 +286,57 @@ describe('resolution by Clef', () => {
       severity: 'check',
       answer: { kind: 'parent', ingredientId: PAPRIKA },
       alternatives,
+    })
+  })
+
+  it('under review-first leaves resolution unknown, offering the pick in a review_first flag', async () => {
+    const line = '1 tsp smoked paprika'
+    const clef = labelledClef({
+      [line]: { kind: 'quantified', ingredient: 'smoked paprika', pick: 'paprika' },
+    })
+    const config = {
+      ...defaultConfig,
+      questions: {
+        ...defaultConfig.questions,
+        resolveIngredient: { mode: 'review-first', gate: 0.8 },
+      },
+    } satisfies EngineConfig
+    const output = await run(
+      sourceOf([line]),
+      [],
+      testDeps({ kb: spices, clef: clef.client, config }),
+    )
+
+    expect(EngineOutput.parse(output)).toEqual(output)
+    // Confident as the pick is, review-first applies nothing (engine-pipeline.md section 4).
+    expect(output.lines[0]!.parts[0]!.resolution).toEqual({ source: null, value: null })
+    expect(output.flags).toContainEqual({
+      target: { scope: 'line', lineIndex: 0, partIndex: 0, field: 'ingredient' },
+      code: 'review_first',
+      severity: 'check',
+      answer: { kind: 'parent', ingredientId: PAPRIKA },
+      alternatives: [
+        { value: { kind: 'parent', ingredientId: SPICE }, probability: 0 },
+        { value: { kind: 'unresolved', ingredientId: null }, probability: 0 },
+      ],
+    })
+  })
+
+  it('leaves the line unresolved when only the span, not its words, has hits, so Clef was offered nothing', async () => {
+    // Candidates come from the line's word tokens ("half half cream"); Clef's span is
+    // the line's text between them ("half & half cream"), whose part "half & half" hits.
+    const HALF_AND_HALF = '00000000-0000-4000-8000-000000000020'
+    const dairy = testKb([{ id: HALF_AND_HALF, slug: 'half-and-half', names: ['Half & half'] }])
+    const { resolution, clef } = await resolve(
+      'a few splashes half & half cream',
+      { kind: 'quantified', ingredient: 'half & half cream' },
+      dairy,
+    )
+
+    expect(clef.sent[0]!.questions['resolve']).toBeUndefined()
+    expect(resolution).toEqual({
+      source: 'rule',
+      value: { kind: 'unresolved', ingredientId: null },
     })
   })
 
