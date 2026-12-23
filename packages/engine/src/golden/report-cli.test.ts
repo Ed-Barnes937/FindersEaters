@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClefClient } from '../clef.ts'
+import { testKb } from '../testing.ts'
 import { GoldenSet, type GoldenSetName } from './golden-set.ts'
 import { runGolden, type GoldenReport } from './harness.ts'
 import { goldenReport, type GoldenReportIo } from './report-cli.ts'
@@ -27,6 +28,7 @@ function harness() {
       return Promise.resolve({ set } as unknown as GoldenReport)
     },
     format: (report: GoldenReport) => `report for ${report.set}\n`,
+    loadKb: () => null,
   }
   return { out, err, ran, io, overrides }
 }
@@ -82,6 +84,33 @@ describe('golden report CLI', () => {
     expect(h.ran).toEqual([])
   })
 
+  it('resolves against the KB artifact and names its version', async () => {
+    const h = harness()
+    const kb = testKb([], 'kb-2026-12-23')
+    let used: unknown
+    const run = (golden: GoldenSet, set: GoldenSetName, deps: Parameters<typeof runGolden>[2]) => {
+      used = deps.kb
+      return h.overrides.run(golden, set)
+    }
+    expect(await goldenReport([], h.io, { ...h.overrides, loadKb: () => kb, run })).toBe(0)
+    expect(used).toBe(kb)
+    expect(h.out.join('')).toContain('KB: kb-2026-12-23.')
+  })
+
+  it('says so when there is no KB artifact, and then no span is in the name index', async () => {
+    const h = harness()
+    let used: Parameters<typeof runGolden>[2]['kb'] | undefined
+    const run = (golden: GoldenSet, set: GoldenSetName, deps: Parameters<typeof runGolden>[2]) => {
+      used = deps.kb
+      return h.overrides.run(golden, set)
+    }
+    expect(await goldenReport([], h.io, { ...h.overrides, run })).toBe(0)
+    expect(used?.lookupName('salt')).toEqual([])
+    expect(h.out.join('')).toContain(
+      'KB: none (no artifact; build one with `pnpm --filter @finders-eaters/kb kb build`).',
+    )
+  })
+
   it('never hands a held-out line to the engine on a bare run', async () => {
     const h = harness()
     const asked: string[] = []
@@ -93,6 +122,7 @@ describe('golden report CLI', () => {
     }
     const overrides = {
       load: () => fixture,
+      loadKb: () => null,
       run: (golden: GoldenSet, set: GoldenSetName, deps: Parameters<typeof runGolden>[2]) =>
         runGolden(golden, set, { ...deps, clef: recording }),
     }

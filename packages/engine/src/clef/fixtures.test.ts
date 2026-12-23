@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { defaultConfig } from '../config.ts'
 import { run } from '../run.ts'
-import { sourceOf } from '../testing.ts'
+import { sourceOf, testKb } from '../testing.ts'
 import { createReplayClient } from './cassette.ts'
 
 // Small hand-built cassettes (answers chosen by hand, not recorded from Clef).
@@ -13,7 +13,7 @@ const clef = createReplayClient({
   modelId: defaultConfig.model.id,
   answerFingerprint: defaultConfig.model.answerFingerprint,
 })
-const deps = { kb: { version: 'kb-test' }, clef, config: defaultConfig }
+const deps = { kb: testKb([]), clef, config: defaultConfig }
 
 describe('the fixture cassettes', () => {
   it('replay through run() into a complete run with the engine own confidence', async () => {
