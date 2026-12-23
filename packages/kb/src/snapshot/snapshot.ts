@@ -62,6 +62,8 @@ export interface KbSnapshot {
   readonly kbVersion: string
   /** An ingredient by id, exactly as stored (retired ones included). Throws on an unknown id. */
   ingredient(id: string): ArtifactIngredient
+  /** Whether the snapshot holds an ingredient with this id (retired ones included). */
+  has(id: string): boolean
   /** The live ingredient for an id: follows `replacedBy` through retirements. */
   live(id: string): ArtifactIngredient
   /** By current slug or old slug alias. */
@@ -250,6 +252,7 @@ export function snapshotFromArtifact(artifact: Artifact): KbSnapshot {
   return {
     kbVersion: artifact.kbVersion,
     ingredient,
+    has: (id) => byId.has(id),
     live,
     bySlug: (slug) => bySlug.get(slug),
     lookupName,

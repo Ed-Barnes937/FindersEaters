@@ -9,7 +9,8 @@ import { sourceOf, testDeps } from './testing.ts'
 async function recipeOf(overrides: Partial<SourceDocument>, pins: Pin[] = []) {
   const output = await run(sourceOf([], overrides), pins, testDeps())
   expect(EngineOutput.parse(output)).toEqual(output)
-  return output
+  // These recipes have no ingredient lines, which stage 9 flags (validate.test.ts).
+  return { ...output, flags: output.flags.filter((f) => f.code !== 'no_ingredient_lines') }
 }
 
 describe('title', () => {
@@ -63,6 +64,8 @@ describe('recipe-level pins', () => {
       severity: 'check',
       answer: value,
       alternatives: [],
+      span: null,
+      related: null,
     })
   })
 })
@@ -172,6 +175,8 @@ describe('servings', () => {
         severity: 'check',
         answer: null,
         alternatives: [],
+        span: null,
+        related: null,
       },
     ])
   })

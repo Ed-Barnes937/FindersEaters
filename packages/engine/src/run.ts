@@ -1,6 +1,7 @@
 import type { KbSnapshot as Kb } from '@finders-eaters/kb/snapshot'
 import type { ClefClient, ClefQuestion, ClefRequest } from './clef.ts'
 import { engineVersion, type EngineConfig } from './config.ts'
+import { asked, type Question } from './flags.ts'
 import {
   choiceQuestion,
   modelDecision,
@@ -16,7 +17,6 @@ import {
   Role,
   Split,
   type EngineOutput,
-  type Flag,
   type Line,
   type Part,
   type Quantity,
@@ -64,12 +64,13 @@ import {
   type ResolveKb,
 } from './stages/resolve.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
+import { unitCannotMeasure, validate } from './stages/validate.ts'
 
 /**
  * The engine's read-only port onto the food knowledge base snapshot
  * (`@finders-eaters/kb/snapshot`): what the stages read from it so far.
  */
-export type KbSnapshot = Pick<Kb, 'kbVersion'> & ResolveKb & CanonicalKb & DietKb
+export type KbSnapshot = Pick<Kb, 'kbVersion' | 'has'> & ResolveKb & CanonicalKb & DietKb
 
 /** The engine's three ports (docs/spec/engine-pipeline.md section 1). */
 export interface EngineDeps {
@@ -145,7 +146,8 @@ export async function run(
   deps: EngineDeps,
 ): Promise<EngineOutput> {
   const { config } = deps
-  const pinned = indexPins(input, pins)
+  // Without a KB there is nothing to check a pinned ingredient against: it applies.
+  const pinned = indexPins(input, pins, (id) => deps.kb?.has(id) ?? true)
   const drafts = input.ingredientLines.map((line, index) =>
     draftLine(line, index, pinned.lines[index]!, config, deps.kb),
   )
@@ -160,7 +162,7 @@ export async function run(
   const recipeAsk =
     ambiguousLine === null ? null : { line: ambiguousLine, site: input.sourceDomain }
   const answers = await askClef(drafts, recipeAsk, deps.clef, config)
-  const flags: Flag[] = []
+  const flags: Question[] = []
   const unitSystem = decideUnitSystem(systemByRule, answers?.unitSystem, config, flags)
   const lines = drafts.map((draft) => {
     const decided = decideLine(draft, answers?.lines[draft.index] ?? {}, unitSystem.value)
@@ -168,7 +170,7 @@ export async function run(
     return decided.line
   })
   // A partial run raises no line flags: the recipe shows "still being read" instead.
-  if (answers) flags.push(...pinned.orphaned)
+  if (answers) flags.push(...validate(lines), ...pinned.orphaned)
   const level = recipeLevel(input, pinned.recipe)
   flags.push(...level.flags)
   return {
@@ -183,15 +185,15 @@ export async function run(
       unitSystem,
       tags: { diet: { source: 'derived', value: deriveDiet(lines, deps.kb) } },
     },
-    flags,
+    flags: flags.map((question) => asked(question, lines, input)),
   }
 
   function decideLine(
     draft: Draft,
     clef: LineAnswers,
     system: UnitSystem | null,
-  ): { line: Line; flags: Flag[] } {
-    const lineFlags: Flag[] = []
+  ): { line: Line; flags: Question[] } {
+    const lineFlags: Question[] = []
     const target = (field: string) =>
       ({ scope: 'line', lineIndex: draft.index, partIndex: 0, field }) as const
     const fromClef = <T>(
@@ -282,10 +284,11 @@ export async function run(
     }
 
     /**
-     * Stage 7 and its plausibility check (stage 9). A line with a resolved
-     * ingredient gets its canonical amount, or an info flag when there is no
-     * conversion path; an unresolved line, or one whose resolution is still
-     * open, skips the stage. The amount is flagged when over the limits or zero.
+     * Stage 7 and the stage 9 checks that read its result. A line with a
+     * resolved ingredient gets its canonical amount, or an info flag when there
+     * is no conversion path (a check flag when the unit cannot measure the
+     * ingredient); an unresolved line, or one whose resolution is still open,
+     * skips the stage. The amount is flagged when over the limits or zero.
      */
     function canonicalFor(measure: PartMeasure, resolution: Part['resolution']): Part['canonical'] {
       const quantity = measure.quantity.value
@@ -302,13 +305,29 @@ export async function run(
               deps.kb,
             )
       if (found?.kind === 'no_conversion') {
-        lineFlags.push({
-          target: target('quantity'),
-          code: 'no_conversion',
-          severity: 'info',
-          answer: quantity,
-          alternatives: [],
-        })
+        // Stage 9 asks about a unit that cannot measure the ingredient instead of noting it.
+        const unit = measure.unit.value
+        const mismatch =
+          ingredient !== null &&
+          deps.kb !== null &&
+          unitCannotMeasure(unit, deps.kb.measures(ingredient).dimension)
+        lineFlags.push(
+          mismatch
+            ? {
+                target: target('unit'),
+                code: 'unit_mismatch',
+                severity: 'check',
+                answer: unit,
+                alternatives: [],
+              }
+            : {
+                target: target('quantity'),
+                code: 'no_conversion',
+                severity: 'info',
+                answer: quantity,
+                alternatives: [],
+              },
+        )
       }
       const value = found?.kind === 'converted' ? found.value : null
       const { maxGrams, maxMillilitres, flagZero } = config.plausibility
@@ -512,7 +531,7 @@ function decideUnitSystem(
   byRule: UnitSystem | null,
   answer: SystemAnswer | undefined,
   config: EngineConfig,
-  flags: Flag[],
+  flags: Question[],
 ): Decided<UnitSystem> {
   if (byRule) return { source: 'rule', value: byRule }
   if (!answer) return unknownDecision
@@ -546,8 +565,11 @@ function decideUnitSystem(
     code: 'unit_system_assumed',
     severity: 'check',
     answer: 'uk',
-    alternatives:
-      top && top !== 'uk' ? [{ value: top, probability }, ...alternatives] : alternatives,
+    // UK is the answer here, so it is never offered again as an alternative.
+    alternatives: (top && top !== 'uk'
+      ? [{ value: top, probability }, ...alternatives]
+      : alternatives
+    ).filter((a) => a.value !== 'uk'),
   })
   return assumed
 }

@@ -231,6 +231,9 @@ describe("extract: Clef's token labels confirm the rules' words", () => {
         severity: 'check',
         answer: { text: 'onions', span: [6, 12] },
         alternatives: [],
+        // The words the rules read, which Clef's reading falls inside.
+        span: [2, 12],
+        related: null,
       },
     ])
   })
@@ -315,6 +318,9 @@ describe('extract: the ingredient span pick cross-checks Clef token labels', () 
         severity: 'check',
         answer: 'tomatoes',
         alternatives: [{ value: 'none', probability: 0.1 }],
+        // The ingredient as Clef's token labels read it.
+        span: [9, 25],
+        related: null,
       },
     ])
   })

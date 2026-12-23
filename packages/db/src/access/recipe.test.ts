@@ -74,6 +74,8 @@ const checkFlag: EngineOutput['flags'][number] = {
   severity: 'check',
   answer: null,
   alternatives: [],
+  span: null,
+  related: null,
 }
 
 describe('the original text', () => {

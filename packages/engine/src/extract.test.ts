@@ -261,6 +261,9 @@ describe('extract: two-measure arithmetic', () => {
           severity: 'info',
           answer: part.quantity.value,
           alternatives: [],
+          // The whole expression, from the first amount to the second unit.
+          span: [0, unitSpan[1]],
+          related: null,
         },
       ])
     },
@@ -374,6 +377,9 @@ describe('extract: Clef token labels for lines the rules leave open', () => {
       severity: 'check',
       answer: '1 x',
       alternatives: [],
+      // The failed label has no words of its own to point at: the whole line.
+      span: [0, 25],
+      related: null,
     })
   })
 
