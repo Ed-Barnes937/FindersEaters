@@ -34,7 +34,17 @@ export function newRunTag(): string {
  * global setup in ./global-setup.ts.
  */
 export async function createEmptyDatabase(prefix = 'fe_test'): Promise<EmptyDatabase> {
-  return createRunDatabase(serverUrl(), inject('testRunTag'), prefix)
+  // Undefined when the workspace lacks the global setup. Without a tag no
+  // teardown would ever find the database, so refuse to make one.
+  const runTag = inject('testRunTag') as string | undefined
+  if (!runTag) {
+    throw new Error(
+      "createEmptyDatabase needs the database global setup, which tags and drops the run's " +
+        "databases. Add globalSetup: ['@finders-eaters/db/testing/global-setup'] to this " +
+        "workspace's vitest.config.ts.",
+    )
+  }
+  return createRunDatabase(serverUrl(), runTag, prefix)
 }
 
 export async function createRunDatabase(
@@ -62,18 +72,24 @@ export async function runDatabaseNames(server: string, runTag: string): Promise<
 
 /**
  * Drops every database the run tagged `runTag` made, all at once so their
- * drops share checkpoints, then fails if any is left.
+ * drops share checkpoints, then fails if any is left. One drop failing does
+ * not stop the others, and the failure names every database left.
  */
 export async function dropRunDatabases(server: string, runTag: string): Promise<void> {
   const names = await runDatabaseNames(server, runTag)
-  await Promise.all(
+  const drops = await Promise.allSettled(
     names.map((name) =>
       onServer(server, (client) => client.query(`drop database if exists ${name} with (force)`)),
     ),
   )
   const left = await runDatabaseNames(server, runTag)
   if (left.length > 0) {
-    throw new Error(`The test run left databases behind: ${left.join(', ')}`)
+    const errors = drops.flatMap((drop): unknown[] =>
+      drop.status === 'rejected' ? [drop.reason] : [],
+    )
+    throw new Error(`The test run left databases behind: ${left.join(', ')}`, {
+      cause: new AggregateError(errors, 'The drops that failed'),
+    })
   }
 }
 

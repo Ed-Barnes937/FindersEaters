@@ -16,15 +16,35 @@ import './provided-context.ts'
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   const server = serverUrl()
   const runTag = newRunTag()
-  const teardown = () => dropRunDatabases(server, runTag)
+  const teardown = () => dropDatabases(server, runTag)
   try {
     const database = await createRunDatabase(server, runTag, 'fe_test')
     await migrateDatabase(database.url)
     project.provide('databaseUrl', database.url)
     project.provide('testRunTag', runTag)
   } catch (error) {
-    await teardown()
+    // The setup's own error is the one to report; a failed drop only adds to it.
+    await teardown().catch((dropError: unknown) => {
+      console.error(`Database test run ${runTag}: could not drop its databases`, dropError)
+    })
     throw error
   }
   return teardown
+}
+
+// The drops wait on forced checkpoints and can take seconds under load, so the
+// teardown logs how long it took. `vitest run` waits for the teardown however
+// long it takes, but a run that is quit or cancelled gives it only
+// `teardownTimeout` (./teardown-timeout.ts), then ends the process with the
+// exit code set at that moment. So the run is marked failed until the drops
+// finish: a teardown cut off fails the run instead of passing with databases
+// left behind.
+async function dropDatabases(server: string, runTag: string): Promise<void> {
+  const exitCode = process.exitCode
+  process.exitCode = 1
+  const started = performance.now()
+  await dropRunDatabases(server, runTag)
+  const seconds = ((performance.now() - started) / 1000).toFixed(1)
+  console.log(`Database test run ${runTag}: teardown dropped its databases in ${seconds} s`)
+  process.exitCode = exitCode
 }

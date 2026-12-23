@@ -1,3 +1,4 @@
+import { databaseTeardownTimeout } from '@finders-eaters/db/testing/teardown-timeout'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
@@ -11,5 +12,6 @@ export default defineConfig({
     fileParallelism: false,
     // Names and drops the throwaway database test/backup-role.test.ts makes.
     globalSetup: ['@finders-eaters/db/testing/global-setup'],
+    teardownTimeout: databaseTeardownTimeout,
   },
 })
