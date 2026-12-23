@@ -179,6 +179,26 @@ describe('the storage-event fallback', () => {
     expect(b.heard).toEqual([])
   })
 
+  it('passes on the same message twice even where storage cannot remove the key', async () => {
+    const origin = fakeOrigin()
+    const stuck = origin.openWindow()
+    stuck.localStorage.removeItem = () => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    }
+    const a = windowOn('fe-9', { window: stuck })
+    const b = windowOn('fe-9', { window: origin.openWindow() })
+
+    a.channel.post({ type: 'signed-in', userId: 'bob' })
+    a.channel.post({ type: 'signed-in', userId: 'bob' })
+
+    await vi.waitFor(() =>
+      expect(b.heard).toEqual([
+        { type: 'signed-in', userId: 'bob' },
+        { type: 'signed-in', userId: 'bob' },
+      ]),
+    )
+  })
+
   it('does not throw where storage refuses writes (Safari private mode, storage full)', () => {
     const window = Object.assign(new EventTarget(), {
       localStorage: {

@@ -46,6 +46,13 @@ function readMessage(data: unknown): AccountMessage | undefined {
   return undefined
 }
 
+/**
+ * Different for every message from any window. Not crypto.randomUUID: it
+ * arrived with BroadcastChannel (iOS 15.4), so the fallback never has it.
+ */
+let sent = 0
+const nonce = () => `${(sent += 1)}-${Math.random().toString(36).slice(2)}`
+
 export function openAccountChannel(
   name: string,
   env: ChannelEnvironment = browserEnvironment(),
@@ -98,8 +105,14 @@ export function openAccountChannel(
       // full); the other windows then hear nothing, as with no channel at all.
       try {
         const { localStorage } = env.window
-        localStorage.setItem(name, JSON.stringify(message))
-        localStorage.removeItem(name)
+        // A fresh value every time, since writing the value a key already
+        // holds tells no one: the removal below may fail and leave it.
+        localStorage.setItem(name, JSON.stringify({ ...message, nonce: nonce() }))
+        try {
+          localStorage.removeItem(name)
+        } catch (error) {
+          console.warn('Could not clear the message to the other windows:', error)
+        }
       } catch (error) {
         console.warn('Could not tell the other windows:', error)
       }
