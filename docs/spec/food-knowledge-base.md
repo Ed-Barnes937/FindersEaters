@@ -97,7 +97,7 @@ Each ingredient has a **canonical measure**: a dimension (count, volume in ml, o
 - **a density** in g/ml, for converting volume to mass;
 - each with its source and a quality of `source`, `proxy` (the value is borrowed from a similar food, such as cayenne for chilli flakes) or `estimate`.
 
-Pack sizes are not conversions. A line that states its pack ("400g tin") uses it. Otherwise the own layer gives a **typical pack** per ingredient (tinned tomatoes 400g, coriander pack 30g, a bunch of coriander as an estimate). Spoon and cup volumes (5ml teaspoon, 15ml tablespoon, the Australian 20ml tablespoon) are unit facts, not per-ingredient facts, so they live with the units rules, not here.
+Pack sizes are not conversions. A line that states its pack ("400g tin") uses it. Otherwise the own layer gives a **typical pack** per ingredient (tinned tomatoes 400g, coriander pack 30g, a bunch of coriander as an estimate). Spoon and cup volumes (5ml teaspoon, 15ml tablespoon, the Australian 20ml tablespoon; a metric cup is 250ml with the 15ml tablespoon unless the source is Australian) are unit facts, not per-ingredient facts, so they live with the units rules, not here.
 
 Prep does not change identity or density in V0.1. "1 cup chopped onion" uses the onion's one density. Prep-specific densities are a later refinement with the same shape.
 

@@ -33,6 +33,7 @@ const bySystem: Record<'tbsp' | 'cup' | 'fl_oz' | 'pint', Record<UnitSystem, num
   // The US tablespoon is 15 ml here but 16 of them are not a US cup (236.6 ml): keep the cup separate.
   tbsp: { uk: 15, us: 15, au: 20 },
   // The UK and Australia use the 250 ml metric cup; the US cup is 8 US fl oz.
+  // A metric cup elsewhere (NZ, modern UK) takes the `uk` row: 15 ml tablespoon. Only `au` has 20 ml.
   cup: { uk: 250, us: 8 * US_FL_OZ, au: 250 },
   fl_oz: { uk: UK_FL_OZ, us: US_FL_OZ, au: UK_FL_OZ },
   pint: { uk: 20 * UK_FL_OZ, us: 16 * US_FL_OZ, au: 20 * UK_FL_OZ },
