@@ -53,8 +53,11 @@ export function decideChoiceTags(
         code: 'tag_suggestion',
         severity: 'check',
         answer: answer.answer,
-        // `none` is not a value to offer: leaving the dimension unset is the review's own choice.
-        alternatives: answer.alternatives.filter((a) => a.value !== NONE),
+        // `none` is not a value to offer: leaving the dimension unset is the review's own
+        // choice. Nor is a value the user removed.
+        alternatives: answer.alternatives.filter(
+          (a) => a.value !== NONE && !pinned?.removed.has(a.value),
+        ),
       })
     }
     return { ...answer, value: applied ? answer.answer : null }

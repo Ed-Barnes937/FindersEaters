@@ -208,6 +208,23 @@ describe('tag pins', () => {
     ])
   })
 
+  it("a removed value is not offered among a suggestion's alternatives", async () => {
+    const probabilities = { ...Object.fromEntries(optionsOf('cuisine').map((o) => [o, 0])) }
+    const clef = tagClef({
+      cuisine: {
+        choice: 'italian',
+        probabilities: { ...probabilities, italian: 0.6, french: 0.3, greek_turkish: 0.1 },
+      },
+    })
+    const output = await run(recipe, [pin('tag:cuisine:french', 'remove')], testDeps({ clef }))
+
+    const [suggestion] = tagFlags(output)
+    expect(suggestion).toMatchObject({ target: { field: 'tag:cuisine:italian' } })
+    const offered = suggestion!.alternatives.map((a) => a.value)
+    expect(offered).not.toContain('french')
+    expect(offered[0]).toBe('greek_turkish')
+  })
+
   it('an added value wins over a removed one', async () => {
     const pins = [pin('tag:cuisine:italian', 'remove'), pin('tag:cuisine:french', 'add')]
     const output = await run(recipe, pins, testDeps({ clef: tagClef(at('cuisine', 'italian', 1)) }))
