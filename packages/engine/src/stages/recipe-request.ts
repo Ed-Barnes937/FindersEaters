@@ -1,6 +1,6 @@
 import type { ClefQuestion, ClefRequest } from '../clef.ts'
 import type { EngineConfig } from '../config.ts'
-import { choiceQuestion, modelDecision, type ModelDecision } from '../ladder.ts'
+import { choiceQuestion, modelDecision, noulDecision, type ModelDecision } from '../ladder.ts'
 import type { SourceDocument } from '../source.ts'
 import type { Taxonomy } from '../taxonomy.ts'
 
@@ -21,6 +21,9 @@ export interface UnitSystemAsk {
 
 /** Clef's answer to each single-valued dimension's Choice, by dimension slug. */
 export type TagAnswers = Record<string, ModelDecision<string>>
+
+/** Clef's answer to each multi-valued dimension's Nouls, by dimension slug and then value slug. */
+export type NoulAnswers = Record<string, Record<string, ModelDecision<boolean>>>
 
 /** The spike's `none` option for a Choice whose taxonomy has no `none` value of its own. */
 const NONE_CRITERION = 'None of the other values fits, or it cannot be told from the recipe.'
@@ -96,6 +99,25 @@ export function readTagAnswers(raw: Record<string, unknown>, config: EngineConfi
   for (const [dim, question] of Object.entries(tagQuestions(config.taxonomy))) {
     if (question.type !== 'choice') continue
     answers[dim] = modelDecision(raw[dim], Object.keys(question.criteria), config.confidenceFormula)
+  }
+  return answers
+}
+
+/**
+ * Clef's answers to the tag Nouls, by dimension and value, with the engine's
+ * own confidence. An answer missing or malformed is unusable (the run is then
+ * partial).
+ */
+export function readNoulAnswers(raw: Record<string, unknown>, config: EngineConfig): NoulAnswers {
+  const answers: NoulAnswers = {}
+  for (const [dim, spec] of Object.entries(config.taxonomy.dimensions)) {
+    if (spec.cardinality !== 'multi') continue
+    answers[dim] = Object.fromEntries(
+      Object.keys(spec.values).map((slug) => [
+        slug,
+        noulDecision(raw[noulId(dim, slug)], config.confidenceFormula),
+      ]),
+    )
   }
   return answers
 }

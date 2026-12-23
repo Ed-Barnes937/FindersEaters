@@ -327,12 +327,30 @@ export const TagSlug = z.string().min(1)
  */
 export const TagChoiceDecision = decision(TagSlug.nullable())
 
-/** The recipe's tags by dimension. The Noul dimensions (meal, protein, carb, equipment) join with #44. */
+/**
+ * Stage 8. One value of a multi-valued dimension (`meal`, `protein`, `carb`,
+ * `equipment`), one Clef Noul each: true when the value applies, false when
+ * it does not (Clef's confident no, or a correction removed it), null when it
+ * is unknown. A Clef decision keeps its yes or no answer, the confidence
+ * |2p - 1| and the other answer as its one alternative; its value is null
+ * when the answer is below the value's threshold (a yes is then offered as a
+ * `tag_suggestion`).
+ */
+export const TagNoulDecision = decision(z.boolean())
+
+/** A multi-valued dimension: every value of the taxonomy's dimension, by slug. */
+export const TagValues = z.record(TagSlug, TagNoulDecision)
+
+/** The recipe's tags by dimension. */
 export const Tags = z.object({
   diet: DietDecision,
+  meal: TagValues,
   cuisine: TagChoiceDecision,
+  protein: TagValues,
+  carb: TagValues,
   method: TagChoiceDecision,
   effort: TagChoiceDecision,
+  equipment: TagValues,
 })
 export type Tags = z.infer<typeof Tags>
 

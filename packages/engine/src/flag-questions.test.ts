@@ -182,7 +182,7 @@ async function flagsOf(recipe: (typeof recipes)[number]) {
 const lineFlags = (flags: Flag[]) => flags.filter((f) => f.target.scope === 'line')
 
 describe('every flag carries the question review asks', () => {
-  // The Noul tag questions raise this, and are not built yet.
+  // The meal-type fallback Choice raises this, and is not built yet.
   const notYetRaised = ['meal_type_fallback']
 
   it('the recipes raise every code the engine raises so far', async () => {

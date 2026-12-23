@@ -62,17 +62,19 @@ export interface RecipePins {
   title?: string
   servings?: number
   totalTime?: number
-  /** A single-valued tag dimension's pins, by dimension slug. */
+  /** A tag dimension's pins, by dimension slug. */
   tags: Map<string, TagPins>
 }
 
 /**
- * The pins on one single-valued tag dimension: the last value added, which
- * decides the dimension, and the values removed, which suppress only
- * themselves.
+ * The pins on one tag dimension: the values added, in the order they were
+ * last added, and the values removed. On a single-valued dimension the last
+ * value added decides the dimension and a removed value suppresses only
+ * itself; on a multi-valued one each pin settles its own value, and an added
+ * value wins over a removed one.
  */
 export interface TagPins {
-  added?: string
+  added: Set<string>
   removed: Set<string>
 }
 
@@ -81,10 +83,10 @@ const TagChange = z.enum(['add', 'remove'])
 type TagChange = z.infer<typeof TagChange>
 
 /**
- * A `tag:<dimension>:<value>` pin on a single-valued dimension of the
- * taxonomy: its dimension, value and change, or null when the value is not
- * the dimension's or the change is neither `add` nor `remove`. `undefined`
- * when the field is not such a pin (the Noul dimensions take pins with #44).
+ * A `tag:<dimension>:<value>` pin on a dimension of the taxonomy: its
+ * dimension, value and change, or null when the value is not the dimension's
+ * or the change is neither `add` nor `remove`. `undefined` when the field is
+ * not a tag pin.
  */
 function tagPin(
   field: string,
@@ -93,7 +95,7 @@ function tagPin(
 ): { dim: string; slug: string; change: TagChange } | null | undefined {
   const [prefix, dim, slug, ...rest] = field.split(':')
   const spec = dim === undefined ? undefined : taxonomy.dimensions[dim]
-  if (prefix !== 'tag' || spec?.cardinality !== 'single') return undefined
+  if (prefix !== 'tag' || spec === undefined) return undefined
   const change = TagChange.safeParse(value)
   // `none` is no value: the way to leave a dimension unset is to remove the value.
   const known = slug !== undefined && slug !== 'none' && slug in spec.values && rest.length === 0
@@ -127,9 +129,12 @@ export function indexPins(
     if (pin.scope === 'recipe') {
       const tag = tagPin(pin.field, pin.value, taxonomy)
       if (tag) {
-        const dimPins = recipe.tags.get(tag.dim) ?? { removed: new Set<string>() }
-        if (tag.change === 'add') dimPins.added = tag.slug
-        else dimPins.removed.add(tag.slug)
+        const dimPins = recipe.tags.get(tag.dim) ?? { added: new Set(), removed: new Set() }
+        if (tag.change === 'add') {
+          // Re-adding moves a value last, so the last value added decides a single-valued dimension.
+          dimPins.added.delete(tag.slug)
+          dimPins.added.add(tag.slug)
+        } else dimPins.removed.add(tag.slug)
         recipe.tags.set(tag.dim, dimPins)
         continue
       }

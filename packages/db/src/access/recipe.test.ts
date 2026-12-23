@@ -61,9 +61,13 @@ function outputWith(lines: number, flags: EngineOutput['flags'] = []): EngineOut
       unitSystem: undecided,
       tags: {
         diet: { source: 'derived', value: [] },
+        meal: {},
         cuisine: undecided,
+        protein: {},
+        carb: {},
         method: undecided,
         effort: undecided,
+        equipment: {},
       },
     },
     flags,

@@ -54,7 +54,13 @@ import {
 } from './stages/unit-system.ts'
 import { normalise, type Normalised } from './stages/normalise.ts'
 import { recipeLevel } from './stages/recipe-level.ts'
-import { readTagAnswers, recipeLevelRequest, type TagAnswers } from './stages/recipe-request.ts'
+import {
+  readNoulAnswers,
+  readTagAnswers,
+  recipeLevelRequest,
+  type NoulAnswers,
+  type TagAnswers,
+} from './stages/recipe-request.ts'
 import {
   candidatesFor,
   NONE,
@@ -65,7 +71,7 @@ import {
   type ResolveKb,
 } from './stages/resolve.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
-import { decideChoiceTags } from './stages/tags.ts'
+import { decideChoiceTags, decideNoulTags } from './stages/tags.ts'
 import { unitCannotMeasure, validate } from './stages/validate.ts'
 
 /**
@@ -128,6 +134,8 @@ interface ClefAnswers {
   unitSystem?: SystemAnswer
   /** Clef's answer to each single-valued tag dimension's Choice, not yet applied. */
   tags: TagAnswers
+  /** Clef's answer to each multi-valued tag dimension's value Nouls, not yet applied. */
+  nouls: NoulAnswers
 }
 
 /** Clef's decisions for one line, by question. */
@@ -185,7 +193,8 @@ export async function run(
   flags.push(...level.flags)
   // Clef unavailable leaves every unpinned tag unknown (and raises no suggestion).
   const choiceTags = decideChoiceTags(answers?.tags, pinned.recipe.tags, config)
-  flags.push(...choiceTags.flags)
+  const noulTags = decideNoulTags(answers?.nouls, pinned.recipe.tags, config)
+  flags.push(...choiceTags.flags, ...noulTags.flags)
   return {
     engineVersion: engineVersion(config),
     kbVersion: deps.kb?.kbVersion ?? 'none',
@@ -196,10 +205,10 @@ export async function run(
       servings: level.servings,
       totalTime: level.totalTime,
       unitSystem,
-      // The Noul dimensions (meal, protein, carb, equipment) come with #44.
       tags: {
         diet: { source: 'derived', value: deriveDiet(lines, deps.kb) },
         ...choiceTags.tags,
+        ...noulTags.tags,
       },
     },
     flags: flags.map((question) => asked(question, lines, input)),
@@ -687,13 +696,18 @@ async function askClef(
   }
   /** The recipe-level request: stage 6's unit system when asked, and the tags. */
   const askRecipe = async (): Promise<Omit<ClefAnswers, 'lines'>> => {
-    if (!recipe) return { tags: {} }
+    if (!recipe) return { tags: {}, nouls: {} }
     const raw = await send(recipe)
     const tags = readTagAnswers(raw, config)
-    if (!('unit_system' in recipe.questions)) return { tags }
+    const nouls = readNoulAnswers(raw, config)
+    if (!('unit_system' in recipe.questions)) return { tags, nouls }
     const decided = modelDecision(raw.unit_system, unitSystemOptions, confidenceFormula)
     const answer = raw.unit_system as { probabilities: Record<string, number> }
-    return { tags, unitSystem: { decided, probability: answer.probabilities[decided.answer] ?? 0 } }
+    return {
+      tags,
+      nouls,
+      unitSystem: { decided, probability: answer.probabilities[decided.answer] ?? 0 },
+    }
   }
   try {
     const [recipeAnswers, lines] = await Promise.all([askRecipe(), askLines()])

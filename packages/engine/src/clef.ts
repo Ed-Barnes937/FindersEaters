@@ -22,6 +22,9 @@ export const ClefAnswer = z.object({
 })
 export type ClefAnswer = z.infer<typeof ClefAnswer>
 
+/** Clef's answer to one Noul: the probability of yes. */
+export const NoulAnswer = z.object({ noul: z.number().min(0).max(1) })
+
 export interface ClefClient {
   /** Answers keyed by question id. Rejects when Clef is unavailable. */
   ask(request: ClefRequest): Promise<Record<string, unknown>>

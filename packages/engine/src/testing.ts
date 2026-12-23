@@ -206,10 +206,10 @@ export function choiceAnswer(choice: string, options: readonly string[], p = 1) 
   }
 }
 
-/** A fake Clef's answers to a recipe-level request's tag Choices: `none` for each, at p 1. */
+/** A fake Clef's answers to a recipe-level request's tags: `none` for each Choice and no for each Noul, at p 1. */
 export function tagAnswers(request: ClefRequest): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(request.questions).flatMap(([id, q]) => {
+    Object.entries(request.questions).flatMap(([id, q]): [string, unknown][] => {
       if (q.type === 'noul') return [[id, { noul: 0 }]]
       return id in defaultConfig.taxonomy.dimensions
         ? [[id, choiceAnswer('none', Object.keys(q.criteria))]]
