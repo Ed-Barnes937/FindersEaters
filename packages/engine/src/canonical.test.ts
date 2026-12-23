@@ -112,6 +112,20 @@ const ingredients: TestIngredient[] = [
   { id: id(24), slug: 'mint-leaf', names: ['Mint'] },
   { id: id(25), slug: 'mint-sauce', names: ['Mint'] },
   { id: id(26), slug: 'lemongrass', names: ['Lemongrass'] },
+  // A mass ingredient whose item is a clove but whose default item weight is the bulb.
+  {
+    id: id(27),
+    slug: 'smoked-garlic',
+    names: ['Smoked garlic'],
+    measures: {
+      dimension: 'mass',
+      itemName: 'clove',
+      itemWeights: [
+        { name: 'bulb', grams: 50 },
+        { name: 'clove', grams: 8 },
+      ],
+    },
+  },
 ]
 const kb = testKb(ingredients)
 
@@ -249,6 +263,12 @@ describe('canonical measure through the resolved ingredient', () => {
     ],
     ['a count with a size word, by that size', '2 large potatoes', 'potatoes', grams(600)],
     ['a unit that names an item weight', '3 cloves garlic', 'garlic', grams(15)],
+    [
+      'a unit that names an item weight and the item, by the weight it names',
+      '3 cloves smoked garlic',
+      'smoked garlic',
+      grams(24),
+    ],
     // Typical packs: a pack unit with no stated pack size.
     ['a pack unit, by the typical pack', '1 bunch coriander', 'coriander', grams(30)],
     ['a pack counted in items', '2 cartons eggs', 'eggs', items(12)],

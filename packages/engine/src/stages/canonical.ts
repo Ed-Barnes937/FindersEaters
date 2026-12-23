@@ -2,6 +2,7 @@ import {
   unitFact,
   type KbSnapshot as Kb,
   type Measures,
+  type Unit as KbUnit,
   type UnitSystem,
 } from '@finders-eaters/kb/snapshot'
 import type { Canonical, Quantity, Size, Unit } from '../output.ts'
@@ -55,8 +56,7 @@ export function canonicalOf(
   const target = measures.dimension
   const sizeWord = size && !size.pack ? size.text.toLowerCase() : null
 
-  const byFacts = (value: { min: number; max: number }, id: string): Based | 'unknown' => {
-    if (!isKbUnit(id)) throw new Error(`not a mass or volume unit: ${id}`)
+  const byFacts = (value: { min: number; max: number }, id: KbUnit): Based | 'unknown' => {
     if (dependsOnSystem(id) && system === null) return 'unknown'
     const fact = unitFact(id, system ?? 'uk')
     const base = fact.dimension === 'mass' ? 'g' : 'ml'
@@ -75,9 +75,12 @@ export function canonicalOf(
       if (pack === 'unknown') return pack
       return { ...pack, min: value.min * pack.min, max: value.max * pack.max }
     }
-    if (id === measures.itemName?.trim().toLowerCase()) return { base: 'count', ...value }
+    // The ingredient's own item counts as items for a count ingredient; otherwise a weight the unit names wins.
+    const isItem = id === measures.itemName?.trim().toLowerCase()
+    if (isItem && target === 'count') return { base: 'count', ...value }
     const weight = measures.itemWeights.find((w) => w.name.toLowerCase() === id)
     if (weight) return { base: 'g', min: value.min * weight.grams, max: value.max * weight.grams }
+    if (isItem) return { base: 'count', ...value }
     const typical = kb.packs(ingredient).find((p) => p.noun === id)
     if (!typical) return null
     return { base: typical.unit, min: value.min * typical.amount, max: value.max * typical.amount }
