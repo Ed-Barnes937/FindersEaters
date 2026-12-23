@@ -19,6 +19,54 @@ describe('title', () => {
   })
 })
 
+describe('recipe-level pins', () => {
+  const pin = (field: string, value: unknown): Pin => ({ scope: 'recipe', field, value })
+
+  it('decide title, servings and total time before the rules, as corrections', async () => {
+    const { recipe, flags } = await recipeOf(
+      { title: 'Stew', yield: 'Serves 4', times: { totalTime: 'PT1H' } },
+      [pin('title', 'Beef stew'), pin('servings', 6), pin('total_time', 150)],
+    )
+    expect(recipe.title).toEqual({ source: 'correction', value: 'Beef stew' })
+    expect(recipe.servings).toEqual({ source: 'correction', value: { kind: 'serves', count: 6 } })
+    expect(recipe.totalTime).toEqual({ source: 'correction', value: 150 })
+    expect(flags).toEqual([])
+  })
+
+  it('set servings on a recipe whose servings were unknown, clearing the flag', async () => {
+    const { recipe, flags } = await recipeOf({ yield: 'A crowd' }, [pin('servings', 8)])
+    expect(recipe.servings).toEqual({ source: 'correction', value: { kind: 'serves', count: 8 } })
+    expect(flags).toEqual([])
+  })
+
+  it('keep the yield kind the rule read: a servings pin is a count in that kind', async () => {
+    const { recipe } = await recipeOf({ yield: 'Makes 12 biscuits' }, [pin('servings', 24)])
+    expect(recipe.servings).toEqual({ source: 'correction', value: { kind: 'makes', count: 24 } })
+  })
+
+  it.each([
+    ['title', ''],
+    ['servings', 0],
+    ['servings', '4'],
+    ['total_time', -5],
+  ])('are orphaned when %s takes no value %j, and the rule decides', async (field, value) => {
+    const output = await recipeOf(
+      { title: 'Stew', yield: 'Serves 4', times: { totalTime: 'PT1H' } },
+      [pin(field, value)],
+    )
+    expect(output.recipe.title.value).toBe('Stew')
+    expect(output.recipe.servings.value).toEqual({ kind: 'serves', count: 4 })
+    expect(output.recipe.totalTime.value).toBe(60)
+    expect(output.flags).toContainEqual({
+      target: { scope: 'recipe', field },
+      code: 'orphaned_correction',
+      severity: 'check',
+      answer: value,
+      alternatives: [],
+    })
+  })
+})
+
 describe('total time', () => {
   it.each([
     [{ totalTime: 'PT45M' }, 45],

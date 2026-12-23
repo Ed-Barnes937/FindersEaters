@@ -152,7 +152,7 @@ export async function run(
   })
   // A partial run raises no line flags: the recipe shows "still being read" instead.
   if (answers) flags.push(...pinned.orphaned)
-  const level = recipeLevel(input)
+  const level = recipeLevel(input, pinned.recipe)
   flags.push(...level.flags)
   return {
     engineVersion: engineVersion(config),

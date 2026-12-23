@@ -89,7 +89,10 @@ describe('pins', () => {
   it('for a field not read from pins yet are neither applied nor orphaned', async () => {
     const output = await run(
       sourceOf([LINE]),
-      [linePin('quantity', { min: 1, max: 1 }), { scope: 'recipe', field: 'servings', value: 4 }],
+      [
+        linePin('quantity', { min: 1, max: 1 }),
+        { scope: 'recipe', field: 'unit_system', value: 'martian' },
+      ],
       testDeps({ clef: recordingClef().client }),
     )
     expect(output.flags.filter((f) => f.code === 'orphaned_correction')).toEqual([])

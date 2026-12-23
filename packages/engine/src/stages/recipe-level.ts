@@ -1,5 +1,6 @@
 import { unknownDecision, type Decided } from '../ladder.ts'
 import type { Flag, Servings } from '../output.ts'
+import type { RecipePins } from '../pins.ts'
 import type { SourceDocument } from '../source.ts'
 
 /** Stage 8's rule-decided facts, and the flags they raise. */
@@ -22,17 +23,30 @@ const servingsUnknown: Flag = {
  * Stage 8 by rule (docs/spec/engine-pipeline.md section 3): the title from
  * the input, servings from its yield text.
  */
-export function recipeLevel(input: SourceDocument): RecipeLevel {
-  const flags: Flag[] = []
-  const servings = servingsByRule(input.yield)
-  // Scaling needs servings, so unknown is a check; a rule needs no Clef, so a partial run raises it too.
-  if (!servings) flags.push(servingsUnknown)
+export function recipeLevel(input: SourceDocument, pins: RecipePins): RecipeLevel {
+  const read = servingsByRule(input.yield)
+  const servings: Decided<Servings> =
+    pins.servings !== undefined
+      ? // A servings correction is a count in the kind the rule read ("How many does this serve?", or "make").
+        { source: 'correction', value: { kind: read?.kind ?? 'serves', count: pins.servings } }
+      : read
+        ? { source: 'rule', value: read }
+        : unknownDecision
   const totalTime = totalMinutesByRule(input.times)
   return {
-    title: { source: 'rule', value: input.title },
-    servings: servings ? { source: 'rule', value: servings } : unknownDecision,
-    totalTime: totalTime === null ? unknownDecision : { source: 'rule', value: totalTime },
-    flags,
+    title:
+      pins.title !== undefined
+        ? { source: 'correction', value: pins.title }
+        : { source: 'rule', value: input.title },
+    servings,
+    totalTime:
+      pins.totalTime !== undefined
+        ? { source: 'correction', value: pins.totalTime }
+        : totalTime === null
+          ? unknownDecision
+          : { source: 'rule', value: totalTime },
+    // Scaling needs servings, so unknown is a check; a rule needs no Clef, so a partial run raises it too.
+    flags: servings.source === null ? [servingsUnknown] : [],
   }
 }
 
