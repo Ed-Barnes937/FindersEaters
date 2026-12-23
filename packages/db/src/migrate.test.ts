@@ -1,7 +1,7 @@
 // The release step's migrate (docs/spec/operations.md section 3.1), against
 // throwaway databases of its own so it starts from empty.
 import pg from 'pg'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { connect } from './client.ts'
 import { checkDatabase } from './health.ts'
 import { MIGRATION_LOCK_ID, migrateDatabase } from './migrate.ts'
@@ -12,10 +12,6 @@ let database: EmptyDatabase
 
 beforeEach(async () => {
   database = await createEmptyDatabase('fe_migrate')
-})
-
-afterEach(async () => {
-  await database.drop()
 })
 
 describe('migrateDatabase', () => {

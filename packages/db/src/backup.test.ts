@@ -65,7 +65,6 @@ describe('migrationHistory', () => {
       expect(await migrationHistory(db)).toEqual([])
     } finally {
       await close()
-      await empty.drop()
     }
   })
 })

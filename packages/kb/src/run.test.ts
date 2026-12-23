@@ -150,7 +150,6 @@ describe('kb load', () => {
     database = await createEmptyDatabase('fe_kbcli')
     await migrateDatabase(database.url)
   })
-  afterEach(() => database.drop())
 
   it('loads the artifact once, then reports it is already loaded', async () => {
     await build()
