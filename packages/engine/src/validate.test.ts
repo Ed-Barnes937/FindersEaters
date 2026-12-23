@@ -37,15 +37,22 @@ const kb = testKb([
 /**
  * A fake Clef: every line it is asked about is an ingredient line, quantified
  * unless `kinds` says otherwise, with `ingredients[line]` as its ingredient
- * span; lines named in `notes` are notes.
+ * span; lines named in `notes` are notes. Where it is offered resolution
+ * candidates, it picks `picks[line]`.
  */
 function clefFor(
   ingredients: Record<string, string | null>,
-  { notes = [], kinds = {} }: { notes?: string[]; kinds?: Record<string, string> } = {},
+  {
+    notes = [],
+    kinds = {},
+    picks = {},
+  }: { notes?: string[]; kinds?: Record<string, string>; picks?: Record<string, string> } = {},
 ): ClefClient {
   return {
     ask: (request) => {
       const line = request.state['line'] as string
+      const offered = request.questions['resolve'] as { criteria: object } | undefined
+      const pick = picks[line]
       return Promise.resolve({
         role: choiceAnswer(notes.includes(line) ? 'note' : 'ingredient', [
           'header',
@@ -59,6 +66,7 @@ function clefFor(
           'not_ingredient',
         ]),
         ...extractAnswers(line, { ingredient: ingredients[line] ?? null }),
+        ...(offered && pick ? { resolve: choiceAnswer(pick, Object.keys(offered.criteria)) } : {}),
       })
     },
   }
@@ -150,6 +158,24 @@ describe('the same ingredient twice in one section', () => {
         '100g dragon fruit': 'dragon fruit',
       }),
     )
+    expect(flagsOf(output, 'duplicate_ingredient')).toEqual([])
+  })
+
+  it('does not flag lines that only share an approximated parent', async () => {
+    // "Salted butter" and "unsalted butter" are both approximated to butter;
+    // they may be different ingredients, so only an exact match is a repeat.
+    const lines = ['50g salted butter', '25g unsalted butter']
+    const output = await runOn(
+      lines,
+      clefFor(
+        { '50g salted butter': 'salted butter', '25g unsalted butter': 'unsalted butter' },
+        { picks: { '50g salted butter': 'butter', '25g unsalted butter': 'butter' } },
+      ),
+    )
+    expect(output.lines.map((l) => l.parts[0]!.resolution.value)).toEqual([
+      { kind: 'parent', ingredientId: id(1) },
+      { kind: 'parent', ingredientId: id(1) },
+    ])
     expect(flagsOf(output, 'duplicate_ingredient')).toEqual([])
   })
 

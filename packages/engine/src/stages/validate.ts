@@ -27,9 +27,10 @@ export function validate(lines: Line[]): Question[] {
 
 /**
  * The same ingredient on two quantified lines in one section: every line after
- * the first that names it is flagged, pointing back at the first. A header starts a new section; a line
- * whose role is still unknown does not. Unknown and unresolved resolutions
- * name nothing.
+ * the first that names it is flagged, pointing back at the first. A header
+ * starts a new section; a line whose role is still unknown does not. Only an
+ * exact resolution names the ingredient: two lines approximated to one parent
+ * ("salted butter", "unsalted butter") may be different ingredients.
  */
 function duplicates(lines: Line[]): Question[] {
   const flags: Question[] = []
@@ -39,7 +40,7 @@ function duplicates(lines: Line[]): Question[] {
     if (line.role.value === 'header') seen = new Map()
     for (const part of line.parts) {
       const resolution = part.resolution.value
-      if (part.kind.value !== 'quantified' || !resolution?.ingredientId) continue
+      if (part.kind.value !== 'quantified' || resolution?.kind !== 'exact') continue
       const first = seen.get(resolution.ingredientId)
       if (!first) {
         seen.set(resolution.ingredientId, { lineIndex: line.index, partIndex: part.index })
