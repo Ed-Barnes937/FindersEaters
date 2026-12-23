@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest'
+import {
+  EngineOutput,
+  lineHash,
+  run,
+  type ClefClient,
+  type KbSnapshot,
+  type Pin,
+  type SourceLine,
+} from './index.ts'
+import {
+  choiceAnswer,
+  extractAnswers,
+  sourceOf,
+  testDeps,
+  testKb,
+  unavailableClef,
+} from './testing.ts'
+
+// Stage 9, Validate and flag (docs/spec/engine-pipeline.md sections 3 and 5):
+// rule-only checks over the decided recipe, each finding a flag. The
+// plausibility check is covered with stage 7 in canonical.test.ts and the
+// anchor orphans in pins.test.ts.
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const kb = testKb([
+  { id: id(1), slug: 'butter', names: ['Butter'] },
+  { id: id(2), slug: 'caster-sugar', names: ['Caster sugar'] },
+  {
+    id: id(3),
+    slug: 'egg',
+    names: ['Eggs'],
+    measures: { dimension: 'count', itemName: 'egg', itemWeights: [{ name: 'medium', grams: 58 }] },
+  },
+  { id: id(4), slug: 'milk', names: ['Milk'], measures: { dimension: 'volume' } },
+])
+
+/**
+ * A fake Clef: every line it is asked about is an ingredient line, quantified
+ * unless `kinds` says otherwise, with `ingredients[line]` as its ingredient
+ * span; lines named in `notes` are notes.
+ */
+function clefFor(
+  ingredients: Record<string, string | null>,
+  { notes = [], kinds = {} }: { notes?: string[]; kinds?: Record<string, string> } = {},
+): ClefClient {
+  return {
+    ask: (request) => {
+      const line = request.state['line'] as string
+      return Promise.resolve({
+        role: choiceAnswer(notes.includes(line) ? 'note' : 'ingredient', [
+          'header',
+          'ingredient',
+          'note',
+        ]),
+        compound: choiceAnswer('single', ['single', 'compound', 'alternatives']),
+        kind: choiceAnswer(kinds[line] ?? 'quantified', [
+          'quantified',
+          'unquantified',
+          'not_ingredient',
+        ]),
+        ...extractAnswers(line, { ingredient: ingredients[line] ?? null }),
+      })
+    },
+  }
+}
+
+async function runOn(
+  lines: (string | SourceLine)[],
+  clef: ClefClient,
+  { pins = [], knowledge = kb }: { pins?: Pin[]; knowledge?: KbSnapshot | null } = {},
+) {
+  const output = await run(sourceOf(lines), pins, testDeps({ kb: knowledge, clef }))
+  expect(EngineOutput.parse(output)).toEqual(output)
+  return output
+}
+
+const flagsOf = (output: EngineOutput, code: string) => output.flags.filter((f) => f.code === code)
+
+describe('no ingredient lines', () => {
+  const noIngredientLines = {
+    target: { scope: 'recipe', field: 'lines' },
+    code: 'no_ingredient_lines',
+    severity: 'check',
+    answer: null,
+    alternatives: [],
+  }
+
+  it.each([
+    ['no lines at all', []],
+    ['only headers and notes', ['For the sauce:', 'Serves 4']],
+  ])('flags a recipe with %s', async (_name, lines) => {
+    const output = await runOn(lines, clefFor({}, { notes: ['Serves 4'] }))
+    expect(output.runStatus).toBe('complete')
+    expect(flagsOf(output, 'no_ingredient_lines')).toEqual([noIngredientLines])
+  })
+
+  it('does not flag a recipe with an ingredient line', async () => {
+    const lines = ['For the sauce:', '50g butter']
+    const output = await runOn(lines, clefFor({ '50g butter': 'butter' }))
+    expect(flagsOf(output, 'no_ingredient_lines')).toEqual([])
+  })
+
+  it('raises nothing in a partial run, where a role may still be unknown', async () => {
+    const output = await runOn(['For the sauce:', 'Serves 4'], unavailableClef)
+    expect(output.runStatus).toBe('partial')
+    expect(output.flags).toEqual([])
+  })
+})
+
+describe('the same ingredient twice in one section', () => {
+  const duplicate = (lineIndex: number, ingredientId: string) => ({
+    target: { scope: 'line', lineIndex, partIndex: 0, field: 'ingredient' },
+    code: 'duplicate_ingredient',
+    severity: 'check',
+    answer: { kind: 'exact', ingredientId },
+    alternatives: [],
+  })
+  const ingredients = {
+    '50g butter': 'butter',
+    '25g butter': 'butter',
+    '100g caster sugar': 'caster sugar',
+    'butter, for greasing': 'butter',
+  }
+
+  it('flags each later quantified line naming an ingredient already in its section', async () => {
+    const lines = ['50g butter', '100g caster sugar', '25g butter', '25g butter']
+    const output = await runOn(lines, clefFor(ingredients))
+    expect(flagsOf(output, 'duplicate_ingredient')).toEqual([
+      duplicate(2, id(1)),
+      duplicate(3, id(1)),
+    ])
+  })
+
+  it.each([
+    ['in different sections', ['50g butter', 'For the topping:', '25g butter']],
+    ['when one line is unquantified', ['50g butter', 'butter, for greasing']],
+    ['when the lines are unresolved', ['200g dragon fruit', '100g dragon fruit']],
+  ])('does not flag the same ingredient %s', async (_name, lines) => {
+    const output = await runOn(
+      lines,
+      clefFor({
+        ...ingredients,
+        '200g dragon fruit': 'dragon fruit',
+        '100g dragon fruit': 'dragon fruit',
+      }),
+    )
+    expect(flagsOf(output, 'duplicate_ingredient')).toEqual([])
+  })
+
+  it('raises nothing in a partial run', async () => {
+    const output = await runOn(['50g butter', '25g butter'], unavailableClef)
+    expect(output.flags).toEqual([])
+  })
+})

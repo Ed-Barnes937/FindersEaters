@@ -225,6 +225,8 @@ export const FlagCode = z.enum([
   'tag_suggestion',
   'orphaned_correction',
   'arithmetic_quantity',
+  /** Stage 9: no line of the recipe is an ingredient line (recipe-level, field `lines`). */
+  'no_ingredient_lines',
 ])
 export type FlagCode = z.infer<typeof FlagCode>
 

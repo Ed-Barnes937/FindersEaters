@@ -62,6 +62,7 @@ import {
   type ResolveKb,
 } from './stages/resolve.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
+import { validate } from './stages/validate.ts'
 
 /**
  * The engine's read-only port onto the food knowledge base snapshot
@@ -166,7 +167,7 @@ export async function run(
     return decided.line
   })
   // A partial run raises no line flags: the recipe shows "still being read" instead.
-  if (answers) flags.push(...pinned.orphaned)
+  if (answers) flags.push(...validate(lines), ...pinned.orphaned)
   return {
     engineVersion: engineVersion(config),
     kbVersion: deps.kb?.kbVersion ?? 'none',
