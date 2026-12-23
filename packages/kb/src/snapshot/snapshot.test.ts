@@ -90,6 +90,14 @@ describe('name index', () => {
     old.replacedBy = target.id
     expect(snapshotFromArtifact(a).live(old.id).slug).toBe('red-onion')
   })
+  it('knows the ids it holds, retired ones included', () => {
+    const a = structuredClone(artifact)
+    const old = a.ingredients.find((i) => i.slug === 'onion')!
+    old.retired = true
+    const snapshot = snapshotFromArtifact(a)
+    expect(snapshot.has(old.id)).toBe(true)
+    expect(snapshot.has('00000000-0000-4000-8000-000000000999')).toBe(false)
+  })
   it('looks up slugs and old slug aliases', () => {
     const a = structuredClone(artifact)
     a.ingredients.find((i) => i.slug === 'onion')!.slugAliases.push('bulb')

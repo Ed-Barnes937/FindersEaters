@@ -53,10 +53,15 @@ export interface PinIndex {
 /**
  * Sorts pins onto the lines they anchor to. A pin whose line text changed,
  * whose part no longer exists or whose value the field does not take is
- * orphaned: kept, not applied, flagged with its old value. Pins for fields not
- * read from pins yet are left alone.
+ * orphaned: kept, not applied, flagged with its old value. An ingredient id
+ * `knows` rejects (one the knowledge base does not hold) is a value the field
+ * does not take. Pins for fields not read from pins yet are left alone.
  */
-export function indexPins(input: SourceDocument, pins: Pin[]): PinIndex {
+export function indexPins(
+  input: SourceDocument,
+  pins: Pin[],
+  knows: (ingredientId: string) => boolean,
+): PinIndex {
   const lines: LinePins[] = input.ingredientLines.map(() => ({ kind: new Map() }))
   const orphaned: Flag[] = []
   for (const pin of pins) {
@@ -71,7 +76,8 @@ export function indexPins(input: SourceDocument, pins: Pin[]): PinIndex {
       pin.partIndex === partIndex &&
       // Every line is one part until the split into parts is performed.
       partIndex === 0 &&
-      value.success
+      value.success &&
+      (field !== 'ingredient' || knows(value.data as string))
     if (!applies) {
       orphaned.push({
         target: { scope: 'line', lineIndex: pin.lineIndex, partIndex: pin.partIndex, field },

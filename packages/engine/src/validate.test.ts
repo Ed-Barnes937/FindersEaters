@@ -201,3 +201,44 @@ describe('a unit that cannot measure its ingredient', () => {
     expect(flagsOf(output, 'unit_mismatch')).toEqual([])
   })
 })
+
+describe('a correction to an ingredient the knowledge base does not know', () => {
+  const line = '50g butter'
+  const pin: Pin = {
+    scope: 'line',
+    lineIndex: 0,
+    partIndex: 0,
+    lineHash: lineHash(line),
+    field: 'ingredient',
+    value: id(99),
+  }
+
+  it('is orphaned: kept, not applied, and flagged with its old value', async () => {
+    const output = await runOn([line], clefFor({ [line]: 'butter' }), { pins: [pin] })
+    expect(output.lines[0]!.parts[0]!.resolution).toEqual({
+      source: 'rule',
+      value: { kind: 'exact', ingredientId: id(1) },
+    })
+    expect(output.flags).toEqual([
+      {
+        target: { scope: 'line', lineIndex: 0, partIndex: 0, field: 'ingredient' },
+        code: 'orphaned_correction',
+        severity: 'check',
+        answer: id(99),
+        alternatives: [],
+      },
+    ])
+  })
+
+  it('applies without a knowledge base, which has nothing to check it against', async () => {
+    const output = await runOn([line], clefFor({ [line]: 'butter' }), {
+      pins: [pin],
+      knowledge: null,
+    })
+    expect(output.lines[0]!.parts[0]!.resolution).toEqual({
+      source: 'correction',
+      value: { kind: 'exact', ingredientId: id(99) },
+    })
+    expect(output.flags).toEqual([])
+  })
+})

@@ -68,7 +68,7 @@ import { unitCannotMeasure, validate } from './stages/validate.ts'
  * The engine's read-only port onto the food knowledge base snapshot
  * (`@finders-eaters/kb/snapshot`): what the stages read from it so far.
  */
-export type KbSnapshot = Pick<Kb, 'kbVersion'> & ResolveKb & CanonicalKb
+export type KbSnapshot = Pick<Kb, 'kbVersion' | 'has'> & ResolveKb & CanonicalKb
 
 /** The engine's three ports (docs/spec/engine-pipeline.md section 1). */
 export interface EngineDeps {
@@ -144,7 +144,8 @@ export async function run(
   deps: EngineDeps,
 ): Promise<EngineOutput> {
   const { config } = deps
-  const pinned = indexPins(input, pins)
+  // Without a KB there is nothing to check a pinned ingredient against: it applies.
+  const pinned = indexPins(input, pins, (id) => deps.kb?.has(id) ?? true)
   const drafts = input.ingredientLines.map((line, index) =>
     draftLine(line, index, pinned.lines[index]!, config, deps.kb),
   )

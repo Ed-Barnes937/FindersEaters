@@ -108,7 +108,8 @@ describe('run', () => {
     })
     // A header has no parts, so the kind Clef was asked alongside is dropped, unflagged.
     expect(output.lines[0]?.parts).toEqual([])
-    expect(output.flags).toEqual([])
+    // A recipe of one header has no ingredient lines: stage 9's flag is the only one.
+    expect(output.flags.map((f) => f.code)).toEqual(['no_ingredient_lines'])
     expect(output.runStatus).toBe('complete')
   })
 
