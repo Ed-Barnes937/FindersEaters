@@ -82,8 +82,17 @@ const amount = {
   max: z.number().min(0),
 }
 
-/** A second measure on a line: a slashed conversion, a pack size or an arithmetic term. */
-export const Measure = z.object({ ...amount, unit: UnitId.nullable() })
+/**
+ * A second measure on a line: a slashed conversion, a pack size or an
+ * arithmetic term. Its span covers the amount and the unit ("9oz");
+ * `unitSpan` is the unit's own span, null when it has no unit, so the scale
+ * module can replace the amount and the unit apart.
+ */
+export const Measure = z.object({
+  ...amount,
+  unit: UnitId.nullable(),
+  unitSpan: TextSpan.nullable(),
+})
 export type Measure = z.infer<typeof Measure>
 
 /**

@@ -171,9 +171,15 @@ export function sizeFromLabels(
 ): Size | null {
   const run = firstRun(line, tokens, labels, 'size')
   if (!run) return null
-  const words = tokenise(normalise(run.text).text)
+  const normalised = normalise(run.text)
+  const words = tokenise(normalised.text)
   const amount = isNumber(words[0]) ? amountAt(words, 0, rules) : null
   const unit = amount && amount !== 'vague' ? unitAt(words, amount.end, rules) : null
+  /** The unit's span in the original line, through the run's own normalise offsets. */
+  const unitSpan = (from: number, to: number): [number, number] => [
+    run.start + normalised.offsets[words[from]!.start]![0],
+    run.start + normalised.offsets[words[to - 1]!.end - 1]![1],
+  ]
   const pack =
     amount && amount !== 'vague' && unit && isMeasureUnit(unit) && unit.end === words.length
       ? {
@@ -182,6 +188,7 @@ export function sizeFromLabels(
           min: amount.min,
           max: amount.max,
           unit: unit.id,
+          unitSpan: unitSpan(unit.start, unit.end),
         }
       : null
   return { text: run.text, span: [run.start, run.end], pack }

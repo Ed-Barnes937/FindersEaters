@@ -103,7 +103,10 @@ describe('extract: quantity and unit by rule', () => {
     })
     expect(part.size).toMatchObject({
       source: 'model',
-      value: { text: '400g', pack: { text: '400g', span: [4, 8], min: 400, max: 400, unit: 'g' } },
+      value: {
+        text: '400g',
+        pack: { text: '400g', span: [4, 8], min: 400, max: 400, unit: 'g', unitSpan: [7, 8] },
+      },
     })
     // Structure is review-first; nothing in Extract is flagged.
     expect(output.flags.map((f) => f.code)).toEqual(['review_first'])
@@ -117,7 +120,7 @@ describe('extract: quantity and unit by rule', () => {
     expect(part.unit).toMatchObject({ source: 'rule', value: { id: 'can', text: 'can' } })
     expect(part.size).toMatchObject({
       source: 'model',
-      value: { pack: { text: '400g', min: 400, unit: 'g' } },
+      value: { pack: { text: '400g', min: 400, unit: 'g', unitSpan: [3, 4] } },
     })
   })
 
@@ -136,7 +139,7 @@ describe('extract: quantity and unit by rule', () => {
       value: {
         text: '400g',
         span: [7, 11],
-        pack: { text: '400g', span: [7, 11], min: 400, max: 400, unit: 'g' },
+        pack: { text: '400g', span: [7, 11], min: 400, max: 400, unit: 'g', unitSpan: [10, 11] },
       },
     })
   })
@@ -148,7 +151,7 @@ describe('extract: quantity and unit by rule', () => {
       value: {
         text: '250',
         min: 250,
-        alternative: { text: '9oz', span: [5, 8], min: 9, max: 9, unit: 'oz' },
+        alternative: { text: '9oz', span: [5, 8], min: 9, max: 9, unit: 'oz', unitSpan: [6, 8] },
       },
     })
     expect(part.unit).toMatchObject({ value: { id: 'g' } })
@@ -229,17 +232,17 @@ async function runWith(line: string, answers: Record<string, unknown>, config = 
 
 describe('extract: two-measure arithmetic', () => {
   it.each([
-    ['plus', '1 cup + 2 tbsp milk', '2 tbsp', 2, 'tbsp', 'milk'],
-    ['minus', '2 cups minus 2 tablespoons flour', '2 tablespoons', 2, 'tbsp', 'flour'],
+    ['plus', '1 cup + 2 tbsp milk', '2 tbsp', 2, 'tbsp', [10, 14], 'milk'],
+    ['minus', '2 cups minus 2 tablespoons flour', '2 tablespoons', 2, 'tbsp', [15, 26], 'flour'],
   ])(
     'keeps a %s expression of two measures and flags it',
-    async (operator, line, text, min, unit, ingredient) => {
+    async (operator, line, text, min, unit, unitSpan, ingredient) => {
       const answers = { kind: quantified, ...extractAnswers(line, { ingredient }) }
       const { output, part } = await runWith(line, answers)
 
       expect(part.quantity).toMatchObject({
         source: 'rule',
-        value: { arithmetic: { operator, second: { text, min, max: min, unit } } },
+        value: { arithmetic: { operator, second: { text, min, max: min, unit, unitSpan } } },
       })
       expect(part.unit).toMatchObject({ source: 'rule', value: { id: 'cup' } })
       expect(output.flags).toEqual([

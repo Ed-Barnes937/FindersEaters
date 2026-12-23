@@ -17,13 +17,25 @@ export interface Spec {
   /** A second arithmetic measure ("2 tbsp" in "1 cup plus 2 tbsp"). */
   arith?: { operator: 'plus' | 'minus'; qty: string; min: number; max?: number; unit: string }
   pack?: { qty: string; min: number; unit: string }
-  canonical?: { dimension: 'mass' | 'volume'; unit: 'g' | 'ml'; min: number; max?: number }
+  canonical?: {
+    dimension: 'mass' | 'volume' | 'count'
+    unit: 'g' | 'ml' | 'count'
+    min: number
+    max?: number
+  }
 }
 
 const span = (text: string, find: string, from = 0): [number, number] => {
   const at = text.indexOf(find, from)
   if (at < 0) throw new Error(`"${find}" not in "${text}"`)
   return [at, at + find.length]
+}
+
+/** The first run of letters in `text` from `from`: a measure's unit word ("oz" in "9oz"). */
+const unitSpanFrom = (text: string, from: number): [number, number] => {
+  const match = /\p{L}+/u.exec(text.slice(from))
+  if (!match) throw new Error(`no unit after ${from} in "${text}"`)
+  return [from + match.index, from + match.index + match[0].length]
 }
 
 export function line(index: number, text: string, specs: Spec[]): Line {
@@ -34,6 +46,7 @@ export function line(index: number, text: string, specs: Spec[]): Line {
       min,
       max: max ?? min,
       unit,
+      unitSpan: unitSpanFrom(text, span(text, qty)[0]),
     })
     return {
       index: i,
@@ -52,6 +65,7 @@ export function line(index: number, text: string, specs: Spec[]): Line {
                 min: s.alt.min,
                 max: s.alt.max ?? s.alt.min,
                 unit: s.alt.unit,
+                unitSpan: unitSpanFrom(text, at + s.alt.qty.length),
               }
             })()
           : null,
@@ -66,6 +80,7 @@ export function line(index: number, text: string, specs: Spec[]): Line {
                   min: s.arith.min,
                   max: s.arith.max ?? s.arith.min,
                   unit: s.arith.unit,
+                  unitSpan: unitSpanFrom(text, at + s.arith.qty.length),
                 }
               })(),
             }
