@@ -110,6 +110,15 @@ describe('servings', () => {
     ['Makes 12', 'makes', 12],
     ['Makes 12 biscuits', 'makes', 12],
     ['makes 1 loaf', 'makes', 1],
+    // Ordinary punctuation and whitespace around a form it reads.
+    ['Serves 4.', 'serves', 4],
+    ['Serves 4 ', 'serves', 4],
+    ['serves 4:', 'serves', 4],
+    ['  4 servings.', 'serves', 4],
+    ['4.', 'serves', 4],
+    ['Serves 4, generously', 'serves', 4],
+    ['Makes 12.', 'makes', 12],
+    ['Makes 12, about', 'makes', 12],
   ] as const)('reads "%s" as %s %d, by rule', async (text, kind, count) => {
     const { recipe, flags } = await recipeOf({ yield: text })
     expect(recipe.servings).toEqual({ source: 'rule', value: { kind, count } })
@@ -121,12 +130,27 @@ describe('servings', () => {
     ['Serves 4 to 6', 'serves', 4],
     ['6–8 servings', 'serves', 6],
     ['Makes 12-14 biscuits', 'makes', 12],
+    // Long dashes by escape, so the source holds none: an en dash and an em dash.
+    ['Serves 4\u20136.', 'serves', 4],
+    ['Serves 4 \u2014 6', 'serves', 4],
   ] as const)('reduces the range "%s" to its lower bound', async (text, kind, count) => {
     const { recipe } = await recipeOf({ yield: text })
     expect(recipe.servings).toEqual({ source: 'rule', value: { kind, count } })
   })
 
-  it.each([null, '', 'A crowd', '12 biscuits', 'Serves 0'])(
+  it.each([
+    null,
+    '',
+    'A crowd',
+    '12 biscuits',
+    'Serves 0',
+    // Outside the forms stage 8 reads: no guessing from free text.
+    'Makes about 12',
+    'Yield: 4 servings',
+    '4 portions',
+    '.',
+    'Serves.',
+  ])(
     'is unknown for %j, and flagged for review',
     async (text) => {
       const { recipe, flags } = await recipeOf({ yield: text })

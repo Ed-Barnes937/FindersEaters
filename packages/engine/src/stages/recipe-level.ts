@@ -82,22 +82,29 @@ const DASHES = '-' + String.fromCharCode(0x2013, 0x2014)
 /** A number, or a range ("4-6", "4 to 6") whose lower bound is kept. */
 const AMOUNT = String.raw`(\d+(?:\.\d+)?)(?:\s*(?:[${DASHES}]|to)\s*\d+(?:\.\d+)?)?`
 
+/** What may follow the count in "Serves N ..." and "Makes N ...": a space, or a comma or semicolon and a space. */
+const TAIL = String.raw`(?:\s.*|[,;]\s.*)?`
+
 /** The yield forms stage 8 reads, each with the yield kind it records. */
 const YIELD_FORMS: [RegExp, Servings['kind']][] = [
-  [new RegExp(String.raw`^serves:?\s*${AMOUNT}(?:\s.*)?$`, 'i'), 'serves'],
+  [new RegExp(String.raw`^serves:?\s*${AMOUNT}${TAIL}$`, 'i'), 'serves'],
   [new RegExp(String.raw`^${AMOUNT}\s+servings?$`, 'i'), 'serves'],
   [new RegExp(String.raw`^${AMOUNT}$`), 'serves'],
-  [new RegExp(String.raw`^makes:?\s*${AMOUNT}(?:\s.*)?$`, 'i'), 'makes'],
+  [new RegExp(String.raw`^makes:?\s*${AMOUNT}${TAIL}$`, 'i'), 'makes'],
 ]
+
+/** Trailing punctuation that ends a yield string ("Serves 4.", "serves 4:"), and the space around it. */
+const TRAILING_PUNCTUATION = /[\s.,;:!]+$/
 
 /**
  * Stage 8's servings rule (docs/spec/engine-pipeline.md section 3): "Serves
  * N", "N servings" or a bare number is servings; "Makes N ..." is a count of
  * things made. A range keeps its lower bound (docs/spec/scaling.md section 2).
+ * Surrounding space and trailing punctuation are not part of the form.
  * Anything else, or a count of zero, is null: servings unknown.
  */
 export function servingsByRule(text: string | null): Servings | null {
-  const yieldText = text?.trim() ?? ''
+  const yieldText = (text ?? '').trim().replace(TRAILING_PUNCTUATION, '')
   for (const [form, kind] of YIELD_FORMS) {
     const match = form.exec(yieldText)
     if (!match) continue
