@@ -102,7 +102,7 @@ describe('general auth request limit', () => {
 
 // Every Playwright browser context shares one address, and each page load
 // checks the session, so a full run passes 100 checks in 10 seconds. A
-// test-only setting raises the general limit (../config.ts); one above the
+// test-only setting raises the general limit (the test-only rate limits module); one above the
 // default proves it is raised and still applies.
 const relaxedGeneralTest = serverTest.extend({
   auth: { ...testAuthConfig, requestLimitPer10Seconds: 101 },
@@ -123,7 +123,7 @@ describe('test-only relaxed general auth request limit', () => {
 })
 
 // A local Playwright run signs in more often than five times a minute from one
-// address, so a test-only setting raises the limit (../config.ts). The default
+// address, so a test-only setting raises the limit (the test-only rate limits module). The default
 // above is what every other server gets. The limit here sits one above the
 // default, so the sixth attempt (refused by default) proves it is raised and
 // the seventh proves it still applies.

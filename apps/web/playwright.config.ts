@@ -23,13 +23,6 @@ export const serverEnv = {
   DATABASE_URL_DIRECT: DATABASE_URL,
   BETTER_AUTH_SECRET: 'e2e-only-secret-that-is-long-enough-for-better-auth',
   BETTER_AUTH_URL: `http://localhost:${PORT}`,
-  // The UI flows sign in more than five times a minute from one address.
-  TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE: '1000',
-  // Every browser context shares 127.0.0.1 and every page load checks the
-  // session, so a run passes the default 100 checks in 10 seconds. A refused
-  // check reads as "unknown" and lets the page in instead of sending it to
-  // sign-in.
-  TEST_ONLY_AUTH_REQUEST_LIMIT_PER_10_SECONDS: '10000',
 }
 
 export default defineConfig({
@@ -53,10 +46,11 @@ export default defineConfig({
       },
     },
   ],
-  // Started the way a deploy starts it: the release step, then the server.
+  // Started the way a deploy starts it: the release step, then the server (with
+  // the relaxed auth rate limits the UI flows need, set in code by e2e/server.ts).
   // Ready when `/health` makes its database round-trip.
   webServer: {
-    command: 'node ../server/src/cli.ts release && node ../server/src/main.ts',
+    command: 'node ../server/src/cli.ts release && node e2e/server.ts',
     url: `http://localhost:${PORT}/health`,
     env: serverEnv,
     reuseExistingServer: false,
