@@ -429,9 +429,15 @@ describe('golden harness: recipe tags', () => {
       ingredients: ['400g chopped tomatoes', '2 eggs'],
       method: 'Simmer the tomatoes, then poach the eggs in them.',
     })
-    // The Choices are scored here; the 37 value Nouls (meal, protein, carb, equipment) are asked but not scored yet.
+    // The Choices are scored here; the 37 value Nouls (meal, protein, carb,
+    // equipment) and the meal-type fallback Choice are asked but not scored yet.
     const ids = Object.keys(asked[0]!.questions)
-    expect(ids.filter((id) => !id.includes('__'))).toEqual(['cuisine', 'method', 'effort'])
+    expect(ids.filter((id) => !id.includes('__'))).toEqual([
+      'cuisine',
+      'method',
+      'effort',
+      'meal_fallback',
+    ])
     expect(ids.filter((id) => id.includes('__'))).toHaveLength(37)
     expect(report.recipes).toBe(2)
     expect(report.runs).toEqual({ complete: 2, partial: 0 })

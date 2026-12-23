@@ -171,7 +171,7 @@ function mealFallback(
   )
   const slug = ranked[0]
   if (slug === undefined) return undefined
-  const decided: Decided<boolean | null> = {
+  const decided: Tags['meal'][string] = {
     source: 'model',
     value: true,
     answer: true,
