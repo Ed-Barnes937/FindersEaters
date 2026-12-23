@@ -33,7 +33,11 @@ describe('golden-heldout.yml (manual)', () => {
   const text = workflow('golden-heldout.yml')
 
   it('triggers only on workflow_dispatch', () => {
-    const on = text.slice(text.indexOf('\non:'), text.indexOf('\npermissions:'))
+    const start = text.indexOf('\non:')
+    const end = text.indexOf('\npermissions:')
+    expect(start, 'the workflow has an on: block').toBeGreaterThanOrEqual(0)
+    expect(end, 'the workflow has a permissions: block after on:').toBeGreaterThan(start)
+    const on = text.slice(start, end)
     expect(on).toContain('workflow_dispatch')
     expect(on).not.toMatch(/pull_request|push|schedule|workflow_run/)
   })
@@ -46,6 +50,15 @@ describe('golden-heldout.yml (manual)', () => {
     expect(text).toContain('golden --set heldout --allow-heldout --json')
     expect(text).toContain('actions/upload-artifact@')
     expect(text).toContain('name: golden-heldout-report')
+    expect(text).toContain('if-no-files-found: error')
+  })
+
+  it('uploads the file the CLI writes', () => {
+    const json = text.match(/--json "[^"]*?([^/"]+)"/)?.[1]
+    const upload = text.match(/^\s*path: (.+)$/m)?.[1]
+    expect(json, 'the --json file name').toBeTruthy()
+    expect(upload, 'the artifact path').toBeTruthy()
+    expect(upload?.trim().split('/').pop()).toBe(json)
   })
 
   it('prints only the CLI output to the summary', () => {
