@@ -343,6 +343,55 @@ describe('two windows of the app share one session (decision D16, #129)', () => 
     expect(heard.left).toEqual([{ type: 'discarded', count: 1 }])
   })
 
+  const outOfSight = () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    return () => {
+      visibility.mockReturnValue('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      visibility.mockRestore()
+    }
+  }
+  const offline = () => {
+    onlineManager.setOnline(false)
+    return () => onlineManager.setOnline(true)
+  }
+
+  it.each([
+    ['out of sight', outOfSight],
+    ['offline', offline],
+  ])(
+    'a window %s that hears of a sign-in discards the last account\'s changes but sends nothing until its own session check',
+    async (where, leave) => {
+      const state = { session: 'ann', received: [] as { as: string; vars: unknown }[] }
+      const probe = (vars: unknown) => {
+        state.received.push({ as: state.session, vars })
+        return Promise.resolve()
+      }
+      const { left, right, heard } = await windows(`w6-${where}`, probe)
+      const comeBack = leave()
+      queue(left, { n: 1 }) // Ann's, made while away
+
+      state.session = 'bob'
+      await right.signedInAs('bob')
+      await vi.waitFor(() => expect(heard.left).toEqual([{ type: 'discarded', count: 1 }]))
+      comeBack() // back, but the session check has not answered yet
+      const bob = queue(left, { n: 2 })
+
+      // A third sign-in shows whether Bob's change was still waiting.
+      state.session = 'carol'
+      await right.signedInAs('carol')
+      await vi.waitFor(() => expect(heard.left).toHaveLength(2))
+      await left.signedInAs('carol') // this window's own session check
+      await bob.settled
+      expect(state.received).toEqual([])
+      expect(heard.left).toEqual([
+        { type: 'discarded', count: 1 },
+        { type: 'discarded', count: 1 },
+      ])
+    },
+  )
+
   it('a sign-in as the same user in another window sends the changes this window held for sign-in', async () => {
     const { state, probe, release } = server('ann')
     release()

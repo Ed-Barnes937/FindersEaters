@@ -250,7 +250,11 @@ export function createOfflineClient({
   /** Counts confirmations, so only the latest one confirms anyone. */
   let latestConfirmation = 0
 
-  async function confirm(userId: string) {
+  /**
+   * The server named `userId`: other accounts' changes are discarded, and
+   * theirs are sent once confirmed. `send: false` only discards.
+   */
+  async function confirm(userId: string, { send = true }: { send?: boolean } = {}) {
     const thisConfirmation = ++latestConfirmation
     // The cookie is someone else's from now on: nothing more is sent as the
     // last account while the switch is saved.
@@ -275,7 +279,7 @@ export function createOfflineClient({
     }
     // Someone else was named while this one was saved (Bob, then Carol): the
     // cookie is theirs, so their confirmation is the one that counts.
-    if (thisConfirmation !== latestConfirmation) return
+    if (!send || thisConfirmation !== latestConfirmation) return
     confirmed = userId
     wake()
   }
@@ -288,10 +292,13 @@ export function createOfflineClient({
   }
 
   // Another window shares this one's session cookie: once the server names
-  // someone there, this window sends as them too.
+  // someone there, this window sends as them too. A window out of sight or
+  // offline only discards: the cookie may change again before it is back, so
+  // it waits for its own session check, as after any such gap.
   channel.subscribe((message) => {
     if (message.type === 'signed-in') {
-      void confirm(message.userId)
+      const send = document.visibilityState === 'visible' && onlineManager.isOnline()
+      void confirm(message.userId, { send })
     } else {
       forget()
       queryClient.clear()
