@@ -25,9 +25,15 @@ export type TagAnswers = Record<string, ModelDecision<string>>
 /** The spike's `none` option for a Choice whose taxonomy has no `none` value of its own. */
 const NONE_CRITERION = 'None of the other values fits, or it cannot be told from the recipe.'
 
+/** The question id of one value's Noul in a multi-valued dimension. */
+export const noulId = (dim: string, slug: string) => `${dim}__${slug}`
+
 /**
  * The tag questions, by question id, in taxonomy order. A single-valued
- * dimension is one Choice over its values' definitions plus `none`.
+ * dimension is one Choice over its values' definitions plus `none`. A
+ * multi-valued dimension is one Noul per value, `<dimension>__<value>`, in the
+ * spike's words: the question with `X` or `…` as the value's label in lower
+ * case, then `'<label>' means: <definition>`.
  */
 export function tagQuestions(taxonomy: Taxonomy): Record<string, ClefQuestion> {
   const questions: Record<string, ClefQuestion> = {}
@@ -38,11 +44,16 @@ export function tagQuestions(taxonomy: Taxonomy): Record<string, ClefQuestion> {
       )
       criteria.none ??= NONE_CRITERION
       questions[dim] = choiceQuestion({ instructions: spec.question, criteria })
+      continue
     }
-    // Seam for #44: a multi-valued dimension (meal, protein, carb, equipment)
-    // is one Noul per value, `${dim}__${slug}`, in the spike's words:
-    // `{question with X or … as the label, lowercased} '{label}' means: {definition}`.
-    // The spike's request for those is in fixtures/spike-v01-recipe-request.json.
+    for (const [slug, { label, definition }] of Object.entries(spec.values)) {
+      // The spike's `re.sub(r"\bX\b|…", label.lower(), question)`.
+      const ask = spec.question.replace(/\bX\b|…/g, () => label.toLowerCase())
+      questions[noulId(dim, slug)] = {
+        type: 'noul',
+        instructions: `${ask} '${label}' means: ${definition}`,
+      }
+    }
   }
   return questions
 }

@@ -61,7 +61,7 @@ function answeringClef() {
 }
 
 describe('the recipe-level Clef request', () => {
-  it("asks every recipe once, with the spike's v01 Choice for cuisine, method and effort", async () => {
+  it("asks every recipe once, with the spike's v01 tag questions in its order", async () => {
     const clef = answeringClef()
     const output = await run(spikeRecipe, [], testDeps({ clef: clef.client }))
 
@@ -69,11 +69,10 @@ describe('the recipe-level Clef request', () => {
     const [asked, ...more] = clef.recipeLevel()
     expect(more).toEqual([])
     expect(asked!.state).toEqual(spike.state)
-    // The Noul dimensions (meal, protein, carb, equipment) come with #44.
-    expect(Object.keys(asked!.questions)).toEqual(['cuisine', 'method', 'effort'])
-    for (const id of ['cuisine', 'method', 'effort']) {
-      expect(asked!.questions[id], id).toEqual(spike.questions[id])
-    }
+    // A Choice for cuisine, method and effort; one Noul per value of meal,
+    // protein, carb and equipment, as `<dimension>__<value>`.
+    expect(Object.keys(asked!.questions)).toEqual(Object.keys(spike.questions))
+    expect(asked!.questions).toEqual(spike.questions)
   })
 
   it('carries the unit system question in the same request when the recipe needs one', async () => {
@@ -93,7 +92,7 @@ describe('the recipe-level Clef request', () => {
       line: '1 cup milk',
       source_site: 'example.com',
     })
-    expect(Object.keys(asked!.questions)).toEqual(['cuisine', 'method', 'effort', 'unit_system'])
+    expect(Object.keys(asked!.questions)).toEqual([...Object.keys(spike.questions), 'unit_system'])
     expect(output.recipe.unitSystem).toMatchObject({ source: 'model', value: 'us' })
   })
 
