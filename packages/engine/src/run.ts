@@ -62,7 +62,7 @@ import {
   type ResolveKb,
 } from './stages/resolve.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
-import { validate } from './stages/validate.ts'
+import { unitCannotMeasure, validate } from './stages/validate.ts'
 
 /**
  * The engine's read-only port onto the food knowledge base snapshot
@@ -279,10 +279,11 @@ export async function run(
     }
 
     /**
-     * Stage 7 and its plausibility check (stage 9). A line with a resolved
-     * ingredient gets its canonical amount, or an info flag when there is no
-     * conversion path; an unresolved line, or one whose resolution is still
-     * open, skips the stage. The amount is flagged when over the limits or zero.
+     * Stage 7 and the stage 9 checks that read its result. A line with a
+     * resolved ingredient gets its canonical amount, or an info flag when there
+     * is no conversion path (a check flag when the unit cannot measure the
+     * ingredient); an unresolved line, or one whose resolution is still open,
+     * skips the stage. The amount is flagged when over the limits or zero.
      */
     function canonicalFor(measure: PartMeasure, resolution: Part['resolution']): Part['canonical'] {
       const quantity = measure.quantity.value
@@ -299,13 +300,29 @@ export async function run(
               deps.kb,
             )
       if (found?.kind === 'no_conversion') {
-        lineFlags.push({
-          target: target('quantity'),
-          code: 'no_conversion',
-          severity: 'info',
-          answer: quantity,
-          alternatives: [],
-        })
+        // Stage 9 asks about a unit that cannot measure the ingredient instead of noting it.
+        const unit = measure.unit.value
+        const mismatch =
+          ingredient !== null &&
+          deps.kb !== null &&
+          unitCannotMeasure(unit, deps.kb.measures(ingredient).dimension)
+        lineFlags.push(
+          mismatch
+            ? {
+                target: target('unit'),
+                code: 'unit_mismatch',
+                severity: 'check',
+                answer: unit,
+                alternatives: [],
+              }
+            : {
+                target: target('quantity'),
+                code: 'no_conversion',
+                severity: 'info',
+                answer: quantity,
+                alternatives: [],
+              },
+        )
       }
       const value = found?.kind === 'converted' ? found.value : null
       const { maxGrams, maxMillilitres, flagZero } = config.plausibility

@@ -152,3 +152,52 @@ describe('the same ingredient twice in one section', () => {
     expect(output.flags).toEqual([])
   })
 })
+
+describe('a unit that cannot measure its ingredient', () => {
+  const ingredients = {
+    '500ml eggs': 'eggs',
+    '200g eggs': 'eggs',
+    '1 cup caster sugar': 'caster sugar',
+    '2 tbsp milk': 'milk',
+  }
+
+  it('flags a mass or volume unit on a counted ingredient with no conversion, in place of no_conversion', async () => {
+    const output = await runOn(['500ml eggs'], clefFor(ingredients))
+    const part = output.lines[0]!.parts[0]!
+    expect(part.canonical).toEqual({ source: null, value: null })
+    expect(output.flags.filter((f) => f.code !== 'review_first')).toEqual([
+      {
+        target: { scope: 'line', lineIndex: 0, partIndex: 0, field: 'unit' },
+        code: 'unit_mismatch',
+        severity: 'check',
+        answer: part.unit.value,
+        alternatives: [],
+      },
+    ])
+  })
+
+  it('flags it when a correction points the line at a counted ingredient', async () => {
+    const line = '500ml milk'
+    const pin: Pin = {
+      scope: 'line',
+      lineIndex: 0,
+      partIndex: 0,
+      lineHash: lineHash(line),
+      field: 'ingredient',
+      value: id(3),
+    }
+    const output = await runOn([line], clefFor({ [line]: 'milk' }), { pins: [pin] })
+    expect(output.flags.map((f) => [f.code, f.target])).toEqual([
+      ['unit_mismatch', { scope: 'line', lineIndex: 0, partIndex: 0, field: 'unit' }],
+    ])
+  })
+
+  it.each([
+    ['a mass of a counted ingredient with an item weight', '200g eggs'],
+    ['a volume of a mass ingredient with no density (a knowledge base gap)', '1 cup caster sugar'],
+    ['a volume of a volume ingredient', '2 tbsp milk'],
+  ])('does not flag %s', async (_name, line) => {
+    const output = await runOn([line], clefFor(ingredients))
+    expect(flagsOf(output, 'unit_mismatch')).toEqual([])
+  })
+})

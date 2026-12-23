@@ -1,4 +1,6 @@
-import type { Flag, Line } from '../output.ts'
+import type { Measures } from '@finders-eaters/kb/snapshot'
+import type { Flag, Line, Unit } from '../output.ts'
+import { isKbUnit } from './unit-system.ts'
 
 /**
  * Stage 9, Validate and flag (docs/spec/engine-pipeline.md section 3): rule
@@ -55,4 +57,15 @@ function duplicates(lines: Line[]): Flag[] {
     }
   }
   return flags
+}
+
+/**
+ * A unit that cannot measure its ingredient ("500ml eggs"): a mass or volume
+ * unit on a counted ingredient that stage 7 found no conversion for. Stage 7
+ * flags any other line with no conversion path `no_conversion` (info): a
+ * volume of a mass ingredient with no density is a knowledge base gap, not a
+ * wrong unit.
+ */
+export function unitCannotMeasure(unit: Unit | null, dimension: Measures['dimension']): boolean {
+  return unit !== null && isKbUnit(unit.id) && dimension === 'count'
 }
