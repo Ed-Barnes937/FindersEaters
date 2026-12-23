@@ -7,7 +7,7 @@ import { createReplayClient } from './cassette.ts'
 import { envelope, json, startFakeServer, type FakeServer } from './fake-server.ts'
 import { record, type RecordIo } from './record.ts'
 import { run } from '../run.ts'
-import { noKb, sourceOf } from '../testing.ts'
+import { sourceOf } from '../testing.ts'
 
 const ACCOUNT = 'acc-SECRET-1234'
 const TOKEN = 'tok-SECRET-9999'
@@ -136,7 +136,7 @@ describe('record (live, against a local fake server)', () => {
       answerFingerprint: defaultConfig.model.answerFingerprint,
     })
     const output = await run(sourceOf(['Marinade']), [], {
-      kb: noKb,
+      kb: null,
       clef,
       config: defaultConfig,
     })

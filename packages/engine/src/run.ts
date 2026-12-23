@@ -52,7 +52,15 @@ import {
   type UnitSystemOption,
 } from './stages/unit-system.ts'
 import { normalise, type Normalised } from './stages/normalise.ts'
-import { resolveByRule, type ResolveKb } from './stages/resolve.ts'
+import {
+  candidatesFor,
+  NONE,
+  resolutionOf,
+  resolveByRule,
+  UNRESOLVED,
+  type Candidate,
+  type ResolveKb,
+} from './stages/resolve.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
 
 /**
@@ -63,7 +71,11 @@ export type KbSnapshot = Pick<Kb, 'kbVersion'> & ResolveKb
 
 /** The engine's three ports (docs/spec/engine-pipeline.md section 1). */
 export interface EngineDeps {
-  kb: KbSnapshot
+  /**
+   * Null only in tooling run before a KB artifact is built: stage 5 then
+   * decides nothing (every resolution is unknown) and the KB version reads `none`.
+   */
+  kb: KbSnapshot | null
   clef: ClefClient
   config: EngineConfig
 }
@@ -82,12 +94,14 @@ interface Draft {
   measure: Reading | null
   /** The optional mark as the rules read it, and their ingredient, prep and note proposals, or null. */
   words: Words | null
+  /** Stage 5's candidates for Clef to pick from, when the line asks `resolve`. */
+  candidates: Candidate[]
   /** Clef question ids this line still needs, in request order. */
   ask: LineQuestion[]
 }
 
 /** A line's Clef questions, by their v2 framing ids; `extract` is one question per word token. */
-type LineQuestion = 'role' | 'compound' | 'kind' | 'extract'
+type LineQuestion = 'role' | 'compound' | 'kind' | 'extract' | 'resolve'
 
 /** Clef's token labels for one line, in token order. */
 interface TokenAnswers {
@@ -115,6 +129,8 @@ type LineAnswers = Partial<{
   compound: ModelDecision<Split>
   kind: ModelDecision<LineKind>
   extract: TokenAnswers
+  /** Clef's pick among the line's candidates, by option key. */
+  resolve: ModelDecision<string>
 }>
 
 /**
@@ -129,7 +145,7 @@ export async function run(
   const { config } = deps
   const pinned = indexPins(input, pins)
   const drafts = input.ingredientLines.map((line, index) =>
-    draftLine(line, index, pinned.lines[index]!, config),
+    draftLine(line, index, pinned.lines[index]!, config, deps.kb),
   )
   // Stage 6's recipe-level question needs only the lines as written, so it goes with the rest.
   const systemByRule = systemOfDomain(input.sourceDomain, config.rules.unitSystem)
@@ -153,7 +169,7 @@ export async function run(
   if (answers) flags.push(...pinned.orphaned)
   return {
     engineVersion: engineVersion(config),
-    kbVersion: deps.kb.kbVersion,
+    kbVersion: deps.kb?.kbVersion ?? 'none',
     runStatus: answers ? 'complete' : 'partial',
     lines,
     recipe: {
@@ -220,9 +236,9 @@ export async function run(
     }
 
     /**
-     * Stage 5: pin, then rule. A not-an-ingredient line has no ingredient, so
-     * it is never unresolved. Without a span (Clef not asked or down) nothing
-     * is decided.
+     * Stage 5: pin, then rule, then Clef's pick among the candidates. A
+     * not-an-ingredient line has no ingredient, so it is never unresolved.
+     * Without a span (Clef down) or a KB nothing is decided.
      */
     function resolve(
       kind: Decided<LineKind>,
@@ -230,9 +246,34 @@ export async function run(
     ): Part['resolution'] {
       if (draft.ingredient) return draft.ingredient
       if (kind.value === 'not_ingredient') return { source: 'rule', value: null }
-      if (ingredient.source === null) return unknownDecision
-      // The Clef rung (#132) picks over candidates where the rule leaves it open.
-      return resolveByRule(ingredient.value?.text ?? null, deps.kb) ?? unknownDecision
+      const { kb } = deps
+      if (ingredient.source === null || !kb) return unknownDecision
+      const span = ingredient.value?.text ?? null
+      const byRule = resolveByRule(span, kb)
+      if (byRule) return byRule
+      // Clef was offered no candidates, yet its span has hits: the candidates come
+      // from the line's word tokens and the span is the line's text, punctuation
+      // and all ("half & half cream"). Unresolved: unknown beats wrong.
+      if (!clef.resolve) return { source: 'rule', value: UNRESOLVED }
+      const of = (key: string) => resolutionOf(key, draft.candidates, span, kb)
+      const picked: ModelDecision<Resolution> = {
+        source: 'model',
+        value: of(clef.resolve.answer),
+        answer: of(clef.resolve.answer),
+        confidence: clef.resolve.confidence,
+        alternatives: clef.resolve.alternatives.map((a) => ({
+          value: of(a.value),
+          probability: a.probability,
+        })),
+      }
+      const mode = config.questions.resolveIngredient
+      const flag = reviewFlag(picked, mode, target('ingredient'))
+      if (!flag) return picked
+      lineFlags.push(flag)
+      // Review-first applies no pick: resolution is left unknown, the flag offers
+      // it (docs/spec/engine-pipeline.md section 4). Below the gate the line
+      // stays unresolved; the flag offers the top candidate.
+      return mode.mode === 'review-first' ? unknownDecision : { ...picked, value: UNRESOLVED }
     }
 
     /**
@@ -487,6 +528,7 @@ function draftLine(
   index: number,
   pins: LinePins,
   config: EngineConfig,
+  kb: KbSnapshot | null,
 ): Draft {
   const { rules } = config
   const normalised = normalise(line.text)
@@ -517,6 +559,10 @@ function draftLine(
   if (mayBeIngredientLine && !kind) ask.push('kind')
   // Clef's token labels decide or confirm the words of every line that may be an ingredient.
   if (mayBeIngredientLine && kind?.value !== 'not_ingredient') ask.push('extract')
+  // Stage 5's question joins the same request, so only a line asking Extract asks it.
+  const candidates =
+    ask.includes('extract') && !ingredient && kb ? resolveCandidates(line.text, words, kb) : []
+  if (candidates.length > 0) ask.push('resolve')
   return {
     index,
     original: line.text,
@@ -527,8 +573,26 @@ function draftLine(
     ingredient,
     measure,
     words,
+    candidates,
     ask,
   }
+}
+
+/**
+ * Stage 5's candidates, built before Clef is asked. Where the rules read the
+ * ingredient span, the decided span is theirs: a span the rule settles needs
+ * no candidates. Otherwise Clef labels the span in the same request, so the
+ * candidates come from every run of the line's words, which covers any span
+ * it can pick.
+ */
+function resolveCandidates(text: string, words: Words | null, kb: KbSnapshot): Candidate[] {
+  if (words) {
+    const span = words.ingredient?.text ?? null
+    if (span === null || resolveByRule(span, kb)) return []
+    return candidatesFor(span, kb)
+  }
+  const tokens = [...wordTokens(text).values()]
+  return tokens.length === 0 ? [] : candidatesFor(tokens.map((t) => t.text).join(' '), kb)
 }
 
 /**
@@ -582,12 +646,24 @@ async function askClef(
           ...tokens.values(),
         ])
         for (const id of draft.ask) {
+          if (id === 'resolve') continue
           if (id !== 'extract') questions[id] = choiceQuestion(framing.questions[id])
           else {
             for (const [tokenId, token] of tokens) {
               questions[tokenId] = tokenQuestion(framing.questions.token, draft.original, token)
             }
             if (tokens.size > 0) questions.ingredient_span = spanPick.question
+          }
+        }
+        if (draft.ask.includes('resolve')) {
+          const template = framing.questions.resolve
+          questions.resolve = {
+            type: 'choice',
+            instructions: template.instructions,
+            criteria: {
+              ...Object.fromEntries(draft.candidates.map((c) => [c.key, c.name])),
+              ...template.criteria,
+            },
           }
         }
         // The v2 framing's state is the line as captured (the spike sent the raw line).
@@ -616,6 +692,13 @@ async function askClef(
                 ),
                 span: modelDecision(raw.ingredient_span, spanPick.options, confidenceFormula),
               }
+              break
+            case 'resolve':
+              answers.resolve = modelDecision(
+                raw[id],
+                [...draft.candidates.map((c) => c.key), NONE],
+                confidenceFormula,
+              )
               break
           }
         }

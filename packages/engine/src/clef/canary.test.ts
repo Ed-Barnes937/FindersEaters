@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defaultConfig } from '../config.ts'
 import type { ClefClient, ClefRequest } from '../clef.ts'
 import { GoldenSet } from '../golden/index.ts'
+import { goldenClef } from '../golden/golden-clef.ts'
+import { formatReport } from '../golden/harness.ts'
 import {
   canaryFingerprint,
   collectRequests,
@@ -215,5 +217,39 @@ describe('runCanary', () => {
     })
     expect(result.status).toBe('over-budget')
     expect(server.requests).toHaveLength(0)
+  })
+
+  it('runs with no KB, so its report leaves resolution unknown rather than unresolved', async () => {
+    const lines = GoldenSet.parse({
+      lines: [
+        {
+          id: 'D1',
+          line: '200g basmati rice',
+          source: 't',
+          role: 'ingredient',
+          compound: 'single',
+          kind: 'quantified',
+          fields: {
+            quantity: '200',
+            unit: 'g',
+            size: null,
+            ingredient: 'basmati rice',
+            prep: null,
+            note: null,
+          },
+          resolve: { candidates: { rice_basmati: 'basmati rice' }, expected: 'rice_basmati' },
+        },
+      ],
+      recipes: [],
+    })
+    const result = await runCanary({
+      golden: lines,
+      client: goldenClef(lines.lines),
+      config: defaultConfig,
+    })
+    const resolve = result.report.fields.find((f) => f.field === 'resolve.ingredient')
+    expect(result.report.runs).toEqual({ complete: 1, partial: 0 })
+    expect(resolve?.byKind).toBeUndefined()
+    expect(formatReport(result.report)).not.toContain('unresolved')
   })
 })
