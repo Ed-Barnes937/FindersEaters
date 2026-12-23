@@ -1,7 +1,9 @@
+import type { KbSnapshot as Kb } from '@finders-eaters/kb/snapshot'
 import type { EngineConfig } from '../config.ts'
 import type { Question } from '../flags.ts'
 import { unknownDecision, type Decided, type ModelDecision } from '../ladder.ts'
-import type { Tags } from '../output.ts'
+import type { Line, Tags } from '../output.ts'
+import { countedIngredients } from './diet.ts'
 import type { TagPins } from '../pins.ts'
 import type { NoulAnswers, TagAnswers } from './recipe-request.ts'
 
@@ -73,7 +75,10 @@ export function decideChoiceTags(
  * or above the value's threshold, and below it only offered as a
  * `tag_suggestion` on `tag:<dimension>:<value>`; Clef's no is a known no at or
  * above the threshold and unknown below it, and suggests nothing. With no
- * answers (Clef unavailable) every unpinned value is unknown.
+ * answers (Clef unavailable) every unpinned value is unknown. A `protein`
+ * yes also passes the protein gate: where the gate fails it is a known no
+ * with no suggestion, and where it cannot tell the value is unknown and
+ * offered as a suggestion.
  *
  * Meal type always has a value: when none passes, the fallback Choice's pick
  * is applied and flagged `meal_type_fallback` (in place of any suggestion for
@@ -84,6 +89,7 @@ export function decideNoulTags(
   answers: NoulTagAnswers | undefined,
   pins: Map<string, TagPins>,
   config: EngineConfig,
+  protein: ProteinGate,
 ): { tags: Pick<Tags, NoulDimension>; flags: Question[] } {
   const flags: Question[] = []
   const decide = (dim: NoulDimension, slug: string): Decided<boolean | null> => {
@@ -94,7 +100,11 @@ export function decideNoulTags(
     if (!answer) return unknownDecision
     const gate = config.tagValueGates[dim]?.[slug]
     const clears = gate !== undefined && answer.confidence >= gate
-    if (answer.answer && !clears) {
+    if (!answer.answer) return { ...answer, value: clears ? false : null }
+    const checked = dim === 'protein' ? protein(slug) : 'pass'
+    // The ingredients say it is not a main protein: a known no, offered to no one.
+    if (checked === 'fail') return { ...answer, value: false }
+    if (!clears || checked === 'unknown') {
       flags.push({
         target: { scope: 'recipe', field: `tag:${dim}:${slug}` },
         code: 'tag_suggestion',
@@ -104,7 +114,7 @@ export function decideNoulTags(
         alternatives: [],
       })
     }
-    return { ...answer, value: clears ? answer.answer : null }
+    return { ...answer, value: clears && checked === 'pass' ? true : null }
   }
   const tags = Object.fromEntries(
     NOUL_DIMENSIONS.map((dim) => {
@@ -117,6 +127,32 @@ export function decideNoulTags(
   tags.meal[fallback.slug] = fallback.decided
   const field = `tag:meal:${fallback.slug}`
   return { tags, flags: [...flags.filter((f) => f.target.field !== field), fallback.flag] }
+}
+
+/** What the ingredients say of one `protein` value. */
+export type ProteinGate = (protein: string) => 'pass' | 'fail' | 'unknown'
+
+/** What the protein gate reads from the knowledge base snapshot: the branches and the "is a" chain. */
+export type ProteinKb = Pick<Kb, 'proteinBranches' | 'isA' | 'has'>
+
+/**
+ * The protein gate (docs/spec/tag-taxonomy.md, "Applying tags"): a value
+ * passes when a counted line (as diet derivation counts them) resolves under
+ * one of its branches in the "is a" hierarchy. It fails when every counted
+ * line is resolved and none is under a branch. Unknown beats wrong, so it
+ * cannot tell when a counted line is not resolved, when the knowledge base
+ * has no branch for the value, or when there is no knowledge base (null).
+ */
+export function proteinGate(lines: Line[], kb: ProteinKb | null): ProteinGate {
+  if (kb === null) return () => 'unknown'
+  const counted = countedIngredients(lines)
+  const resolved = counted.filter((id): id is string => id !== null && kb.has(id))
+  return (protein) => {
+    const branches = kb.proteinBranches(protein)
+    if (branches.length === 0) return 'unknown'
+    if (resolved.some((id) => branches.some((branch) => kb.isA(id, branch)))) return 'pass'
+    return resolved.length === counted.length ? 'fail' : 'unknown'
+  }
 }
 
 /**

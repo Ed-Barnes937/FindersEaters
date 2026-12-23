@@ -128,6 +128,13 @@ describe('ancestors', () => {
   })
 })
 
+describe('protein branches', () => {
+  it('gives the branch nodes of a protein, and none for a protein the KB has no branch for', () => {
+    expect(kb.proteinBranches('chicken')).toEqual([id('chicken')])
+    expect(kb.proteinBranches('beef')).toEqual([])
+  })
+})
+
 describe('measures, packs and aisles', () => {
   it('gives the canonical measure, item weights and density', () => {
     const onion = kb.measures(id('onion'))

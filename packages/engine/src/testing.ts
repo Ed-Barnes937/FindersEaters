@@ -40,6 +40,8 @@ export interface TestIngredient {
   parents?: string[]
   madeFrom?: string[]
   dietary?: Partial<Dietary>
+  /** The main-protein tag value whose branch starts at this ingredient. */
+  protein?: string
   measures?: {
     dimension: 'count' | 'volume' | 'mass'
     itemName?: string
@@ -169,7 +171,9 @@ export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): Kb
     ),
     aisles: [],
     scalingFlags: [],
-    proteinBranches: [],
+    proteinBranches: ingredients.flatMap(({ id, protein }) =>
+      protein === undefined ? [] : [{ protein, ingredient: id }],
+    ),
     alwaysHaveSuggestions: [],
     expectations: [],
     audit: { candidates: [], madeFromCandidates: [] },

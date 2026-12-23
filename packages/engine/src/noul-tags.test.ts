@@ -35,11 +35,12 @@ const tagFlags = (output: EngineOutput) =>
 
 describe('the Noul tag dimensions', () => {
   it('applies a value at or above its threshold, with its source, confidence and alternatives', async () => {
-    const output = await run(recipe, [], testDeps({ clef: noulClef({ protein__chicken: 0.95 }) }))
+    // Carb is not gated by the ingredients (protein is: see protein-gate.test.ts).
+    const output = await run(recipe, [], testDeps({ clef: noulClef({ carb__rice: 0.95 }) }))
 
     expect(output.runStatus).toBe('complete')
     // |2 * 0.95 - 1| = 0.9
-    expect(output.recipe.tags.protein.chicken).toEqual({
+    expect(output.recipe.tags.carb.rice).toEqual({
       source: 'model',
       value: true,
       answer: true,
@@ -119,15 +120,15 @@ describe('the Noul tag dimensions', () => {
       ...defaultConfig,
       tagValueGates: {
         ...defaultConfig.tagValueGates,
-        protein: { ...defaultConfig.tagValueGates.protein, chicken: 0.95 },
+        carb: { ...defaultConfig.tagValueGates.carb, rice: 0.95 },
       },
     }
-    const clef = noulClef({ protein__chicken: 0.95, protein__pork: 0.95 })
+    const clef = noulClef({ carb__rice: 0.95, carb__pasta: 0.95 })
     const output = await run(recipe, [], testDeps({ clef, config }))
 
-    expect(output.recipe.tags.protein.chicken).toMatchObject({ value: null, answer: true })
-    expect(output.recipe.tags.protein.pork).toMatchObject({ value: true })
-    expect(tagFlags(output)).toMatchObject([{ target: { field: 'tag:protein:chicken' } }])
+    expect(output.recipe.tags.carb.rice).toMatchObject({ value: null, answer: true })
+    expect(output.recipe.tags.carb.pasta).toMatchObject({ value: true })
+    expect(tagFlags(output)).toMatchObject([{ target: { field: 'tag:carb:rice' } }])
   })
 
   it('leaves every value unknown when Clef is down, and the run partial, with no knowledge base', async () => {
@@ -247,12 +248,12 @@ describe('Noul tag pins', () => {
 
   it('settle their own value as a correction, and leave the others to Clef', async () => {
     const pins = [pin('tag:protein:pork', 'add'), pin('tag:protein:chicken', 'remove')]
-    const clef = noulClef({ protein__chicken: 1, protein__beef: 1 })
+    const clef = noulClef({ protein__chicken: 1, carb__rice: 1 })
     const output = await run(recipe, pins, testDeps({ clef }))
 
     expect(output.recipe.tags.protein.pork).toEqual({ source: 'correction', value: true })
     expect(output.recipe.tags.protein.chicken).toEqual({ source: 'correction', value: false })
-    expect(output.recipe.tags.protein.beef).toMatchObject({ source: 'model', value: true })
+    expect(output.recipe.tags.carb.rice).toMatchObject({ source: 'model', value: true })
     expect(tagFlags(output)).toEqual([])
   })
 

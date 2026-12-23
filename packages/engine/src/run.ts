@@ -72,14 +72,18 @@ import {
   type ResolveKb,
 } from './stages/resolve.ts'
 import { roleByRule, splitPoints } from './stages/segment.ts'
-import { decideChoiceTags, decideNoulTags } from './stages/tags.ts'
+import { decideChoiceTags, decideNoulTags, proteinGate, type ProteinKb } from './stages/tags.ts'
 import { unitCannotMeasure, validate } from './stages/validate.ts'
 
 /**
  * The engine's read-only port onto the food knowledge base snapshot
  * (`@finders-eaters/kb/snapshot`): what the stages read from it so far.
  */
-export type KbSnapshot = Pick<Kb, 'kbVersion' | 'has'> & ResolveKb & CanonicalKb & DietKb
+export type KbSnapshot = Pick<Kb, 'kbVersion' | 'has'> &
+  ResolveKb &
+  CanonicalKb &
+  DietKb &
+  ProteinKb
 
 /** The engine's three ports (docs/spec/engine-pipeline.md section 1). */
 export interface EngineDeps {
@@ -196,7 +200,12 @@ export async function run(
   flags.push(...level.flags)
   // Clef unavailable leaves every unpinned tag unknown (and raises no suggestion).
   const choiceTags = decideChoiceTags(answers?.tags, pinned.recipe.tags, config)
-  const noulTags = decideNoulTags(answers ?? undefined, pinned.recipe.tags, config)
+  const noulTags = decideNoulTags(
+    answers ?? undefined,
+    pinned.recipe.tags,
+    config,
+    proteinGate(lines, deps.kb),
+  )
   flags.push(...choiceTags.flags, ...noulTags.flags)
   return {
     engineVersion: engineVersion(config),

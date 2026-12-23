@@ -43,6 +43,28 @@ const VEGETARIAN_READS_OTHER_ANIMAL = new Set(['gelatin', 'rennet', 'cheese'])
  */
 export function deriveDiet(lines: Line[], kb: DietKb | null): Diet[] {
   if (kb === null) return []
+  const counted = countedIngredients(lines)
+  if (counted.length === 0 || counted.some((id) => id === null)) return []
+  const facts = (counted as string[]).map((id) => ({ id, dietary: kb.dietary(id) }))
+  return Diet.options.filter((diet) =>
+    facts.every(({ id, dietary }) => {
+      const needs = [...NEEDS_NO[diet]]
+      if (diet === 'vegetarian' && readsOtherAnimal(id, kb)) {
+        needs.push('contains_other_animal_product')
+      }
+      return needs.every((property) => dietary[property] === 'no')
+    }),
+  )
+}
+
+/**
+ * The ingredient each counted line resolves to, null where it is not known:
+ * an ingredient line's quantified or unquantified parts (optional ones
+ * included). A line whose role, kind or resolution is not decided, or an
+ * alternatives line read as one part (its other alternatives uncounted),
+ * counts as null.
+ */
+export function countedIngredients(lines: Line[]): (string | null)[] {
   const counted: (string | null)[] = []
   for (const line of lines) {
     if (line.role.value === 'header' || line.role.value === 'note') continue
@@ -56,17 +78,7 @@ export function deriveDiet(lines: Line[], kb: DietKb | null): Diet[] {
       counted.push(resolution?.ingredientId ?? null)
     }
   }
-  if (counted.length === 0 || counted.some((id) => id === null)) return []
-  const facts = (counted as string[]).map((id) => ({ id, dietary: kb.dietary(id) }))
-  return Diet.options.filter((diet) =>
-    facts.every(({ id, dietary }) => {
-      const needs = [...NEEDS_NO[diet]]
-      if (diet === 'vegetarian' && readsOtherAnimal(id, kb)) {
-        needs.push('contains_other_animal_product')
-      }
-      return needs.every((property) => dietary[property] === 'no')
-    }),
-  )
+  return counted
 }
 
 function readsOtherAnimal(id: string, kb: DietKb): boolean {
