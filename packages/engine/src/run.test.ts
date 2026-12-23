@@ -140,6 +140,9 @@ describe('run', () => {
         code: 'low_confidence',
         severity: 'check',
         answer: 'unquantified',
+        // A kind has no words of its own: the whole line.
+        span: [0, 27],
+        related: null,
         alternatives: [
           { value: 'quantified', probability: 0.35 },
           { value: 'not_ingredient', probability: 0.05 },
@@ -173,6 +176,8 @@ describe('run', () => {
         code: 'review_first',
         severity: 'check',
         answer: 'single',
+        span: [0, 28],
+        related: null,
         alternatives: [
           { value: 'compound', probability: 0 },
           { value: 'alternatives', probability: 0 },

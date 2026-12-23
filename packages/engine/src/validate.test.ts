@@ -83,6 +83,8 @@ describe('no ingredient lines', () => {
     severity: 'check',
     answer: null,
     alternatives: [],
+    span: null,
+    related: null,
   }
 
   it.each([
@@ -108,12 +110,16 @@ describe('no ingredient lines', () => {
 })
 
 describe('the same ingredient twice in one section', () => {
-  const duplicate = (lineIndex: number, ingredientId: string) => ({
+  const duplicate = (lineIndex: number, ingredientId: string, earlier: number) => ({
     target: { scope: 'line', lineIndex, partIndex: 0, field: 'ingredient' },
     code: 'duplicate_ingredient',
     severity: 'check',
     answer: { kind: 'exact', ingredientId },
     alternatives: [],
+    // The ingredient's words in "25g butter".
+    span: [4, 10],
+    // "Butter is also on line 1": the first line in the section naming it.
+    related: { lineIndex: earlier, partIndex: 0 },
   })
   const ingredients = {
     '50g butter': 'butter',
@@ -126,8 +132,8 @@ describe('the same ingredient twice in one section', () => {
     const lines = ['50g butter', '100g caster sugar', '25g butter', '25g butter']
     const output = await runOn(lines, clefFor(ingredients))
     expect(flagsOf(output, 'duplicate_ingredient')).toEqual([
-      duplicate(2, id(1)),
-      duplicate(3, id(1)),
+      duplicate(2, id(1), 0),
+      duplicate(3, id(1), 0),
     ])
   })
 
@@ -172,6 +178,9 @@ describe('a unit that cannot measure its ingredient', () => {
         severity: 'check',
         answer: part.unit.value,
         alternatives: [],
+        // "ml" in "500ml eggs".
+        span: [3, 5],
+        related: null,
       },
     ])
   })
@@ -226,6 +235,9 @@ describe('a correction to an ingredient the knowledge base does not know', () =>
         severity: 'check',
         answer: id(99),
         alternatives: [],
+        // The line's ingredient as it reads now.
+        span: [4, 10],
+        related: null,
       },
     ])
   })

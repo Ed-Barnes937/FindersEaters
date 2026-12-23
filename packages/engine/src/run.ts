@@ -1,6 +1,7 @@
 import type { KbSnapshot as Kb } from '@finders-eaters/kb/snapshot'
 import type { ClefClient, ClefQuestion, ClefRequest } from './clef.ts'
 import { engineVersion, type EngineConfig } from './config.ts'
+import { asked, type Question } from './flags.ts'
 import {
   choiceQuestion,
   modelDecision,
@@ -16,7 +17,6 @@ import {
   Role,
   Split,
   type EngineOutput,
-  type Flag,
   type Line,
   type Part,
   type Quantity,
@@ -160,7 +160,7 @@ export async function run(
   const recipeAsk =
     ambiguousLine === null ? null : { line: ambiguousLine, site: input.sourceDomain }
   const answers = await askClef(drafts, recipeAsk, deps.clef, config)
-  const flags: Flag[] = []
+  const flags: Question[] = []
   const unitSystem = decideUnitSystem(systemByRule, answers?.unitSystem, config, flags)
   const lines = drafts.map((draft) => {
     const decided = decideLine(draft, answers?.lines[draft.index] ?? {}, unitSystem.value)
@@ -181,15 +181,15 @@ export async function run(
       unitSystem,
       tags: unknownDecision,
     },
-    flags,
+    flags: flags.map((question) => asked(question, lines, input)),
   }
 
   function decideLine(
     draft: Draft,
     clef: LineAnswers,
     system: UnitSystem | null,
-  ): { line: Line; flags: Flag[] } {
-    const lineFlags: Flag[] = []
+  ): { line: Line; flags: Question[] } {
+    const lineFlags: Question[] = []
     const target = (field: string) =>
       ({ scope: 'line', lineIndex: draft.index, partIndex: 0, field }) as const
     const fromClef = <T>(
@@ -527,7 +527,7 @@ function decideUnitSystem(
   byRule: UnitSystem | null,
   answer: SystemAnswer | undefined,
   config: EngineConfig,
-  flags: Flag[],
+  flags: Question[],
 ): Decided<UnitSystem> {
   if (byRule) return { source: 'rule', value: byRule }
   if (!answer) return unknownDecision
@@ -561,8 +561,11 @@ function decideUnitSystem(
     code: 'unit_system_assumed',
     severity: 'check',
     answer: 'uk',
-    alternatives:
-      top && top !== 'uk' ? [{ value: top, probability }, ...alternatives] : alternatives,
+    // UK is the answer here, so it is never offered again as an alternative.
+    alternatives: (top && top !== 'uk'
+      ? [{ value: top, probability }, ...alternatives]
+      : alternatives
+    ).filter((a) => a.value !== 'uk'),
   })
   return assumed
 }

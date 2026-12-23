@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { IngredientId, LineKind, Role, Split, type Flag } from './output.ts'
+import type { Question } from './flags.ts'
+import { IngredientId, LineKind, Role, Split } from './output.ts'
 import type { SourceDocument } from './source.ts'
 
 /**
@@ -47,7 +48,7 @@ export interface LinePins {
 export interface PinIndex {
   lines: LinePins[]
   /** Pins kept but not applied, as `orphaned_correction` flags. */
-  orphaned: Flag[]
+  orphaned: Question[]
 }
 
 /**
@@ -63,7 +64,7 @@ export function indexPins(
   knows: (ingredientId: string) => boolean,
 ): PinIndex {
   const lines: LinePins[] = input.ingredientLines.map(() => ({ kind: new Map() }))
-  const orphaned: Flag[] = []
+  const orphaned: Question[] = []
   for (const pin of pins) {
     if (pin.scope !== 'line' || !(pin.field in LINE_FIELDS)) continue
     const field = pin.field as PinnedLineField

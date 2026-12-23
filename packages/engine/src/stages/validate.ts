@@ -1,5 +1,6 @@
 import type { Measures } from '@finders-eaters/kb/snapshot'
-import type { Flag, Line, Unit } from '../output.ts'
+import type { Question } from '../flags.ts'
+import type { Line, Unit } from '../output.ts'
 import { isKbUnit } from './unit-system.ts'
 
 /**
@@ -8,8 +9,8 @@ import { isKbUnit } from './unit-system.ts'
  * runs with stage 7, which has the canonical amount in hand, and orphaned
  * corrections come from the pin index.
  */
-export function validate(lines: Line[]): Flag[] {
-  const flags: Flag[] = []
+export function validate(lines: Line[]): Question[] {
+  const flags: Question[] = []
   // An unknown role may yet be an ingredient line.
   if (lines.every((l) => l.role.value !== null && l.role.value !== 'ingredient')) {
     flags.push({
@@ -26,20 +27,22 @@ export function validate(lines: Line[]): Flag[] {
 
 /**
  * The same ingredient on two quantified lines in one section: every line after
- * the first that names it is flagged. A header starts a new section; a line
+ * the first that names it is flagged, pointing back at the first. A header starts a new section; a line
  * whose role is still unknown does not. Unknown and unresolved resolutions
  * name nothing.
  */
-function duplicates(lines: Line[]): Flag[] {
-  const flags: Flag[] = []
-  let seen = new Set<string>()
+function duplicates(lines: Line[]): Question[] {
+  const flags: Question[] = []
+  // Each ingredient's first line in the section, which a later line repeats.
+  let seen = new Map<string, { lineIndex: number; partIndex: number }>()
   for (const line of lines) {
-    if (line.role.value === 'header') seen = new Set()
+    if (line.role.value === 'header') seen = new Map()
     for (const part of line.parts) {
       const resolution = part.resolution.value
       if (part.kind.value !== 'quantified' || !resolution?.ingredientId) continue
-      if (!seen.has(resolution.ingredientId)) {
-        seen.add(resolution.ingredientId)
+      const first = seen.get(resolution.ingredientId)
+      if (!first) {
+        seen.set(resolution.ingredientId, { lineIndex: line.index, partIndex: part.index })
         continue
       }
       flags.push({
@@ -53,6 +56,7 @@ function duplicates(lines: Line[]): Flag[] {
         severity: 'check',
         answer: resolution,
         alternatives: [],
+        related: first,
       })
     }
   }
