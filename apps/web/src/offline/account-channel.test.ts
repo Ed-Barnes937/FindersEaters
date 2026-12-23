@@ -136,6 +136,23 @@ describe.each(transports)('the account channel over %s', (_, sameOrigin) => {
   })
 })
 
+describe('over BroadcastChannel', () => {
+  it('does not throw where the channel refuses a message (closed under it)', () => {
+    class ClosedChannel extends BroadcastChannel {
+      override postMessage(): void {
+        throw new DOMException('BroadcastChannel is closed.', 'InvalidStateError')
+      }
+    }
+    const a = openAccountChannel('fe-8', {
+      BroadcastChannel: ClosedChannel,
+      window: fakeOrigin().openWindow(),
+    })
+    opened.push(a)
+
+    expect(() => a.post({ type: 'signed-out' })).not.toThrow()
+  })
+})
+
 describe('the storage-event fallback', () => {
   it('leaves nothing in localStorage', async () => {
     const origin = fakeOrigin()

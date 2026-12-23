@@ -7,6 +7,7 @@ import { onlineManager } from '@tanstack/react-query'
 import { persistQueryClient, type Persister } from '@tanstack/react-query-persist-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { openAccountChannel, type AccountChannel } from './account-channel.ts'
 import { clearOfflineState, createOfflineClient } from './offline-client.ts'
 
 const KEY = ['probe']
@@ -26,11 +27,12 @@ beforeEach(() => {
 async function app(
   name: string,
   probe?: (vars: unknown) => Promise<unknown>,
-  { as = 'ann' }: { as?: string | null } = {},
+  { as = 'ann', channel }: { as?: string | null; channel?: AccountChannel } = {},
 ) {
   let retries = 0
   const client = createOfflineClient({
     dbName: name,
+    ...(channel && { channel }),
     // A tiny backoff so the retry tests are quick, counted so a test can wait for a retry.
     retryDelay: () => {
       retries += 1
@@ -391,6 +393,23 @@ describe('two windows of the app share one session (decision D16, #129)', () => 
       ])
     },
   )
+
+  it('still confirms and sends in this window when the other windows cannot be told (a closed channel)', async () => {
+    class ClosedChannel extends BroadcastChannel {
+      override postMessage(): void {
+        throw new DOMException('BroadcastChannel is closed.', 'InvalidStateError')
+      }
+    }
+    const channel = openAccountChannel('w7:account', { BroadcastChannel: ClosedChannel, window })
+    const left = await app('w7', undefined, { as: null, channel })
+
+    await left.signedInAs('ann')
+
+    const ann = queue(left, { n: 1 })
+    await ann.settled
+    expect(sent).toEqual([{ n: 1 }])
+    channel.close()
+  })
 
   it('a sign-in as the same user in another window sends the changes this window held for sign-in', async () => {
     const { state, probe, release } = server('ann')

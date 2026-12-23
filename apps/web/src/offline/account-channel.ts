@@ -64,7 +64,15 @@ export function openAccountChannel(
     const channel = new env.BroadcastChannel(name)
     channel.addEventListener('message', (event) => deliver(event.data))
     return {
-      post: (message) => channel.postMessage(message),
+      // A channel closed under the window (or a message it cannot clone)
+      // throws; the other windows then hear nothing, and this one carries on.
+      post: (message) => {
+        try {
+          channel.postMessage(message)
+        } catch (error) {
+          console.warn('Could not tell the other windows:', error)
+        }
+      },
       subscribe,
       close: () => {
         listeners.clear()
