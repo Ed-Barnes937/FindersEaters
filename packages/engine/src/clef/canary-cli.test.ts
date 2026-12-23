@@ -186,6 +186,7 @@ const heldoutReport = (fields: FieldScore[]): GoldenReport[] => [
   {
     set: 'heldout',
     lines: 100,
+    recipes: 17,
     engine: {
       version: 'v',
       modelId: 'm',

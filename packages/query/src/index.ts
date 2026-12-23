@@ -6,6 +6,8 @@ export { querySchema } from './schema.ts'
 export { toFlatForm, fromFlatForm, chipLabel } from './flat.ts'
 export type { FlatForm, FlatTerm } from './flat.ts'
 export { normalise, normaliseNode, countPredicates } from './normalise.ts'
+export { TAXONOMY } from './taxonomy.ts'
+export type { Dimension, TaxonomyValue } from './taxonomy.ts'
 export {
   fields,
   fieldNames,

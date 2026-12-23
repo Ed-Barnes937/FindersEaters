@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@finders-eaters/config": "workspace:*",
+    "@finders-eaters/query": "workspace:*",
     "@types/node": "^24.19.2",
     "eslint": "^10.13.0",
     "typescript": "~6.0.3",

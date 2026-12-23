@@ -1,7 +1,7 @@
 // Test helpers for the engine's own tests and the golden harness.
 import { nameForms, snapshotFromArtifact, type Dietary } from '@finders-eaters/kb/snapshot'
 import { defaultConfig } from './config.ts'
-import type { ClefClient } from './clef.ts'
+import type { ClefClient, ClefRequest } from './clef.ts'
 import type { EngineDeps, KbSnapshot } from './run.ts'
 import type { SourceDocument, SourceLine } from './source.ts'
 import { TokenLabel, wordTokens } from './stages/extract-labels.ts'
@@ -204,6 +204,25 @@ export function choiceAnswer(choice: string, options: readonly string[], p = 1) 
     choice,
     probabilities: Object.fromEntries(options.map((o) => [o, o === choice ? p : rest])),
   }
+}
+
+/** A fake Clef's answers to a recipe-level request's tag Choices: `none` for each, at p 1. */
+export function tagAnswers(request: ClefRequest): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(request.questions).flatMap(([id, q]) =>
+      id in defaultConfig.taxonomy.dimensions && q.type === 'choice'
+        ? [[id, choiceAnswer('none', Object.keys(q.criteria))]]
+        : [],
+    ),
+  )
+}
+
+/** A fake Clef that answers only the recipe-level tag questions; every line request fails. */
+export const tagsOnlyClef: ClefClient = {
+  ask: (request) =>
+    'title' in request.state
+      ? Promise.resolve(tagAnswers(request))
+      : Promise.reject(new Error('Clef answers tags only')),
 }
 
 /**

@@ -1,6 +1,7 @@
 // The V0.1 fixed tag dimensions (docs/spec/tag-taxonomy.md). The taxonomy is code-owned
-// configuration; until the engine package carries it, this is the query module's copy.
-// The registry reads only this file, so swapping in a shared taxonomy is a one-file change.
+// configuration owned by the engine (`packages/engine/src/taxonomy.ts`); this is the query
+// module's copy of its slugs and labels, so the query module stays free of the engine and
+// its database dependencies. The engine's taxonomy.test.ts checks that the two agree.
 import type { DimensionField } from './types.ts'
 
 export type TaxonomyValue = { slug: string; label: string }

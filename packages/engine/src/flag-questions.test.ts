@@ -9,7 +9,7 @@ import {
   type Pin,
   type SourceDocument,
 } from './index.ts'
-import { choiceAnswer, extractAnswers, sourceOf, testDeps, testKb } from './testing.ts'
+import { choiceAnswer, extractAnswers, sourceOf, tagAnswers, testDeps, testKb } from './testing.ts'
 
 // The review contract (docs/spec/engine-pipeline.md section 5, recipe-review.md
 // sections 2 and 3): every flag carries what review needs to ask its question
@@ -44,17 +44,29 @@ interface LineAnswer {
   pickP?: number
 }
 
-/** A fake Clef answering each line as `lines` says, and the unit system as US at 0.6. */
-function clefFor(lines: Record<string, LineAnswer>): ClefClient {
+/**
+ * A fake Clef answering each line as `lines` says and, in the recipe-level
+ * request, the unit system (when asked) as US at 0.6 and each tag as `tags`
+ * says (at probability 0.7), `none` otherwise.
+ */
+function clefFor(lines: Record<string, LineAnswer>, tags: Record<string, string> = {}): ClefClient {
   return {
     ask: (request) => {
-      if ('unit_system' in request.questions) {
+      if ('title' in request.state) {
         const probabilities = { us_customary: 0.6, uk_imperial: 0.2, metric_cup: 0.1 }
+        const tagged = Object.entries(tags).map(([dim, choice]) => {
+          const options = Object.keys((request.questions[dim] as { criteria: object }).criteria)
+          return [dim, choiceAnswer(choice, options, 0.7)]
+        })
         return Promise.resolve({
-          unit_system: {
-            choice: 'us_customary',
-            probabilities: { ...probabilities, not_applicable: 0.1 },
-          },
+          ...tagAnswers(request),
+          ...Object.fromEntries(tagged),
+          ...('unit_system' in request.questions && {
+            unit_system: {
+              choice: 'us_customary',
+              probabilities: { ...probabilities, not_applicable: 0.1 },
+            },
+          }),
         })
       }
       const line = request.state['line'] as string
@@ -107,18 +119,22 @@ const recipes: { name: string; source: SourceDocument; clef: ClefClient; pins: P
       ],
       { sourceDomain: 'example.com' },
     ),
-    clef: clefFor({
-      '2 red onions, finely chopped': { ingredient: 'red onions', prep: 'finely chopped' },
-      'freshly ground black pepper': {
-        ingredient: 'black pepper',
-        prep: 'freshly ground',
-        kind: 'unquantified',
-        kindP: 0.6,
+    clef: clefFor(
+      {
+        '2 red onions, finely chopped': { ingredient: 'red onions', prep: 'finely chopped' },
+        'freshly ground black pepper': {
+          ingredient: 'black pepper',
+          prep: 'freshly ground',
+          kind: 'unquantified',
+          kindP: 0.6,
+        },
+        '1 tsp smoked paprika': { ingredient: 'smoked paprika', pick: 'paprika', pickP: 0.6 },
+        '1 x 400g chopped tomatoes': { ingredient: 'chopped tomatoes', span: 'tomatoes' },
+        '2 cups flour': { ingredient: 'flour' },
       },
-      '1 tsp smoked paprika': { ingredient: 'smoked paprika', pick: 'paprika', pickP: 0.6 },
-      '1 x 400g chopped tomatoes': { ingredient: 'chopped tomatoes', span: 'tomatoes' },
-      '2 cups flour': { ingredient: 'flour' },
-    }),
+      // Effort is always offered as a tag_suggestion, never applied.
+      { effort: 'easy' },
+    ),
     pins: [],
   },
   {
@@ -166,8 +182,8 @@ async function flagsOf(recipe: (typeof recipes)[number]) {
 const lineFlags = (flags: Flag[]) => flags.filter((f) => f.target.scope === 'line')
 
 describe('every flag carries the question review asks', () => {
-  // Clef's tag questions raise these, and are not built yet.
-  const notYetRaised = ['meal_type_fallback', 'tag_suggestion']
+  // The Noul tag questions raise this, and are not built yet.
+  const notYetRaised = ['meal_type_fallback']
 
   it('the recipes raise every code the engine raises so far', async () => {
     const codes = new Set<string>()

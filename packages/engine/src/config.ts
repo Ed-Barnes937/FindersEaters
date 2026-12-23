@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import packageJson from '../package.json' with { type: 'json' }
 import type { ConfidenceFormula } from './clef.ts'
+import { taxonomyV01, type Taxonomy } from './taxonomy.ts'
 
 export type StageMode = 'auto' | 'review-first'
 
@@ -40,7 +41,11 @@ export interface EngineConfig {
     answerFingerprint: string | null
   }
   confidenceFormula: ConfidenceFormula
-  taxonomyVersion: string
+  /**
+   * The tag taxonomy, content and version: the tag questions are built from
+   * it, so a change to any value or definition is a new engine version.
+   */
+  taxonomy: Taxonomy
   framing: {
     version: string
     questions: {
@@ -81,6 +86,14 @@ export interface EngineConfig {
     resolveIngredient: QuestionMode
     unitSystem: QuestionMode
   }
+  /**
+   * Stage 8's single-valued tag dimensions' modes, by dimension slug (tags go
+   * per dimension, docs/spec/engine-pipeline.md section 4). `auto` applies an
+   * answer at or above the gate and offers it as a `tag_suggestion` below;
+   * `review-first` only ever offers it (tags stay unknown until confirmed).
+   * A dimension missing here is treated as `review-first`.
+   */
+  tagModes: Record<string, QuestionMode>
   /**
    * Stage 9's implausible-amount limits for one line's canonical amount
    * (docs/spec/v0.1.md section 17.7): first guesses, kept here so a change is
@@ -200,7 +213,7 @@ const KIND_CRITERIA = {
 export const defaultConfig: EngineConfig = {
   model: { id: '@cf/cloudflare/clef', answerFingerprint: null },
   confidenceFormula: 'jev-normalised',
-  taxonomyVersion: 'v01',
+  taxonomy: taxonomyV01,
   framing: {
     version: 'v2',
     questions: {
@@ -248,6 +261,13 @@ export const defaultConfig: EngineConfig = {
     extract: { mode: 'auto', gate: 0.6 },
     resolveIngredient: { mode: 'auto', gate: 0.8 },
     unitSystem: { mode: 'auto', gate: 0.8 },
+  },
+  // Cuisine and method passed (acc@0.8 1.00); effort did not (0.59, one
+  // answer cleared 0.8), so it is a suggestion only.
+  tagModes: {
+    cuisine: { mode: 'auto', gate: 0.8 },
+    method: { mode: 'auto', gate: 0.8 },
+    effort: { mode: 'review-first', gate: 0.8 },
   },
   plausibility: { maxGrams: 5000, maxMillilitres: 5000, flagZero: true },
   rules: {

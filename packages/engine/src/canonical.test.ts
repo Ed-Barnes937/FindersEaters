@@ -16,6 +16,7 @@ import {
   testDeps,
   testKb,
   type TestIngredient,
+  tagAnswers,
 } from './testing.ts'
 
 // Stage 7, Canonicalise measure, and stage 9's plausibility check
@@ -141,6 +142,7 @@ const kb = testKb(ingredients)
  */
 const clefFor = (ingredient: string | null, pick?: string): ClefClient => ({
   ask: (request) => {
+    if ('title' in request.state) return Promise.resolve(tagAnswers(request))
     const offered = request.questions['resolve'] as { criteria: object } | undefined
     return Promise.resolve({
       role: choiceAnswer('ingredient', ['header', 'ingredient', 'note']),

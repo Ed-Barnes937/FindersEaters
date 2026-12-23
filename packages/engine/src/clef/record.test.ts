@@ -8,6 +8,7 @@ import { envelope, json, startFakeServer, type FakeServer } from './fake-server.
 import { record, type RecordIo } from './record.ts'
 import { run } from '../run.ts'
 import { sourceOf } from '../testing.ts'
+import { goldenLineConfig } from '../golden/index.ts'
 
 const ACCOUNT = 'acc-SECRET-1234'
 const TOKEN = 'tok-SECRET-9999'
@@ -135,10 +136,11 @@ describe('record (live, against a local fake server)', () => {
       modelId: defaultConfig.model.id,
       answerFingerprint: defaultConfig.model.answerFingerprint,
     })
+    // The recorded requests are golden line runs, which are untagged.
     const output = await run(sourceOf(['Marinade']), [], {
       kb: null,
       clef,
-      config: defaultConfig,
+      config: goldenLineConfig(defaultConfig),
     })
     expect(output.runStatus).toBe('complete')
 

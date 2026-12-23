@@ -12,6 +12,7 @@ import {
   choiceAnswer,
   extractAnswers,
   sourceOf,
+  tagAnswers,
   testDeps,
   testKb,
   unavailableClef,
@@ -38,7 +39,7 @@ const kb = testKb([
  * A fake Clef: every line it is asked about is an ingredient line, quantified
  * unless `kinds` says otherwise, with `ingredients[line]` as its ingredient
  * span; lines named in `notes` are notes. Where it is offered resolution
- * candidates, it picks `picks[line]`.
+ * candidates, it picks `picks[line]`. The recipe-level request's tags get `none`.
  */
 function clefFor(
   ingredients: Record<string, string | null>,
@@ -50,6 +51,7 @@ function clefFor(
 ): ClefClient {
   return {
     ask: (request) => {
+      if ('title' in request.state) return Promise.resolve(tagAnswers(request))
       const line = request.state['line'] as string
       const offered = request.questions['resolve'] as { criteria: object } | undefined
       const pick = picks[line]
