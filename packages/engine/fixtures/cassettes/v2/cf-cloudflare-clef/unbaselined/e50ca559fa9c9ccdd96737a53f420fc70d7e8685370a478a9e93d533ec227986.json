@@ -1,0 +1,412 @@
+{
+  "framingVersion": "v2",
+  "modelId": "@cf/cloudflare/clef",
+  "baselineFingerprint": "unbaselined",
+  "requestHash": "e50ca559fa9c9ccdd96737a53f420fc70d7e8685370a478a9e93d533ec227986",
+  "answerFingerprint": "4e57ed999c3b8ea097eeabc655de6dc73d68ac9ad44f76417417777f1e55de12",
+  "request": {
+    "state": {
+      "title": "Test recipe",
+      "ingredients": [
+        "Marinade",
+        "Salt and pepper"
+      ],
+      "method": ""
+    },
+    "questions": {
+      "meal__breakfast": {
+        "type": "noul",
+        "instructions": "Would a UK home cook serve this as breakfast? 'Breakfast' means: Eaten as the first meal of the day: porridge, eggs on toast, pancakes, granola, a fry-up."
+      },
+      "meal__lunch": {
+        "type": "noul",
+        "instructions": "Would a UK home cook serve this as lunch? 'Lunch' means: A lighter meal suited to the middle of the day: soups, salads, sandwiches, wraps, things on toast, small plates."
+      },
+      "meal__dinner": {
+        "type": "noul",
+        "instructions": "Would a UK home cook serve this as dinner? 'Dinner' means: The main meal of the day, served on its own or with simple sides: curries, pasta dishes, pies, roasts, stews, stir-fries."
+      },
+      "meal__side": {
+        "type": "noul",
+        "instructions": "Would a UK home cook serve this as side? 'Side' means: Served alongside a main rather than as a meal: roast potatoes, rice, slaw, garlic bread, dressed greens."
+      },
+      "meal__dessert": {
+        "type": "noul",
+        "instructions": "Would a UK home cook serve this as dessert? 'Dessert' means: A sweet course eaten after a meal: puddings, crumbles, tarts, ice cream."
+      },
+      "meal__baking": {
+        "type": "noul",
+        "instructions": "Would a UK home cook serve this as baking? 'Baking' means: Sweet or savoury bakes eaten between meals or kept in a tin: cakes, biscuits, scones, loaves, bread."
+      },
+      "meal__snack": {
+        "type": "noul",
+        "instructions": "Would a UK home cook serve this as snack? 'Snack' means: Small savoury bites eaten between meals or as nibbles: dips, energy balls, popcorn, sausage rolls."
+      },
+      "meal__basics": {
+        "type": "noul",
+        "instructions": "Would a UK home cook serve this as basics? 'Basics' means: A component made to use in other recipes, not eaten on its own: stocks, sauces, dressings, pastry, spice mixes, chutneys."
+      },
+      "cuisine": {
+        "type": "choice",
+        "instructions": "Which culinary tradition would a UK home cook say this dish comes from? tag the tradition the dish is identified with, not where its ingredients come from. Anglicised classics take the tradition they name (spaghetti bolognese is `italian`, chicken tikka masala is `indian`). Fusion takes the dominant tradition. Dishes with no clear tradition (plain roast vegetables, a green salad) are `none`.",
+        "criteria": {
+          "british": "British and Irish home cooking: roasts, pies, stews, crumbles, fry-ups, cottage pie.",
+          "french": "French cooking: gratins, bourguignon, quiche, tarte tatin.",
+          "italian": "Italian cooking: pasta dishes, risotto, pizza, Italian-American classics.",
+          "spanish_portuguese": "Iberian cooking: paella, tortilla, tapas, piri-piri (Portuguese style).",
+          "greek_turkish": "Greek, Cypriot and Turkish cooking: moussaka, souvlaki, kofte, pide.",
+          "middle_eastern": "Levantine, Persian and Gulf cooking: shawarma, fattoush, khoresh, mezze plates.",
+          "north_african": "Moroccan, Algerian, Tunisian, Libyan and Egyptian cooking: tagines, shakshuka, harissa dishes.",
+          "african": "Sub-Saharan African cooking: jollof, peanut stews, bobotie, injera dishes.",
+          "central_eastern_european": "German, Austrian, Polish, Hungarian, Russian and Ukrainian cooking: goulash, pierogi, schnitzel.",
+          "nordic": "Scandinavian and Finnish cooking: meatballs with lingonberry, gravlax, cinnamon buns.",
+          "indian": "South Asian cooking (India, Pakistan, Bangladesh, Sri Lanka, Nepal) and British-Indian restaurant dishes: curries, dals, biryanis.",
+          "chinese": "Chinese cooking and British-Chinese takeaway dishes: stir-fries, chow mein, sweet and sour, dumplings.",
+          "japanese": "Japanese cooking: katsu, ramen, teriyaki, donburi.",
+          "korean": "Korean cooking: bibimbap, bulgogi, kimchi dishes.",
+          "thai": "Thai cooking: green and red curries, pad thai, larb.",
+          "south_east_asian": "Vietnamese, Malaysian, Indonesian, Filipino and Singaporean cooking: pho, rendang, nasi goreng, adobo.",
+          "mexican": "Mexican and Tex-Mex cooking: tacos, fajitas, chilli con carne, enchiladas.",
+          "latin_american": "Central and South American cooking other than Mexican: empanadas, ceviche, feijoada.",
+          "caribbean": "Caribbean cooking: jerk, rice and peas, curry goat, roti.",
+          "american": "US cooking other than Tex-Mex and Italian-American: burgers, mac and cheese, barbecue, pancakes.",
+          "none": "No clear tradition, or a generic preparation."
+        }
+      },
+      "protein__chicken": {
+        "type": "noul",
+        "instructions": "Is chicken one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Chicken' means: Chicken in any cut or form."
+      },
+      "protein__other_poultry": {
+        "type": "noul",
+        "instructions": "Is turkey and duck one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Turkey and duck' means: Turkey, duck, goose and other poultry except chicken."
+      },
+      "protein__beef": {
+        "type": "noul",
+        "instructions": "Is beef one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Beef' means: Beef and veal, including mince and steak."
+      },
+      "protein__pork": {
+        "type": "noul",
+        "instructions": "Is pork one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Pork' means: Pork, including bacon, ham, gammon, sausages and chorizo."
+      },
+      "protein__lamb": {
+        "type": "noul",
+        "instructions": "Is lamb one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Lamb' means: Lamb and mutton."
+      },
+      "protein__game": {
+        "type": "noul",
+        "instructions": "Is game one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Game' means: Venison, rabbit, pheasant, pigeon and other game."
+      },
+      "protein__fish": {
+        "type": "noul",
+        "instructions": "Is fish one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Fish' means: Finned fish, fresh, frozen, smoked or tinned: salmon, cod, mackerel, tuna."
+      },
+      "protein__shellfish": {
+        "type": "noul",
+        "instructions": "Is shellfish one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Shellfish' means: Prawns, mussels, crab, squid, scallops and other shellfish."
+      },
+      "protein__egg": {
+        "type": "noul",
+        "instructions": "Is egg one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Egg' means: Eggs as a main element of the dish (frittata, shakshuka), not as a binder or glaze."
+      },
+      "protein__cheese": {
+        "type": "noul",
+        "instructions": "Is cheese one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Cheese' means: Cheese as a main element (macaroni cheese, halloumi skewers), not as a topping."
+      },
+      "protein__pulses": {
+        "type": "noul",
+        "instructions": "Is pulses one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Pulses' means: Beans, lentils, chickpeas and peas used as a main element."
+      },
+      "protein__soy": {
+        "type": "noul",
+        "instructions": "Is tofu and tempeh one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Tofu and tempeh' means: Tofu, tempeh and edamame as a main element."
+      },
+      "protein__meat_alternative": {
+        "type": "noul",
+        "instructions": "Is meat alternatives one of the main proteins the dish is built around? A main protein is one a cook would name when describing the dish (\"chicken and chorizo stew\"). Flavourings and garnishes are not main proteins: two rashers of bacon in a lentil soup are not `pork`; parmesan grated over pasta is not `cheese`. 'Meat alternatives' means: Plant-based or mycoprotein substitutes: Quorn, plant mince, vegan sausages."
+      },
+      "carb__rice": {
+        "type": "noul",
+        "instructions": "Is rice the main starchy base of the meal, as cooked or as the recipe says to serve it? 'Rice' means: Rice of any kind, cooked in the dish or served with it."
+      },
+      "carb__pasta": {
+        "type": "noul",
+        "instructions": "Is pasta the main starchy base of the meal, as cooked or as the recipe says to serve it? 'Pasta' means: Wheat or egg pasta, including gnocchi."
+      },
+      "carb__noodles": {
+        "type": "noul",
+        "instructions": "Is noodles the main starchy base of the meal, as cooked or as the recipe says to serve it? 'Noodles' means: Asian-style noodles: egg, rice, udon, soba, glass."
+      },
+      "carb__potato": {
+        "type": "noul",
+        "instructions": "Is potato the main starchy base of the meal, as cooked or as the recipe says to serve it? 'Potato' means: Potatoes and sweet potatoes in any form: mash, roast, chips, jackets."
+      },
+      "carb__bread": {
+        "type": "noul",
+        "instructions": "Is bread the main starchy base of the meal, as cooked or as the recipe says to serve it? 'Bread' means: Bread, wraps, flatbreads, tortillas, buns and toast as the base."
+      },
+      "carb__pastry": {
+        "type": "noul",
+        "instructions": "Is pastry the main starchy base of the meal, as cooked or as the recipe says to serve it? 'Pastry' means: Pastry as the base or casing: pies, tarts, pasties, en croute."
+      },
+      "carb__grains": {
+        "type": "noul",
+        "instructions": "Is other grains the main starchy base of the meal, as cooked or as the recipe says to serve it? 'Other grains' means: Grains other than rice and wheat pasta: couscous, bulgur, quinoa, pearl barley, polenta, freekeh."
+      },
+      "method": {
+        "type": "choice",
+        "instructions": "What is the defining cooking step of this dish? The defining step is the one that gives the dish its character, usually the longest or last cooking step, not preparation like browning onions first.",
+        "criteria": {
+          "roast": "Cooked uncovered in a hot oven to brown the main item: roast joints, roast vegetables, tray roasts and traybakes of meat or veg.",
+          "bake": "Cooked in the oven as a mixture, dough, batter or assembled dish: cakes, bread, pies, lasagne, gratins, crumbles.",
+          "grill": "Cooked by direct radiant heat: under a grill, on a griddle pan or over a barbecue.",
+          "fry": "Cooked quickly in a pan with a little fat: stir-fries, sautés, pan-fried fish, omelettes, fritters.",
+          "deep_fry": "Submerged in hot oil, or air-fried as a substitute for it: chips, tempura, fried chicken.",
+          "simmer": "Cooked in liquid on the hob for under two hours: curries, soups, sauces, risotto, poached and boiled dishes.",
+          "slow_cook": "Cooked at low heat for two hours or more, in any appliance: slow cooker, low oven, or a long hob braise.",
+          "steam": "Cooked in steam: steamed fish, dumplings, steamed puddings.",
+          "pressure_cook": "Cooked under pressure in a pressure cooker or multicooker.",
+          "no_cook": "No heat applied to the dish as a whole: salads, cold desserts, dips, overnight oats.",
+          "none": "None of the other values fits, or it cannot be told from the recipe."
+        }
+      },
+      "effort": {
+        "type": "choice",
+        "instructions": "How much hands-on effort and skill does this take for a typical home cook? Hands-on time only; waiting time (marinating, slow cooking) does not count.",
+        "criteria": {
+          "easy": "About 20 minutes or less hands-on, basic skills only (chop, stir, fry, boil), one main thing on the go at once.",
+          "medium": "Up to about an hour hands-on, or a few components to time together, or one technique that needs attention (making a roux, a risotto).",
+          "hard": "Over an hour hands-on, or demanding technique (laminated or hot-water pastry, tempering, deboning), or many components that must come together at once.",
+          "none": "None of the other values fits, or it cannot be told from the recipe."
+        }
+      },
+      "equipment__oven": {
+        "type": "noul",
+        "instructions": "Does the recipe as written need oven? Only equipment beyond a hob, pans, knives, bowls and basic utensils counts. When the recipe offers alternatives (\"in a slow cooker or a low oven\"), tag only the first-named, primary route. 'Oven' means: Uses the oven for any step."
+      },
+      "equipment__grill": {
+        "type": "noul",
+        "instructions": "Does the recipe as written need grill? Only equipment beyond a hob, pans, knives, bowls and basic utensils counts. When the recipe offers alternatives (\"in a slow cooker or a low oven\"), tag only the first-named, primary route. 'Grill' means: Uses an overhead grill."
+      },
+      "equipment__slow_cooker": {
+        "type": "noul",
+        "instructions": "Does the recipe as written need slow cooker? Only equipment beyond a hob, pans, knives, bowls and basic utensils counts. When the recipe offers alternatives (\"in a slow cooker or a low oven\"), tag only the first-named, primary route. 'Slow cooker' means: Uses a slow cooker."
+      },
+      "equipment__pressure_cooker": {
+        "type": "noul",
+        "instructions": "Does the recipe as written need pressure cooker? Only equipment beyond a hob, pans, knives, bowls and basic utensils counts. When the recipe offers alternatives (\"in a slow cooker or a low oven\"), tag only the first-named, primary route. 'Pressure cooker' means: Uses a pressure cooker or electric multicooker under pressure."
+      },
+      "equipment__air_fryer": {
+        "type": "noul",
+        "instructions": "Does the recipe as written need air fryer? Only equipment beyond a hob, pans, knives, bowls and basic utensils counts. When the recipe offers alternatives (\"in a slow cooker or a low oven\"), tag only the first-named, primary route. 'Air fryer' means: Uses an air fryer."
+      },
+      "equipment__bbq": {
+        "type": "noul",
+        "instructions": "Does the recipe as written need barbecue? Only equipment beyond a hob, pans, knives, bowls and basic utensils counts. When the recipe offers alternatives (\"in a slow cooker or a low oven\"), tag only the first-named, primary route. 'Barbecue' means: Uses a barbecue or outdoor grill."
+      },
+      "equipment__microwave": {
+        "type": "noul",
+        "instructions": "Does the recipe as written need microwave? Only equipment beyond a hob, pans, knives, bowls and basic utensils counts. When the recipe offers alternatives (\"in a slow cooker or a low oven\"), tag only the first-named, primary route. 'Microwave' means: Uses a microwave for a cooking step (not just to reheat)."
+      },
+      "equipment__blender": {
+        "type": "noul",
+        "instructions": "Does the recipe as written need blender? Only equipment beyond a hob, pans, knives, bowls and basic utensils counts. When the recipe offers alternatives (\"in a slow cooker or a low oven\"), tag only the first-named, primary route. 'Blender' means: Uses a blender, stick blender or food processor."
+      },
+      "equipment__electric_mixer": {
+        "type": "noul",
+        "instructions": "Does the recipe as written need electric mixer? Only equipment beyond a hob, pans, knives, bowls and basic utensils counts. When the recipe offers alternatives (\"in a slow cooker or a low oven\"), tag only the first-named, primary route. 'Electric mixer' means: Uses a stand mixer or hand-held electric whisk."
+      },
+      "meal_fallback": {
+        "type": "choice",
+        "instructions": "Which one of these would a UK home cook most likely serve this as?",
+        "criteria": {
+          "breakfast": "Eaten as the first meal of the day: porridge, eggs on toast, pancakes, granola, a fry-up.",
+          "lunch": "A lighter meal suited to the middle of the day: soups, salads, sandwiches, wraps, things on toast, small plates.",
+          "dinner": "The main meal of the day, served on its own or with simple sides: curries, pasta dishes, pies, roasts, stews, stir-fries.",
+          "side": "Served alongside a main rather than as a meal: roast potatoes, rice, slaw, garlic bread, dressed greens.",
+          "dessert": "A sweet course eaten after a meal: puddings, crumbles, tarts, ice cream.",
+          "baking": "Sweet or savoury bakes eaten between meals or kept in a tin: cakes, biscuits, scones, loaves, bread.",
+          "snack": "Small savoury bites eaten between meals or as nibbles: dips, energy balls, popcorn, sausage rolls.",
+          "basics": "A component made to use in other recipes, not eaten on its own: stocks, sauces, dressings, pastry, spice mixes, chutneys."
+        }
+      }
+    }
+  },
+  "answers": {
+    "cuisine": {
+      "choice": "none",
+      "probabilities": {
+        "french": 0.002632,
+        "italian": 0.002632,
+        "spanish_portuguese": 0.002632,
+        "greek_turkish": 0.002632,
+        "middle_eastern": 0.002632,
+        "north_african": 0.002632,
+        "african": 0.002632,
+        "central_eastern_european": 0.002632,
+        "nordic": 0.002632,
+        "indian": 0.002632,
+        "chinese": 0.002632,
+        "japanese": 0.002632,
+        "korean": 0.002632,
+        "thai": 0.002632,
+        "south_east_asian": 0.002632,
+        "mexican": 0.002632,
+        "latin_american": 0.002632,
+        "caribbean": 0.002632,
+        "american": 0.002632,
+        "none": 0.9,
+        "british": 0.05
+      }
+    },
+    "method": {
+      "choice": "none",
+      "probabilities": {
+        "roast": 0.005556,
+        "bake": 0.005556,
+        "grill": 0.005556,
+        "fry": 0.005556,
+        "deep_fry": 0.005556,
+        "simmer": 0.005556,
+        "slow_cook": 0.005556,
+        "steam": 0.005556,
+        "pressure_cook": 0.005556,
+        "none": 0.85,
+        "no_cook": 0.1
+      }
+    },
+    "effort": {
+      "choice": "easy",
+      "probabilities": {
+        "hard": 0.05,
+        "easy": 0.7,
+        "medium": 0.2,
+        "none": 0.05
+      }
+    },
+    "meal__breakfast": {
+      "noul": 0.02
+    },
+    "meal__lunch": {
+      "noul": 0.02
+    },
+    "meal__dinner": {
+      "noul": 0.02
+    },
+    "meal__side": {
+      "noul": 0.02
+    },
+    "meal__dessert": {
+      "noul": 0.02
+    },
+    "meal__baking": {
+      "noul": 0.02
+    },
+    "meal__snack": {
+      "noul": 0.02
+    },
+    "meal__basics": {
+      "noul": 0.95
+    },
+    "protein__chicken": {
+      "noul": 0.02
+    },
+    "protein__other_poultry": {
+      "noul": 0.02
+    },
+    "protein__beef": {
+      "noul": 0.02
+    },
+    "protein__pork": {
+      "noul": 0.02
+    },
+    "protein__lamb": {
+      "noul": 0.02
+    },
+    "protein__game": {
+      "noul": 0.02
+    },
+    "protein__fish": {
+      "noul": 0.02
+    },
+    "protein__shellfish": {
+      "noul": 0.02
+    },
+    "protein__egg": {
+      "noul": 0.02
+    },
+    "protein__cheese": {
+      "noul": 0.02
+    },
+    "protein__pulses": {
+      "noul": 0.02
+    },
+    "protein__soy": {
+      "noul": 0.02
+    },
+    "protein__meat_alternative": {
+      "noul": 0.02
+    },
+    "carb__rice": {
+      "noul": 0.02
+    },
+    "carb__pasta": {
+      "noul": 0.02
+    },
+    "carb__noodles": {
+      "noul": 0.02
+    },
+    "carb__potato": {
+      "noul": 0.02
+    },
+    "carb__bread": {
+      "noul": 0.02
+    },
+    "carb__pastry": {
+      "noul": 0.02
+    },
+    "carb__grains": {
+      "noul": 0.02
+    },
+    "equipment__oven": {
+      "noul": 0.02
+    },
+    "equipment__grill": {
+      "noul": 0.02
+    },
+    "equipment__slow_cooker": {
+      "noul": 0.02
+    },
+    "equipment__pressure_cooker": {
+      "noul": 0.02
+    },
+    "equipment__air_fryer": {
+      "noul": 0.02
+    },
+    "equipment__bbq": {
+      "noul": 0.02
+    },
+    "equipment__microwave": {
+      "noul": 0.02
+    },
+    "equipment__blender": {
+      "noul": 0.02
+    },
+    "equipment__electric_mixer": {
+      "noul": 0.02
+    },
+    "meal_fallback": {
+      "choice": "basics",
+      "probabilities": {
+        "breakfast": 0.014286,
+        "lunch": 0.014286,
+        "dinner": 0.014286,
+        "side": 0.014286,
+        "dessert": 0.014286,
+        "baking": 0.014286,
+        "snack": 0.014286,
+        "basics": 0.9
+      }
+    }
+  }
+}
