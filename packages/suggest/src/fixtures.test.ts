@@ -67,7 +67,10 @@ describe('distinctiveness and the overlap cap', () => {
   })
 
   it('does not let eight common ingredients beat two distinctive ones', () => {
-    const common = overlapContribution(60, Array.from({ length: 8 }, () => 55))
+    const common = overlapContribution(
+      60,
+      Array.from({ length: 8 }, () => 55),
+    )
     expect(common).toBeLessThan(overlapContribution(60, [2, 3]))
   })
 })
@@ -97,9 +100,10 @@ describe('picks over synthetic libraries', () => {
         const picks = res.suggestions.map((s) => byId.get(s.recipeId)!)
         for (let i = 0; i < picks.length; i++) {
           for (let j = i + 1; j < picks.length; j++) {
-            expect(same(picks[i]!, picks[j]!), `plan-${p}: ${picks[i]!.id} vs ${picks[j]!.id}`).toBe(
-              false,
-            )
+            expect(
+              same(picks[i]!, picks[j]!),
+              `plan-${p}: ${picks[i]!.id} vs ${picks[j]!.id}`,
+            ).toBe(false)
           }
         }
       }

@@ -39,7 +39,9 @@ describe('cardReasons', () => {
     expect(cardReasons(s([overlap(0.05)], true))).toEqual([
       { kind: 'fresh', contribution: 0, planEmpty: true },
     ])
-    expect(cardReasons(s([], false))).toEqual([{ kind: 'fresh', contribution: 0, planEmpty: false }])
+    expect(cardReasons(s([], false))).toEqual([
+      { kind: 'fresh', contribution: 0, planEmpty: false },
+    ])
   })
 
   it('does not mistake a variety-penalised recipe for a non-empty-plan fresh pick', () => {

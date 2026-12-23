@@ -18,8 +18,18 @@ const CUISINES = ['italian', 'thai', 'indian', 'mexican', 'british', 'japanese']
 const METHODS = ['roast', 'simmer', 'fry', 'bake'] as const
 const EFFORTS: (Effort | null)[] = ['easy', 'medium', 'hard', null]
 const VEG = [
-  'tomato', 'spinach', 'carrot', 'courgette', 'pepper', 'mushroom', 'leek',
-  'broccoli', 'aubergine', 'peas', 'sweet-potato', 'cabbage',
+  'tomato',
+  'spinach',
+  'carrot',
+  'courgette',
+  'pepper',
+  'mushroom',
+  'leek',
+  'broccoli',
+  'aubergine',
+  'peas',
+  'sweet-potato',
+  'cabbage',
 ] as const
 const CHEESES = ['cheddar', 'parmesan', 'feta'] as const
 
