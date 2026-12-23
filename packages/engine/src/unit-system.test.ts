@@ -156,6 +156,20 @@ describe('unit system: Clef for an unknown domain with an ambiguous unit', () =>
     ])
   })
 
+  it('does not offer the applied system as its own alternative', async () => {
+    const clef = clefAnswering({
+      us_customary: 0.1,
+      uk_imperial: 0.3,
+      metric_cup: 0.5,
+      not_applicable: 0.1,
+    })
+    const output = await runOn(['2 cups flour'], null, clef.client)
+
+    expect(output.recipe.unitSystem).toMatchObject({ value: 'uk', answer: 'uk' })
+    const flag = output.flags.find((f) => f.code === 'unit_system_assumed')!
+    expect(flag.alternatives.map((a) => a.value)).toEqual(['us'])
+  })
+
   it('applies UK and flags it when Clef says no system applies', async () => {
     const clef = clefAnswering({
       us_customary: 0,

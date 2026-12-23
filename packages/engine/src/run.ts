@@ -423,7 +423,7 @@ function decideUnitSystem(
   const byValue = new Map<UnitSystem, number>()
   for (const a of decided.alternatives) {
     const value = systemOfOption[a.value]
-    if (value) byValue.set(value, (byValue.get(value) ?? 0) + a.probability)
+    if (value && value !== top) byValue.set(value, (byValue.get(value) ?? 0) + a.probability)
   }
   const alternatives = [...byValue].map(([value, probability]) => ({ value, probability }))
   const target = { scope: 'recipe', field: 'unitSystem' } as const
