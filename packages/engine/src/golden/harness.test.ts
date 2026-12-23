@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { defaultConfig, engineVersion, type ClefClient, type ClefRequest } from '../index.ts'
-import { choiceAnswer, extractAnswers, testDeps } from '../testing.ts'
-import { formatReport, GoldenSet, runGolden, type FieldScore } from './index.ts'
+import { choiceAnswer, extractAnswers, testDeps, testKb } from '../testing.ts'
+import { goldenClef } from './golden-clef.ts'
+import { formatReport, GoldenSet, linesOf, runGolden, type FieldScore } from './index.ts'
 
 const fields = (overrides: Record<string, unknown> = {}) => ({
   quantity: null,
@@ -86,8 +87,8 @@ describe('golden harness', () => {
     // The words need Clef's labels, and Clef is down here.
     expect(score(report, 'extract.ingredient')).toMatchObject({ n: 1, correct: 0, unknown: 1 })
     expect(score(report, 'extract.optional')).toMatchObject({ n: 1, correct: 1, unknown: 0 })
-    // Later stages are still stubs: scored, all unknown, so their numbers move as they land.
-    expect(score(report, 'resolve.ingredient')).toMatchObject({ n: 0 })
+    // Resolution looks up the ingredient span, which needs Clef's labels.
+    expect(score(report, 'resolve.ingredient')).toMatchObject({ n: 1, unknown: 1 })
   })
 
   it('reports canonical measure as coverage only, since the golden set has no canonical labels', async () => {
@@ -105,6 +106,30 @@ describe('golden harness', () => {
     expect(formatReport(report)).toContain(
       '| canonicalise.measure | 1 | - | - | 0 | - | 0 | 0 | 0 | 1 |',
     )
+  })
+
+  // The golden resolve labels are the spike's candidate keys, not KB ids, so nothing is graded.
+  it('reports resolution as coverage, by source and by kind, on every single ingredient line', async () => {
+    const cumin = '00000000-0000-4000-8000-000000000001'
+    const deps = testDeps({
+      kb: testKb([{ id: cumin, slug: 'ground-cumin', names: ['Ground cumin'] }]),
+      clef: goldenClef(linesOf(golden, 'dev')),
+    })
+    const report = await runGolden(golden, 'dev', deps)
+
+    expect(score(report, 'resolve.ingredient')).toMatchObject({
+      n: 1,
+      correct: 0,
+      wrong: 0,
+      unknown: 0,
+      graded: false,
+      bySource: { rule: 1 },
+      byKind: { exact: 1 },
+    })
+    expect(report.misses?.filter((m) => m.field === 'resolve.ingredient')).toEqual([])
+    const text = formatReport(report)
+    expect(text).toContain('| resolve.ingredient | 1 | - | - | 0 | - | 1 | 0 | 0 | 0 |')
+    expect(text).toContain('Resolution kinds: 1 exact, 0 parent, 0 unresolved.')
   })
 
   it('scores normalise on every golden span surviving it and mapping back to the original', async () => {

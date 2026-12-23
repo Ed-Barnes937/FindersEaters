@@ -20,14 +20,12 @@ export interface AuthConfig {
   baseURL: string
   /**
    * Test-only override of the sign-in attempts allowed per address per
-   * minute (default 5). Set only from `TEST_ONLY_SIGN_IN_LIMIT_PER_MINUTE`
-   * on a localhost server (../config.ts).
+   * minute (default 5). Never set by `readConfig`; refused when NODE_ENV is production.
    */
   signInLimitPerMinute?: number
   /**
    * Test-only override of the requests allowed per address to each other
-   * auth endpoint in 10 seconds (default 100). Set only from
-   * `TEST_ONLY_AUTH_REQUEST_LIMIT_PER_10_SECONDS` on a localhost server.
+   * auth endpoint in 10 seconds (default 100). Never set by `readConfig`.
    */
   requestLimitPer10Seconds?: number
   /**
@@ -60,6 +58,14 @@ export function createAuth(db: Db, config: AuthConfig) {
   if (config.passwordHasher && process.env.NODE_ENV === 'production') {
     throw new Error(
       'AuthConfig.passwordHasher is test-only and must never be set when NODE_ENV is production',
+    )
+  }
+  if (
+    (config.signInLimitPerMinute !== undefined || config.requestLimitPer10Seconds !== undefined) &&
+    process.env.NODE_ENV === 'production'
+  ) {
+    throw new Error(
+      'AuthConfig relaxed rate limits are test-only and must never be set when NODE_ENV is production',
     )
   }
   return betterAuth({

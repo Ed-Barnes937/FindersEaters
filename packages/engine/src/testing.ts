@@ -1,7 +1,8 @@
 // Test helpers for the engine's own tests and the golden harness.
+import { nameForms, snapshotFromArtifact } from '@finders-eaters/kb/snapshot'
 import { defaultConfig } from './config.ts'
 import type { ClefClient } from './clef.ts'
-import type { EngineDeps } from './run.ts'
+import type { EngineDeps, KbSnapshot } from './run.ts'
 import type { SourceDocument, SourceLine } from './source.ts'
 import { TokenLabel, wordTokens } from './stages/extract-labels.ts'
 
@@ -10,8 +11,92 @@ export const unavailableClef: ClefClient = {
   ask: () => Promise.reject(new Error('Clef unavailable')),
 }
 
+/** No KB artifact: an empty name index, so no ingredient span is in it. */
+export const noKb: KbSnapshot = { kbVersion: 'none', lookupName: () => [] }
+
 export function testDeps(overrides: Partial<EngineDeps> = {}): EngineDeps {
-  return { kb: { version: 'kb-test' }, clef: unavailableClef, config: defaultConfig, ...overrides }
+  return { kb: testKb([]), clef: unavailableClef, config: defaultConfig, ...overrides }
+}
+
+/** A name as `testKb` takes it: own en-gb (rank 0) unless a rank says otherwise (1 other own, 2 OFF). */
+type TestName = string | { name: string; rank: 0 | 1 | 2 }
+
+const nameOf = (n: TestName) => (typeof n === 'string' ? n : n.name)
+
+const NAME_SOURCES = [
+  { lang: 'en-gb', source: 'own' },
+  { lang: 'en', source: 'own' },
+  { lang: 'en', source: 'off' },
+] as const
+
+/**
+ * A real KB snapshot over a hand-made artifact holding only the given
+ * ingredients and their names: no hierarchy, measures or properties.
+ */
+export function testKb(
+  ingredients: { id: string; slug: string; names: TestName[] }[],
+  kbVersion = 'kb-test',
+): KbSnapshot {
+  const artifact: Parameters<typeof snapshotFromArtifact>[0] = {
+    format: 1,
+    kbVersion,
+    sources: {
+      off: {
+        repo: 'test/off',
+        commit: 'a'.repeat(40),
+        path: 'off.txt',
+        url: 'https://example.invalid/off',
+        sha256: 'b'.repeat(64),
+      },
+      intake24: {
+        repo: 'test/intake24',
+        commit: 'c'.repeat(40),
+        path: 'foods.xml',
+        url: 'https://example.invalid/intake24',
+        sha256: 'd'.repeat(64),
+      },
+      usda: { release: 'test', url: 'https://example.invalid/usda', sha256: 'e'.repeat(64) },
+    },
+    ingredients: ingredients.map(({ id, slug, names }) => ({
+      id,
+      slug,
+      slugAliases: [],
+      offId: null,
+      wikidataId: null,
+      ciqualId: null,
+      displayName: names[0] ? nameOf(names[0]) : slug,
+      source: 'own',
+      retired: false,
+      replacedBy: null,
+      canonical: null,
+    })),
+    names: ingredients.flatMap(({ id, names }) =>
+      names.map((n) => {
+        const rank = typeof n === 'string' ? 0 : n.rank
+        const name = nameOf(n)
+        return {
+          ingredient: id,
+          name,
+          normalised: nameForms(name)[0]!,
+          rank,
+          ...NAME_SOURCES[rank],
+        }
+      }),
+    ),
+    edges: [],
+    ancestors: [],
+    properties: [],
+    itemWeights: [],
+    densities: [],
+    packs: [],
+    aisles: [],
+    scalingFlags: [],
+    proteinBranches: [],
+    alwaysHaveSuggestions: [],
+    expectations: [],
+    audit: { candidates: [], madeFromCandidates: [] },
+  }
+  return snapshotFromArtifact(artifact)
 }
 
 export function sourceOf(

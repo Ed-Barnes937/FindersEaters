@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultConfig, originalSpan, run, type ClefClient, type Line } from '../index.ts'
+import { noKb } from '../testing.ts'
 
 const unavailableClef: ClefClient = { ask: () => Promise.reject(new Error('Clef unavailable')) }
 
@@ -14,7 +15,7 @@ async function normaliseLine(text: string): Promise<Line> {
       sourceDomain: null,
     },
     [],
-    { kb: { version: 'kb' }, clef: unavailableClef, config: defaultConfig },
+    { kb: noKb, clef: unavailableClef, config: defaultConfig },
   )
   return output.lines[0]!
 }
