@@ -55,6 +55,7 @@ import {
 import { normalise, type Normalised } from './stages/normalise.ts'
 import { recipeLevel } from './stages/recipe-level.ts'
 import {
+  readMealFallback,
   readNoulAnswers,
   readTagAnswers,
   recipeLevelRequest,
@@ -136,6 +137,8 @@ interface ClefAnswers {
   tags: TagAnswers
   /** Clef's answer to each multi-valued tag dimension's value Nouls, not yet applied. */
   nouls: NoulAnswers
+  /** Clef's answer to the meal-type fallback Choice, used only when no meal value passes. */
+  mealFallback?: ModelDecision<string>
 }
 
 /** Clef's decisions for one line, by question. */
@@ -193,7 +196,7 @@ export async function run(
   flags.push(...level.flags)
   // Clef unavailable leaves every unpinned tag unknown (and raises no suggestion).
   const choiceTags = decideChoiceTags(answers?.tags, pinned.recipe.tags, config)
-  const noulTags = decideNoulTags(answers?.nouls, pinned.recipe.tags, config)
+  const noulTags = decideNoulTags(answers ?? undefined, pinned.recipe.tags, config)
   flags.push(...choiceTags.flags, ...noulTags.flags)
   return {
     engineVersion: engineVersion(config),
@@ -700,12 +703,14 @@ async function askClef(
     const raw = await send(recipe)
     const tags = readTagAnswers(raw, config)
     const nouls = readNoulAnswers(raw, config)
-    if (!('unit_system' in recipe.questions)) return { tags, nouls }
+    const mealFallback = readMealFallback(raw, config)
+    if (!('unit_system' in recipe.questions)) return { tags, nouls, mealFallback }
     const decided = modelDecision(raw.unit_system, unitSystemOptions, confidenceFormula)
     const answer = raw.unit_system as { probabilities: Record<string, number> }
     return {
       tags,
       nouls,
+      mealFallback,
       unitSystem: { decided, probability: answer.probabilities[decided.answer] ?? 0 },
     }
   }

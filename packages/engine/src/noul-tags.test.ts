@@ -5,9 +5,10 @@ import {
   EngineOutput,
   run,
   type ClefClient,
+  type ClefRequest,
   type Pin,
 } from './index.ts'
-import { sourceOf, tagAnswers, testDeps } from './testing.ts'
+import { choiceAnswer, sourceOf, tagAnswers, testDeps } from './testing.ts'
 
 // Stage 8's multi-valued tag dimensions (docs/spec/tag-taxonomy.md, "Applying
 // tags"; docs/spec/engine-pipeline.md sections 3 and 4): one Clef Noul per
@@ -150,6 +151,94 @@ describe('the Noul tag dimensions', () => {
 
     expect(output.runStatus).toBe('partial')
     expect(output.recipe.tags.meal.dinner).toEqual({ source: null, value: null })
+  })
+})
+
+describe('the meal-type fallback', () => {
+  const meals = Object.keys(defaultConfig.taxonomy.dimensions.meal!.values)
+  /** A fake Clef saying no to every meal Noul, and picking `pick` in the fallback Choice at 0.6. */
+  const fallbackClef = (pick: string, yes: Record<string, number> = {}): ClefClient => ({
+    ask: (request) =>
+      Promise.resolve({
+        ...tagAnswers(request),
+        ...Object.fromEntries(meals.map((m) => [`meal__${m}`, { noul: 0 }])),
+        ...Object.fromEntries(Object.entries(yes).map(([id, p]) => [id, { noul: p }])),
+        meal_fallback: choiceAnswer(pick, meals, 0.6),
+      }),
+  })
+
+  it('is one Choice over the meal values, with no `none`, in the same recipe-level request', async () => {
+    const requests: ClefRequest[] = []
+    const clef: ClefClient = {
+      ask: (request) => (requests.push(request), fallbackClef('dinner').ask(request)),
+    }
+    await run(recipe, [], testDeps({ clef }))
+
+    expect(requests).toHaveLength(1)
+    expect(requests[0]!.questions.meal_fallback).toMatchObject({ type: 'choice' })
+    const { criteria } = requests[0]!.questions.meal_fallback as { criteria: object }
+    expect(Object.keys(criteria)).toEqual(meals)
+  })
+
+  it('applies the Choice when no meal value passes, and flags it for review', async () => {
+    const output = await run(recipe, [], testDeps({ clef: fallbackClef('dinner') }))
+
+    expect(output.runStatus).toBe('complete')
+    expect(output.recipe.tags.meal.dinner).toMatchObject({ source: 'model', value: true })
+    expect(Object.values(output.recipe.tags.meal).filter((d) => d.value === true)).toHaveLength(1)
+    expect(tagFlags(output)).toEqual([
+      {
+        target: { scope: 'recipe', field: 'tag:meal:dinner' },
+        code: 'meal_type_fallback',
+        severity: 'check',
+        answer: 'dinner',
+        alternatives: [
+          { value: 'breakfast', probability: expect.closeTo(0.4 / 7, 5) as number },
+          { value: 'lunch', probability: expect.closeTo(0.4 / 7, 5) as number },
+          { value: 'side', probability: expect.closeTo(0.4 / 7, 5) as number },
+        ],
+        span: null,
+        related: null,
+      },
+    ])
+    expect(EngineOutput.parse(output)).toEqual(output)
+  })
+
+  it('replaces a suggestion for the value it applies', async () => {
+    // |2 * 0.85 - 1| = 0.7: below the gate, so no meal value passes.
+    const clef = fallbackClef('lunch', { meal__lunch: 0.85 })
+    const output = await run(recipe, [], testDeps({ clef }))
+
+    expect(output.recipe.tags.meal.lunch).toMatchObject({ value: true })
+    expect(tagFlags(output)).toMatchObject([
+      { target: { field: 'tag:meal:lunch' }, code: 'meal_type_fallback' },
+    ])
+  })
+
+  it('is not used when a meal value passes, by Clef or by a pin', async () => {
+    const byClef = await run(
+      recipe,
+      [],
+      testDeps({ clef: fallbackClef('dinner', { meal__lunch: 0.95 }) }),
+    )
+    const pins: Pin[] = [{ scope: 'recipe', field: 'tag:meal:snack', value: 'add' }]
+    const byPin = await run(recipe, pins, testDeps({ clef: fallbackClef('dinner') }))
+
+    expect(byClef.recipe.tags.meal.dinner).toMatchObject({ value: false })
+    expect(byPin.recipe.tags.meal.dinner).toMatchObject({ value: false })
+    expect([...tagFlags(byClef), ...tagFlags(byPin)]).toEqual([])
+  })
+
+  it('never applies or offers a value the user removed', async () => {
+    const pins: Pin[] = [{ scope: 'recipe', field: 'tag:meal:dinner', value: 'remove' }]
+    const output = await run(recipe, pins, testDeps({ clef: fallbackClef('dinner') }))
+
+    expect(output.recipe.tags.meal.dinner).toEqual({ source: 'correction', value: false })
+    // The next value Clef ranked (all tie at 0.4 / 7, so taxonomy order) is applied instead.
+    expect(output.recipe.tags.meal.breakfast).toMatchObject({ value: true })
+    const [flag] = tagFlags(output)
+    expect(flag).toMatchObject({ code: 'meal_type_fallback', answer: 'breakfast' })
+    expect(flag!.alternatives.map((a) => a.value)).not.toContain('dinner')
   })
 })
 

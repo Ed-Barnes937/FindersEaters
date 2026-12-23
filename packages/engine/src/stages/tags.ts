@@ -1,9 +1,15 @@
 import type { EngineConfig } from '../config.ts'
 import type { Question } from '../flags.ts'
-import { unknownDecision, type Decided } from '../ladder.ts'
+import { unknownDecision, type Decided, type ModelDecision } from '../ladder.ts'
 import type { Tags } from '../output.ts'
 import type { TagPins } from '../pins.ts'
 import type { NoulAnswers, TagAnswers } from './recipe-request.ts'
+
+/** Clef's answers stage 8's multi-valued tags read: the value Nouls and the meal-type fallback Choice. */
+export interface NoulTagAnswers {
+  nouls: NoulAnswers
+  mealFallback?: ModelDecision<string> | undefined
+}
 
 /** The single-valued tag dimensions the output carries, one Clef Choice each. */
 export type ChoiceDimension = 'cuisine' | 'method' | 'effort'
@@ -65,9 +71,14 @@ export function decideChoiceTags(
  * `tag_suggestion` on `tag:<dimension>:<value>`; Clef's no is a known no at or
  * above the threshold and unknown below it, and suggests nothing. With no
  * answers (Clef unavailable) every unpinned value is unknown.
+ *
+ * Meal type always has a value: when none passes, the fallback Choice's pick
+ * is applied and flagged `meal_type_fallback` (in place of any suggestion for
+ * that value). A value the user removed is never picked or offered: the
+ * Choice's next-ranked value is applied instead.
  */
 export function decideNoulTags(
-  answers: NoulAnswers | undefined,
+  answers: NoulTagAnswers | undefined,
   pins: Map<string, TagPins>,
   config: EngineConfig,
 ): { tags: Pick<Tags, NoulDimension>; flags: Question[] } {
@@ -76,7 +87,7 @@ export function decideNoulTags(
     const pinned = pins.get(dim)
     if (pinned?.added.has(slug)) return { source: 'correction', value: true }
     if (pinned?.removed.has(slug)) return { source: 'correction', value: false }
-    const answer = answers?.[dim]?.[slug]
+    const answer = answers?.nouls[dim]?.[slug]
     if (!answer) return unknownDecision
     const gate = config.tagValueGates[dim]?.[slug]
     const clears = gate !== undefined && answer.confidence >= gate
@@ -97,6 +108,45 @@ export function decideNoulTags(
       const values = Object.keys(config.taxonomy.dimensions[dim]?.values ?? {})
       return [dim, Object.fromEntries(values.map((slug) => [slug, decide(dim, slug)]))]
     }),
+  ) as Pick<Tags, NoulDimension>
+  const fallback = mealFallback(tags.meal, answers?.mealFallback, pins.get('meal'))
+  if (!fallback) return { tags, flags }
+  tags.meal[fallback.slug] = fallback.decided
+  const field = `tag:meal:${fallback.slug}`
+  return { tags, flags: [...flags.filter((f) => f.target.field !== field), fallback.flag] }
+}
+
+/**
+ * The meal-type fallback, when no meal value passes and Clef answered the
+ * Choice: its highest-ranked value the user has not removed, applied with the
+ * Choice's confidence, and the flag that asks review to confirm it.
+ */
+function mealFallback(
+  meal: Tags['meal'],
+  answer: ModelDecision<string> | undefined,
+  pinned: TagPins | undefined,
+) {
+  if (!answer || Object.values(meal).some((d) => d.value === true)) return undefined
+  const ranked = [answer.answer, ...answer.alternatives.map((a) => a.value)].filter(
+    (slug) => slug in meal && !pinned?.removed.has(slug),
   )
-  return { tags: tags as Pick<Tags, NoulDimension>, flags }
+  const slug = ranked[0]
+  if (slug === undefined) return undefined
+  const decided: Decided<boolean | null> = {
+    source: 'model',
+    value: true,
+    answer: true,
+    confidence: answer.confidence,
+    alternatives: [],
+  }
+  const flag: Question = {
+    target: { scope: 'recipe', field: `tag:meal:${slug}` },
+    code: 'meal_type_fallback',
+    severity: 'check',
+    answer: slug,
+    alternatives: answer.alternatives.filter(
+      (a) => a.value !== slug && !pinned?.removed.has(a.value),
+    ),
+  }
+  return { slug, decided, flag }
 }

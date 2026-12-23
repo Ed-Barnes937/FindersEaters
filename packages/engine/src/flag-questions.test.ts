@@ -47,9 +47,14 @@ interface LineAnswer {
 /**
  * A fake Clef answering each line as `lines` says and, in the recipe-level
  * request, the unit system (when asked) as US at 0.6 and each tag as `tags`
- * says (at probability 0.7), `none` otherwise.
+ * says (at probability 0.7), `none` otherwise, and each Noul in `nouls` at
+ * its probability of yes.
  */
-function clefFor(lines: Record<string, LineAnswer>, tags: Record<string, string> = {}): ClefClient {
+function clefFor(
+  lines: Record<string, LineAnswer>,
+  tags: Record<string, string> = {},
+  nouls: Record<string, number> = {},
+): ClefClient {
   return {
     ask: (request) => {
       if ('title' in request.state) {
@@ -61,6 +66,7 @@ function clefFor(lines: Record<string, LineAnswer>, tags: Record<string, string>
         return Promise.resolve({
           ...tagAnswers(request),
           ...Object.fromEntries(tagged),
+          ...Object.fromEntries(Object.entries(nouls).map(([id, p]) => [id, { noul: p }])),
           ...('unit_system' in request.questions && {
             unit_system: {
               choice: 'us_customary',
@@ -167,7 +173,8 @@ const recipes: { name: string; source: SourceDocument; clef: ClefClient; pins: P
   {
     name: 'no ingredient lines and no servings',
     source: sourceOf(['For the sauce:'], { yield: null }),
-    clef: clefFor({}),
+    // No meal Noul says yes, so the meal-type fallback Choice is applied.
+    clef: clefFor({}, { meal_fallback: 'basics' }, { meal__dinner: 0 }),
     pins: [],
   },
 ]
@@ -182,16 +189,11 @@ async function flagsOf(recipe: (typeof recipes)[number]) {
 const lineFlags = (flags: Flag[]) => flags.filter((f) => f.target.scope === 'line')
 
 describe('every flag carries the question review asks', () => {
-  // The meal-type fallback Choice raises this, and is not built yet.
-  const notYetRaised = ['meal_type_fallback']
-
   it('the recipes raise every code the engine raises so far', async () => {
     const codes = new Set<string>()
     for (const recipe of recipes)
       for (const flag of (await flagsOf(recipe)).flags) codes.add(flag.code)
-    expect([...codes].sort()).toEqual(
-      FlagCode.options.filter((c) => !notYetRaised.includes(c)).sort(),
-    )
+    expect([...codes].sort()).toEqual([...FlagCode.options].sort())
   })
 
   it.each(recipes)('$name: a target, a code, a severity and an answer', async (recipe) => {
