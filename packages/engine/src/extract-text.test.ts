@@ -137,7 +137,7 @@ describe('extract: words of the line by rule', () => {
       value: {
         text: '400g',
         span: [4, 8],
-        pack: { text: '400g', span: [4, 8], min: 400, max: 400, unit: 'g' },
+        pack: { text: '400g', span: [4, 8], min: 400, max: 400, unit: 'g', unitSpan: [7, 8] },
       },
     })
     expect(part.unit.value).toMatchObject({ id: 'can', text: 'cans' })

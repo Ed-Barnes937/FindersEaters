@@ -27,13 +27,30 @@ const NAME_SOURCES = [
 ] as const
 
 /**
- * A real KB snapshot over a hand-made artifact holding only the given
- * ingredients, their names and their "is a" parents: no measures or properties.
+ * An ingredient as `testKb` takes it. `parents` are its "is a" parents.
+ * `measures` gives its canonical measure and conversions (item weights in
+ * grams, the default first; a density in g/ml); `packs` its typical packs.
+ * Without measures it is mass with none.
  */
-export function testKb(
-  ingredients: { id: string; slug: string; names: TestName[]; parents?: string[] }[],
-  kbVersion = 'kb-test',
-): KbSnapshot {
+export interface TestIngredient {
+  id: string
+  slug: string
+  names: TestName[]
+  parents?: string[]
+  measures?: {
+    dimension: 'count' | 'volume' | 'mass'
+    itemName?: string
+    itemWeights?: { name: string; grams: number }[]
+    gramsPerMl?: number
+  }
+  packs?: { noun: string; amount: number; unit: 'g' | 'ml' | 'count' }[]
+}
+
+/**
+ * A real KB snapshot over a hand-made artifact holding only the given
+ * ingredients, their names, "is a" parents, measures and packs: no properties.
+ */
+export function testKb(ingredients: TestIngredient[], kbVersion = 'kb-test'): KbSnapshot {
   const parentsOf = new Map(ingredients.map((i) => [i.id, i.parents ?? []]))
   const ancestorsOf = (id: string, seen = new Set<string>()): string[] =>
     (parentsOf.get(id) ?? []).flatMap((p) =>
@@ -59,7 +76,7 @@ export function testKb(
       },
       usda: { release: 'test', url: 'https://example.invalid/usda', sha256: 'e'.repeat(64) },
     },
-    ingredients: ingredients.map(({ id, slug, names }) => ({
+    ingredients: ingredients.map(({ id, slug, names, measures }) => ({
       id,
       slug,
       slugAliases: [],
@@ -70,7 +87,14 @@ export function testKb(
       source: 'own',
       retired: false,
       replacedBy: null,
-      canonical: null,
+      canonical: measures
+        ? {
+            dimension: measures.dimension,
+            itemName: measures.itemName ?? null,
+            defaultSize: null,
+            setBy: 'owner' as const,
+          }
+        : null,
     })),
     names: ingredients.flatMap(({ id, names }) =>
       names.map((n) => {
@@ -97,9 +121,35 @@ export function testKb(
       ancestorsOf(id).map((ancestor) => ({ node: id, ancestor })),
     ),
     properties: [],
-    itemWeights: [],
-    densities: [],
-    packs: [],
+    itemWeights: ingredients.flatMap(({ id, measures }) =>
+      (measures?.itemWeights ?? []).map((w, i) => ({
+        ingredient: id,
+        ...w,
+        isDefault: i === 0,
+        source: 'own' as const,
+        quality: 'source' as const,
+      })),
+    ),
+    densities: ingredients.flatMap(({ id, measures }) =>
+      measures?.gramsPerMl === undefined
+        ? []
+        : [
+            {
+              ingredient: id,
+              gramsPerMl: measures.gramsPerMl,
+              source: 'own' as const,
+              quality: 'source' as const,
+            },
+          ],
+    ),
+    packs: ingredients.flatMap(({ id, packs }) =>
+      (packs ?? []).map((p) => ({
+        ingredient: id,
+        ...p,
+        source: 'own' as const,
+        quality: 'estimate' as const,
+      })),
+    ),
     aisles: [],
     scalingFlags: [],
     proteinBranches: [],

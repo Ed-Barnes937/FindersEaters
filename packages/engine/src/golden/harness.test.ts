@@ -92,9 +92,19 @@ describe('golden harness', () => {
   })
 
   it('reports canonical measure as coverage only, since the golden set has no canonical labels', async () => {
-    const report = await runGolden(golden, 'dev', testDeps())
+    const cumin = '00000000-0000-4000-8000-000000000001'
+    const kb = testKb([
+      {
+        id: cumin,
+        slug: 'ground-cumin',
+        names: ['Ground cumin'],
+        measures: { dimension: 'mass', gramsPerMl: 0.5 },
+      },
+    ])
+    const deps = testDeps({ kb, clef: goldenClef(linesOf(golden, 'dev')) })
+    const report = await runGolden(golden, 'dev', deps)
 
-    // D3, "1½ tsp ground cumin", converts from unit facts alone.
+    // D3, "1½ tsp ground cumin", resolves by rule and converts by the unit facts and its density.
     expect(score(report, 'canonicalise.measure')).toMatchObject({
       n: 1,
       correct: 0,

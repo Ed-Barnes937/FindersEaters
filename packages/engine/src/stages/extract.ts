@@ -56,6 +56,7 @@ export function measureByRule(
     min: amount.min,
     max: amount.max,
     unit: unit?.id ?? null,
+    unitSpan: unit ? span(unit.start, unit.end).span : null,
   })
   const unitOf = (unit: UnitAt): Unit => ({
     id: unit.id,
@@ -177,6 +178,7 @@ export function measureByRule(
       min: amount.min,
       max: amount.max,
       unit: unit.id,
+      unitSpan: spanOf(inner[unit.start]!, inner[unit.end - 1]!).span,
     }
     return { size: sizeOf(pack), aside: [open.start, close.end] }
   }
